@@ -20,6 +20,7 @@ export interface ConfirmModalProps {
     checkboxes?: ConfirmModalCheckboxes;
     actions?: Record<string, () => unknown>;
     required?: boolean;
+    dismissable?: boolean;
 }
 
 export interface ConfirmModalExpose extends ModalExpose {}

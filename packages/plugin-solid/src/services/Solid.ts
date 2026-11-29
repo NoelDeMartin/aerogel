@@ -4,9 +4,12 @@ import { getAuthenticator } from '@aerogel/plugin-solid/auth';
 import type { AuthenticatorName } from '@aerogel/plugin-solid/auth';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
 import type { AuthenticatorBootOptions, AuthSession } from '@aerogel/plugin-solid/auth/Authenticator';
+import ProfileEditModal from '@aerogel/plugin-solid/components/ProfileEditModal.vue';
 import { ContainerAlreadyInUse } from '@aerogel/plugin-solid/errors';
 import AuthenticationCancelledError from '@aerogel/plugin-solid/errors/AuthenticationCancelledError';
 import { fileResponse } from '@aerogel/plugin-solid/utils/files';
+import { updateSolidProfile } from '@aerogel/plugin-solid/utils/profile';
+import type { ProfileUpdates } from '@aerogel/plugin-solid/utils/profile';
 import { SolidDocumentPermissions, fetchLoginUserProfile } from '@noeldemartin/solid-utils';
 import type { SolidUserProfile, Fetch, SolidStore, CompleteSolidUserProfile } from '@noeldemartin/solid-utils';
 import {
@@ -225,6 +228,43 @@ export class SolidService extends Service {
                   }
                 : {}),
         });
+    }
+
+    public async updateProfile(updates: ProfileUpdates): Promise<void> {
+        const user = this.requireUser();
+        const updated = await updateSolidProfile(user, updates, this.fetch);
+
+        if (updated) {
+            await this.refreshUserProfile();
+        }
+    }
+
+    public async editProfile(): Promise<void> {
+        if (this.isLoggedIn()) {
+            await UI.modal(ProfileEditModal, { user: this.user });
+
+            return;
+        }
+
+        if (!this.wasLoggedIn()) {
+            throw new Error('Cannot edit profile when not logged in');
+        }
+
+        const reconnect = await UI.confirm(
+            translateWithDefault('solid.profile.disconnectedTitle', 'Account disconnected'),
+            translateWithDefault(
+                'solid.profile.disconnectedMessage',
+                'You need to be connected to your account in order to edit your profile.',
+            ),
+            {
+                dismissable: true,
+                acceptText: translateWithDefault('solid.profile.reconnect', 'Reconnect'),
+            },
+        );
+
+        if (reconnect) {
+            await this.reconnect({ force: true });
+        }
     }
 
     public async login(loginUrl: string, options: LoginOptions = {}): Promise<boolean> {

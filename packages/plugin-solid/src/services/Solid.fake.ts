@@ -1,5 +1,6 @@
 import type { AuthSession } from '@aerogel/plugin-solid/auth/Authenticator';
 import FakeAuthenticator from '@aerogel/plugin-solid/auth/authenticators/FakeAuthenticator';
+import type { ProfileUpdates } from '@aerogel/plugin-solid/utils/profile';
 import type { CompleteSolidUserProfile } from '@noeldemartin/solid-utils';
 import { facade, stringToSlug } from '@noeldemartin/utils';
 
@@ -29,6 +30,29 @@ export class FakeSolidService extends SolidService {
 
     public fakeSession(profile: CompleteSolidUserProfile): AuthSession {
         return { user: profile, loginUrl: profile.webId, authenticator: this.fakeAuthenticator };
+    }
+
+    public override async updateProfile(updates: ProfileUpdates): Promise<void> {
+        if (!this.isLoggedIn()) {
+            return;
+        }
+
+        const current = this.session.user;
+        const name = updates.name !== undefined ? updates.name.trim() || undefined : current.name;
+        const avatarUrl =
+            updates.avatar === null
+                ? undefined
+                : updates.avatar instanceof File
+                  ? URL.createObjectURL(updates.avatar)
+                  : current.avatarUrl;
+        const updatedUser: CompleteSolidUserProfile = { ...current, name, avatarUrl };
+
+        this.setState({
+            session: { ...this.session, user: updatedUser },
+            ...(this.previousSession?.profile?.webId === updatedUser.webId
+                ? { previousSession: { ...this.previousSession, profile: updatedUser } }
+                : {}),
+        });
     }
 
     public override async logout(): Promise<void> {

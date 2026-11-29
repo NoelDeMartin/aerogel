@@ -180,6 +180,18 @@ solid:
     logoutConfirmCancel: Cancel
     logoutConfirmWipeNotice: I understand that changes that haven't been synchronized will be lost.
     logoutConfirmWipe: Also remove all existing data
+    profile:
+        disconnectedTitle: Account disconnected
+        disconnectedMessage: You need to be connected to your account in order to edit your profile.
+        reconnect: Reconnect
+        edit:
+            title: Edit profile
+            avatar: Avatar
+            changeAvatar: Change avatar
+            removeAvatar: Remove avatar
+            name: Display name
+            namePlaceholder: Your name
+            save: Save
 
 user:
     anonymous: Anonymous

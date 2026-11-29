@@ -58,6 +58,7 @@ export type ConfirmOptions = AcceptRefs<{
     cancelVariant?: ButtonVariant;
     actions?: Record<string, () => unknown>;
     required?: boolean;
+    dismissable?: boolean;
 }>;
 
 export type LoadingOptions = AcceptRefs<{
@@ -138,6 +139,7 @@ export class UIService extends Service {
                     ...messageOrOptions,
                     message: messageOrTitle,
                     required: !!messageOrOptions?.required,
+                    dismissable: !!messageOrOptions?.dismissable,
                 };
             }
 
@@ -146,6 +148,7 @@ export class UIService extends Service {
                 title: messageOrTitle,
                 message: messageOrOptions,
                 required: !!options?.required,
+                dismissable: !!options?.dismissable,
             };
         };
 

@@ -1,6 +1,6 @@
 <template>
     <!-- @vue-generic {import('@aerogel/core/components/contracts/ConfirmModal').ConfirmModalResult} -->
-    <Modal v-slot="{ close }" :title="renderedTitle" :title-hidden="titleHidden" persistent>
+    <Modal v-slot="{ close }" :title="renderedTitle" :title-hidden="titleHidden" :persistent="!dismissable">
         <Form :form @submit="close([true, form.data()])">
             <Markdown :text="message" :actions />
 

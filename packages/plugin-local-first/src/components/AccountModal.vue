@@ -1,26 +1,18 @@
 <template>
     <Modal title-hidden close-hidden :title="$td('account.title', 'Account')">
-        <div class="relative flex items-center rounded-md bg-gray-100 p-4 pr-12 dark:bg-white/10">
-            <SolidAvatar class="mr-2 size-16 shrink-0" />
-            <div class="-m-1 flex flex-col overflow-hidden p-1">
-                <span class="font-semibold">{{ $solid.user?.name ?? $td('user.anonymous', 'Anonymous') }}</span>
-                <Link
-                    :href="$solid.user?.webId"
-                    class="mt-0.5 min-h-0 truncate text-sm font-light text-gray-500 dark:text-gray-400"
+        <ProfileCard link-web-id>
+            <template #action>
+                <Button
+                    variant="ghost"
+                    class="py-2 hover:bg-gray-200 dark:hover:bg-white/10"
+                    :title="$td('user.settings', 'Settings')"
+                    @click="$ui.modal(SettingsModal)"
                 >
-                    {{ $solid.user?.webId }}
-                </Link>
-            </div>
-            <Button
-                variant="ghost"
-                class="absolute top-1 right-1 py-2 hover:bg-gray-200 dark:hover:bg-white/10"
-                :title="$td('user.settings', 'Settings')"
-                @click="$ui.modal(SettingsModal)"
-            >
-                <IconCog class="size-5" />
-                <span class="sr-only">{{ $td('user.settings', 'Settings') }}</span>
-            </Button>
-        </div>
+                    <IconCog class="size-5" />
+                    <span class="sr-only">{{ $td('user.settings', 'Settings') }}</span>
+                </Button>
+            </template>
+        </ProfileCard>
 
         <div class="px-2">
             <div v-if="$cloud.syncing" class="mt-4 flex items-center gap-2">
@@ -169,7 +161,7 @@ import {
     useModal,
 } from '@aerogel/core';
 import Cloud from '@aerogel/plugin-local-first/services/Cloud';
-import { Solid, SolidAvatar } from '@aerogel/plugin-solid';
+import { ProfileCard, Solid } from '@aerogel/plugin-solid';
 import { computed, ref } from 'vue';
 import IconStop from '~icons/ic/baseline-stop';
 import IconCloudUpload from '~icons/ic/sharp-cloud-upload';
