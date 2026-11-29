@@ -105,6 +105,8 @@ export default function solid(options: Options = {}): Plugin {
             Events.on('purge-storage', () => clearTrackedModels());
             Events.on('clear-cache', () => engine.purgeMetadata());
             Events.on('clear-cache', () => ComputedAttributesCache.clear());
+            Events.on('clear-cache', () => Solid.setState({ profiles: {}, staleProfiles: [] }));
+            Events.on('clear-cache', () => Solid.clearTypeIndexesCache());
 
             await bootServices(app, services);
         },

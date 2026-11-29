@@ -404,10 +404,12 @@ export class SolidService extends Service {
     }
 
     public clearTypeIndexesCache(): void {
-        const { webId } = this.requireUser();
+        if (!this.user) {
+            return;
+        }
 
-        resetAsyncMemo(this.typeIndexesCacheKey(webId, 'public'));
-        resetAsyncMemo(this.typeIndexesCacheKey(webId, 'private'));
+        resetAsyncMemo(this.typeIndexesCacheKey(this.user.webId, 'public'));
+        resetAsyncMemo(this.typeIndexesCacheKey(this.user.webId, 'private'));
     }
 
     public async readFileIfExists(url: string, options: ReadFileOptions = {}): Promise<Blob | null> {
