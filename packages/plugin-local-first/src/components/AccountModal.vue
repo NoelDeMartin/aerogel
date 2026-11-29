@@ -12,9 +12,8 @@
                 </Link>
             </div>
             <Button
-                size="icon"
                 variant="ghost"
-                class="absolute top-1 right-1 hover:bg-gray-200 dark:hover:bg-white/10"
+                class="absolute top-1 right-1 py-2 hover:bg-gray-200 dark:hover:bg-white/10"
                 :title="$td('user.settings', 'Settings')"
                 @click="$ui.modal(SettingsModal)"
             >
