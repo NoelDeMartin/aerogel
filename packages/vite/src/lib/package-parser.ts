@@ -21,6 +21,10 @@ function getSourceUrl(packageJson: PackageJson): string | null {
     return packageJson.repository?.replace('github:', 'https://github.com/');
 }
 
+function getPackages(packageJson: PackageJson): string[] {
+    return Object.keys(packageJson.dependencies ?? {}).filter((dependency) => dependency.startsWith('@aerogel/'));
+}
+
 function getPlugins(packageJson: PackageJson): string[] {
     return Object.keys(packageJson.dependencies ?? {})
         .filter((dependency) => dependency.startsWith('@aerogel/plugin-'))
@@ -36,6 +40,7 @@ export function loadPackageInfo(app: AppInfo, packageJsonPath: string): void {
     const parsed: Partial<AppInfo> = objectWithoutEmpty({
         version: packageJson.version,
         sourceUrl: getSourceUrl(packageJson),
+        packages: getPackages(packageJson),
         plugins: getPlugins(packageJson),
     });
 

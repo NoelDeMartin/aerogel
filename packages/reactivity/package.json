@@ -19,6 +19,10 @@
         ".": {
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
+        },
+        "./setup-vitest": {
+            "types": "./dist/setup-vitest.d.ts",
+            "default": "./dist/setup-vitest.js"
         }
     },
     "scripts": {
@@ -38,6 +42,7 @@
     },
     "peerDependencies": {
         "soukai-bis": "*",
+        "vite-plus": "catalog:",
         "vue": "catalog:"
     }
 }

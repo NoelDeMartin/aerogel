@@ -4,7 +4,10 @@ import { pack } from '@noeldemartin/vite-plus-config';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
-    pack,
+    pack: {
+        ...pack,
+        entry: ['src/index.ts', 'src/setup-vitest.ts'],
+    },
     resolve: {
         alias: {
             '@aerogel/reactivity': fileURLToPath(new URL('./src/', import.meta.url)),

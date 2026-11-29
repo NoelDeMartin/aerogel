@@ -3,17 +3,26 @@ import { createPinia, defineStore, setActivePinia } from 'pinia';
 import type { DefineStoreOptions, Pinia, StateTree, Store, _GettersTree } from 'pinia';
 
 let _store: Pinia | null = null;
+const _serviceStores = new Set<{ $reset(): void }>();
 
 function initializePiniaStore(): Pinia {
     return _store ?? resetPiniaStore();
 }
 
 export function resetPiniaStore(): Pinia {
+    _serviceStores.clear();
+
     return tap(createPinia(), (store) => {
         _store = store;
 
         setActivePinia(store);
     });
+}
+
+export function resetServiceStores(): void {
+    for (const store of _serviceStores) {
+        store.$reset();
+    }
 }
 
 export function getPiniaStore(): Pinia {
@@ -26,5 +35,9 @@ export function defineServiceStore<Id extends string, S extends StateTree = {}, 
 ): Store<Id, S, G, A> {
     initializePiniaStore();
 
-    return defineStore(name, options)();
+    const store = defineStore(name, options)();
+
+    _serviceStores.add(store);
+
+    return store;
 }

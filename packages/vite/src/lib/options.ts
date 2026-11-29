@@ -35,6 +35,7 @@ export interface AppInfo {
     baseUrl?: string;
     developmentHost?: string;
     sourceUrl?: string;
+    packages?: string[];
     plugins?: string[];
     locales?: Record<string, string>;
 }
