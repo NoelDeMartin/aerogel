@@ -1,7 +1,5 @@
 export * from './app';
 export * from './classes';
-export * from './composition';
-export * from './datatables';
 export * from './dom';
 export * from './env';
 export * from './markdown';

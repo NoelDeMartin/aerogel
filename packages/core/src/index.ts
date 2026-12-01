@@ -1,5 +1,6 @@
 export * from './bootstrap';
 export * from './components';
+export * from './composables';
 export * from './directives';
 export * from './errors';
 export * from './forms';

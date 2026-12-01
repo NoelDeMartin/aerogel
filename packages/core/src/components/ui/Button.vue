@@ -15,9 +15,9 @@
 import type { ButtonEmits, ButtonProps } from '@aerogel/core/components/contracts/Button';
 import type { ElementMethods } from '@aerogel/core/components/contracts/helpers';
 import HeadlessButton from '@aerogel/core/components/headless/HeadlessButton.vue';
+import { useForwardExpose } from '@aerogel/core/composables/useForwardExpose';
 import { variantClasses } from '@aerogel/core/utils/classes';
 import type { Variants } from '@aerogel/core/utils/classes';
-import { useForwardExpose } from '@aerogel/core/utils/composition/expose';
 import { computed } from 'vue';
 import IconSpinner from '~icons/svg-spinners/90-ring-with-bg';
 

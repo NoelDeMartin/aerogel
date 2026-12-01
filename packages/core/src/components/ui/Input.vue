@@ -29,9 +29,9 @@ import HeadlessFormControlDescription from '@aerogel/core/components/headless/He
 import HeadlessFormControlError from '@aerogel/core/components/headless/HeadlessFormControlError.vue';
 import HeadlessFormControlInput from '@aerogel/core/components/headless/HeadlessFormControlInput.vue';
 import HeadlessFormControlLabel from '@aerogel/core/components/headless/HeadlessFormControlLabel.vue';
+import { useForwardExpose } from '@aerogel/core/composables/useForwardExpose';
+import { useInputAttrs } from '@aerogel/core/composables/useInputAttrs';
 import { classes } from '@aerogel/core/utils/classes';
-import { useForwardExpose } from '@aerogel/core/utils/composition/expose';
-import { useInputAttrs } from '@aerogel/core/utils/composition/forms';
 import { computed } from 'vue';
 import type { HTMLAttributes } from 'vue';
 import IconExclamationSolid from '~icons/zondicons/exclamation-solid';

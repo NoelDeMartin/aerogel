@@ -20,10 +20,10 @@
 <script setup lang="ts">
 import Button from '@aerogel/core/components/ui/Button.vue';
 import Setting from '@aerogel/core/components/ui/Setting.vue';
+import { useLoading } from '@aerogel/core/composables/useLoading';
 import { translateWithDefault } from '@aerogel/core/lang/utils';
 import Cache from '@aerogel/core/services/Cache';
 import UI from '@aerogel/core/ui/UI';
-import { useLoading } from '@aerogel/core/utils/composition/loading';
 
 const { loading, run } = useLoading();
 

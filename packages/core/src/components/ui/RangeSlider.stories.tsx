@@ -1,5 +1,5 @@
+import { useForm } from '@aerogel/core/composables/useForm';
 import { numberRange } from '@aerogel/core/forms/schemas';
-import { useForm } from '@aerogel/core/utils/composition/forms';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 
 import Form from './Form.vue';

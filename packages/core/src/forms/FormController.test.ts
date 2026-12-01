@@ -1,4 +1,4 @@
-import { useForm } from '@aerogel/core/utils/composition/forms';
+import { useForm } from '@aerogel/core/composables/useForm';
 import { tt } from '@noeldemartin/testing';
 import type { Expect } from '@noeldemartin/testing';
 import type { Equals } from '@noeldemartin/utils';

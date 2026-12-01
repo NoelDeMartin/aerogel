@@ -6,6 +6,7 @@ import type { Decorator, Preview } from '@storybook/vue3-vite';
 import { bootCoreModels, setRemoteEngine } from 'soukai-bis';
 
 export * from './components';
+export * from './composables';
 export * from './lib';
 
 globalThis.__aerogelStorybook__ = true;

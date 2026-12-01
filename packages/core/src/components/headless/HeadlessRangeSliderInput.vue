@@ -23,8 +23,8 @@
 <script setup lang="ts">
 import type { FormControlExpose } from '@aerogel/core/components/contracts/FormControl';
 import type { RangeSliderInputProps, RangeSliderValue } from '@aerogel/core/components/contracts/RangeSlider';
+import { onFormFocus } from '@aerogel/core/composables/onFormFocus';
 import { translateWithDefault } from '@aerogel/core/lang';
-import { onFormFocus } from '@aerogel/core/utils/composition/forms';
 import { injectReactiveOrFail } from '@aerogel/core/utils/vue';
 import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from 'reka-ui';
 import { computed, useTemplateRef, watchEffect } from 'vue';

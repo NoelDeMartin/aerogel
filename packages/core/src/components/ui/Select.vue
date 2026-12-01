@@ -12,7 +12,7 @@
 <script setup lang="ts" generic="T">
 import type { SelectEmits, SelectExpose, SelectProps } from '@aerogel/core/components/contracts/Select';
 import HeadlessSelect from '@aerogel/core/components/headless/HeadlessSelect.vue';
-import { useForwardExpose } from '@aerogel/core/utils/composition/expose';
+import { useForwardExpose } from '@aerogel/core/composables/useForwardExpose';
 
 import HeadlessSelectError from '../headless/HeadlessSelectError.vue';
 import SelectLabel from './SelectLabel.vue';

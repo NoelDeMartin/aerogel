@@ -1,7 +1,7 @@
 import type { ButtonVariant } from '@aerogel/core/components/contracts/Button';
 import type { ModalEmits, ModalExpose } from '@aerogel/core/components/contracts/Modal';
+import { useForm } from '@aerogel/core/composables/useForm';
 import { translateWithDefault } from '@aerogel/core/lang';
-import { useForm } from '@aerogel/core/utils/composition/forms';
 import { computed } from 'vue';
 import { z } from 'zod';
 

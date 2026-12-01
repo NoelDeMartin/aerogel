@@ -21,9 +21,9 @@
 <script setup lang="ts">
 import type { FormControlExpose } from '@aerogel/core/components/contracts/FormControl';
 import { exposeElementMethods } from '@aerogel/core/components/contracts/helpers';
+import { onFormFocus } from '@aerogel/core/composables/onFormFocus';
 import type FormController from '@aerogel/core/forms/FormController';
 import { getLocalTimezoneOffset } from '@aerogel/core/utils';
-import { onFormFocus } from '@aerogel/core/utils/composition/forms';
 import { injectReactiveOrFail } from '@aerogel/core/utils/vue';
 import { computed, inject, useTemplateRef, watchEffect } from 'vue';
 

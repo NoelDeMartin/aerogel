@@ -17,8 +17,8 @@
 
 <script setup lang="ts" generic="T = void">
 import type { ModalExpose, ModalProps, ModalSlots } from '@aerogel/core/components/contracts/Modal';
+import { useForwardExpose } from '@aerogel/core/composables/useForwardExpose';
 import { MODAL_CLOSE_ANIMATION_DURATION, ModalComponent, useModal } from '@aerogel/core/ui/modals';
-import { useForwardExpose } from '@aerogel/core/utils/composition/expose';
 import type { AcceptRefs } from '@aerogel/core/utils/vue';
 import { after } from '@noeldemartin/utils';
 import type { Nullable } from '@noeldemartin/utils';

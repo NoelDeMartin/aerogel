@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/te
 import { effectScope } from 'vue';
 import type { Ref } from 'vue';
 
-import { useCache } from './cache';
+import { useCache } from './useCache';
 
 describe('useCache', () => {
     beforeEach(async () => {

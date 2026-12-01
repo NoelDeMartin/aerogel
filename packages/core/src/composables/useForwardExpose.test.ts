@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
-import { useForwardExpose } from './expose';
+import { useForwardExpose } from './useForwardExpose';
 
 const Leaf = defineComponent({
     setup(_, { expose }) {

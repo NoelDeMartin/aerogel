@@ -19,7 +19,7 @@
 
 <script setup lang="ts" generic="T">
 import type { ComboboxEmits, ComboboxExpose, ComboboxProps } from '@aerogel/core/components/contracts/Combobox';
-import { useForwardExpose } from '@aerogel/core/utils/composition/expose';
+import { useForwardExpose } from '@aerogel/core/composables/useForwardExpose';
 import { ref } from 'vue';
 
 import HeadlessCombobox from '../headless/HeadlessCombobox.vue';

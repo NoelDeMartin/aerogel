@@ -63,11 +63,11 @@ import HeadlessModalDescription from '@aerogel/core/components/headless/Headless
 import HeadlessModalOverlay from '@aerogel/core/components/headless/HeadlessModalOverlay.vue';
 import HeadlessModalTitle from '@aerogel/core/components/headless/HeadlessModalTitle.vue';
 import Markdown from '@aerogel/core/components/ui/Markdown.vue';
+import { useForwardExpose } from '@aerogel/core/composables/useForwardExpose';
 import { injectModal, modals, useModal } from '@aerogel/core/ui/modals';
 import type { ModalController } from '@aerogel/core/ui/modals';
 import UI from '@aerogel/core/ui/UI';
 import { classes } from '@aerogel/core/utils/classes';
-import { useForwardExpose } from '@aerogel/core/utils/composition/expose';
 import type { AcceptRefs } from '@aerogel/core/utils/vue';
 import { after } from '@noeldemartin/utils';
 import { reactiveMap } from '@noeldemartin/utils/vue';

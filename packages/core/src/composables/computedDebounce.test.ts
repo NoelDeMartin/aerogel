@@ -2,9 +2,9 @@ import { after } from '@noeldemartin/utils';
 import { describe, expect, it } from 'vite-plus/test';
 import { ref } from 'vue';
 
-import { computedDebounce } from './state';
+import { computedDebounce } from './computedDebounce';
 
-describe('Vue state helpers', () => {
+describe('computedDebounce', () => {
     it('computes debounced state', async () => {
         // Initial
         const state = ref(0);

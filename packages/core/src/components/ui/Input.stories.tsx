@@ -1,4 +1,4 @@
-import { useForm } from '@aerogel/core/utils/composition/forms';
+import { useForm } from '@aerogel/core/composables/useForm';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { h, watch } from 'vue';
 import { z } from 'zod';
