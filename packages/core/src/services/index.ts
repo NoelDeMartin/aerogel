@@ -9,6 +9,7 @@ import AppFake from './App.fake';
 import Browser from './Browser';
 import Cache from './Cache';
 import Events from './Events';
+import Keyboard from './Keyboard';
 import NetworkCache from './NetworkCache';
 import Service from './Service';
 import settings from './settings';
@@ -20,18 +21,20 @@ export * from './App.fake';
 export * from './Browser';
 export * from './Cache';
 export * from './Events';
+export * from './Keyboard';
 export * from './NetworkCache';
 export * from './Service';
 export * from './store';
 export * from './utils';
 
-export { App, AppFake, Browser, Cache, Events, NetworkCache, Storage, Service };
+export { App, AppFake, Browser, Cache, Events, Keyboard, NetworkCache, Storage, Service };
 
 const defaultServices = {
     $app: App,
     $browser: Browser,
     $cache: Cache,
     $events: Events,
+    $keyboard: Keyboard,
     $networkCache: NetworkCache,
     $storage: Storage,
 };

@@ -9,4 +9,5 @@ export * from './useEvent';
 export * from './useForm';
 export * from './useForwardExpose';
 export * from './useInputAttrs';
+export * from './useKeyboardShortcut';
 export * from './useLoading';
