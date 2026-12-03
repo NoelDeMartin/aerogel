@@ -20,9 +20,12 @@ describe('Events', () => {
 
     it('registers one-time listeners', async () => {
         // Arrange
-        let counter = 0;
+        const calls: string[] = [];
 
-        Events.once('application-mounted', () => counter++);
+        Events.once('application-mounted', () => calls.push('second'));
+        Events.once('application-mounted', () => calls.push('third'));
+        Events.once('application-mounted', { priority: EventListenerPriorities.High }, () => calls.push('first'));
+        Events.once('application-mounted', { priority: EventListenerPriorities.Low }, () => calls.push('fourth'));
 
         // Act
         await Events.emit('application-mounted');
@@ -30,7 +33,7 @@ describe('Events', () => {
         await Events.emit('application-mounted');
 
         // Assert
-        expect(counter).toEqual(1);
+        expect(calls).toEqual(['first', 'second', 'third', 'fourth']);
     });
 
     it('triggers listeners by priority', async () => {

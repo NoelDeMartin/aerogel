@@ -41,8 +41,12 @@ export class EventsService extends Service {
     public async emit(event: string, payload?: unknown): Promise<void> {
         const listeners = this.listeners[event] ?? { priorities: [], handlers: {} };
 
-        for (const priority of listeners.priorities) {
-            await Promise.all(listeners.handlers[priority]?.map((listener) => listener(payload)) ?? []);
+        const priorities = [...listeners.priorities];
+
+        for (const priority of priorities) {
+            const handlers = [...(listeners.handlers[priority] ?? [])];
+
+            await Promise.all(handlers.map((listener) => listener(payload)));
         }
     }
 

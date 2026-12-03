@@ -16,9 +16,10 @@ export default class FakeSolidEngine extends SolidEngine {
     }
 
     public override updateDocument(
-        ...args: Parameters<SolidEngine['updateDocument']>
+        url: Parameters<SolidEngine['updateDocument']>[0],
+        operations: Parameters<SolidEngine['updateDocument']>[1],
     ): ReturnType<SolidEngine['updateDocument']> {
-        return this.engine.updateDocument(...args);
+        return this.engine.updateDocument(url, operations);
     }
 
     public override readDocument(
