@@ -94,7 +94,7 @@ export class EventsService extends Service {
                     return handler(...args);
                 };
 
-                this.registerListener(event, options, handler);
+                this.registerListener(event, options, onceListener);
             },
         );
     }

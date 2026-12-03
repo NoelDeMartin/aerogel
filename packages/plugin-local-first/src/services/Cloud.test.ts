@@ -111,6 +111,74 @@ describe('Cloud', () => {
         expect(cloud.status).toEqual(CloudStatus.Online);
     });
 
+    it('keeps setup ongoing until synchronized', async () => {
+        // Arrange
+        const onSetupStarted = vi.fn();
+        const onSetupCompleted = vi.fn();
+
+        fakeSync({ error: new Error('Sync failed') });
+        Events.on('cloud:setup-started', onSetupStarted);
+        Events.on('cloud:setup-completed', onSetupCompleted);
+
+        await cloud.track(Post, { register: true });
+        await Post.create({ title: 'Offline' });
+        await connect(cloud, { ready: false });
+
+        // Act
+        await cloud.setup({ containerUrls: { Post: 'https://alice.example/my-posts' } });
+
+        // Assert
+        expect(cloud.setupOngoing).toBe(true);
+        expect(cloud.setupContainerUrls).toEqual({ Post: 'https://alice.example/my-posts/' });
+        expect(onSetupStarted).toHaveBeenCalledOnce();
+        expect(onSetupCompleted).not.toHaveBeenCalled();
+
+        // Arrange - Retry
+        vi.restoreAllMocks();
+        fakeSync();
+
+        // Act - Retry
+        await cloud.setup();
+
+        // Assert - Retry
+        expect(cloud.ready).toBe(true);
+        expect(cloud.setupOngoing).toBe(false);
+        expect(cloud.setupContainerUrls).toBeNull();
+        expect(cloud.containerUrls.Post?.default).toEqual('https://alice.example/my-posts/');
+        expect(onSetupStarted).toHaveBeenCalledOnce();
+        expect(onSetupCompleted).toHaveBeenCalledOnce();
+    });
+
+    it('completes ongoing setup when a subsequent sync succeeds', async () => {
+        // Arrange
+        const onSetupCompleted = vi.fn();
+
+        fakeSync({ error: new Error('Sync failed') });
+        Events.on('cloud:setup-completed', onSetupCompleted);
+
+        await cloud.track(Post, { register: true });
+        await Post.create({ title: 'Offline' });
+        await connect(cloud, { ready: false });
+        await cloud.setup();
+
+        expect(cloud.ready).toBe(true);
+        expect(cloud.setupOngoing).toBe(true);
+        expect(onSetupCompleted).not.toHaveBeenCalled();
+
+        // Arrange - Background sync
+        vi.restoreAllMocks();
+        fakeSync();
+
+        // Act
+        await cloud.sync();
+
+        // Assert
+        expect(cloud.setupOngoing).toBe(false);
+        expect(cloud.setupContainerUrls).toBeNull();
+        expect(cloud.setupError).toBeNull();
+        expect(onSetupCompleted).toHaveBeenCalledOnce();
+    });
+
     it('tracks local changes after setup', async () => {
         // Arrange
         fakeSync();

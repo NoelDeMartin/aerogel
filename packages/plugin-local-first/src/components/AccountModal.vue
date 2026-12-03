@@ -133,7 +133,7 @@
                 <IconRefresh class="size-5" />
                 <span>{{ $td('cloud.sync', 'Synchronize') }}</span>
             </Button>
-            <Button v-else @click="(($cloud.setupDismissed = false), close(), $cloud.manualSetup || $cloud.setup())">
+            <Button v-else @click="(($cloud.setupDismissed = false), close())">
                 <IconCloudUpload class="size-5" />
                 <span>{{ $td('cloud.setup.submit', 'Back up now') }}</span>
             </Button>

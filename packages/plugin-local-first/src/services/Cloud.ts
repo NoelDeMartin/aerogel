@@ -1,4 +1,5 @@
 import {
+    App,
     Browser,
     Errors,
     EventListenerPriorities,
@@ -7,7 +8,7 @@ import {
     UI,
     translateWithDefault,
 } from '@aerogel/core';
-import type { ButtonVariant } from '@aerogel/core';
+import type { ButtonVariant, ErrorSource } from '@aerogel/core';
 import FileConflictModal from '@aerogel/plugin-local-first/components/FileConflictModal.vue';
 import ResourceConflictModal from '@aerogel/plugin-local-first/components/ResourceConflictModal.vue';
 import { getCloudRegistration } from '@aerogel/plugin-local-first/utils/cloud';
@@ -33,6 +34,7 @@ import type {
     ModelsRegistrationFailedEvent,
     ResourceConflict,
     ResourceConflictResolution,
+    SetupContainerUrls,
     SyncApplicationModel,
     SyncCompletedEvent,
     SyncConflict,
@@ -46,7 +48,14 @@ import { watch, watchEffect } from 'vue';
 import Service, { CloudStatus } from './Cloud.state';
 import type { CloudFiles, TCloudStatus } from './Cloud.state';
 
+export type { SetupContainerUrls } from 'soukai-bis';
 export type { CloudFiles, CloudFilesConfig } from './Cloud.state';
+
+export type CloudRegistration = boolean | RegisterOptions | undefined;
+
+export type ConflictPrompt = ResourceConflictPrompt | FileConflictPrompt;
+export type ConflictHandlerResult = SyncConflictResolution | ConflictPrompt | undefined;
+export type ConflictHandler = (conflict: SyncConflict) => ConflictHandlerResult | Promise<ConflictHandlerResult>;
 
 export interface RegisterOptions {
     path?: string;
@@ -60,7 +69,9 @@ export interface SyncOptions {
     refreshUserProfile?: boolean;
 }
 
-export type CloudRegistration = boolean | RegisterOptions | undefined;
+export interface SetupOptions {
+    containerUrls?: SetupContainerUrls;
+}
 
 export interface ResourceConflictPrompt {
     title?: string;
@@ -82,11 +93,11 @@ export interface FileConflictPrompt {
     downloadRemoteText?: string;
 }
 
-export type ConflictPrompt = ResourceConflictPrompt | FileConflictPrompt;
-export type ConflictHandlerResult = SyncConflictResolution | ConflictPrompt | undefined;
-export type ConflictHandler = (conflict: SyncConflict) => ConflictHandlerResult | Promise<ConflictHandlerResult>;
+export interface SyncCompletedPayload {
+    succeeded: boolean;
+}
 
-export interface ExternalSourceFailedPayload {
+export interface SyncExternalSourceFailedPayload {
     source: ExternalSource;
     error: unknown;
 }
@@ -99,17 +110,38 @@ export class CloudService extends Service {
     private syncInProgress = false;
     private registrationError: unknown = null;
 
-    public async setup(): Promise<void> {
-        this.setupOngoing = true;
+    public async setup(options: SetupOptions = {}): Promise<void> {
+        if (this.setupRunning) {
+            return;
+        }
+
+        const resuming = this.setupOngoing;
+
+        this.setState({
+            setupOngoing: true,
+            setupRunning: true,
+            setupDismissed: false,
+            setupError: null,
+            ...(options.containerUrls && { setupContainerUrls: this.normalizeContainerUrls(options.containerUrls) }),
+        });
 
         try {
-            await Events.emit('cloud:backup-started');
-            await this.requireSyncSession().setup();
+            resuming || (await Events.emit('cloud:setup-started'));
+
+            if (!this.ready) {
+                await this.requireSyncSession().setup({ containerUrls: this.setupContainerUrls ?? undefined });
+            }
+
             await this.sync();
-            await Events.emit('cloud:backup-completed');
+        } catch (error) {
+            this.setupError = error as ErrorSource;
         } finally {
-            this.setupOngoing = false;
+            this.setupRunning = false;
         }
+    }
+
+    public async getDefaultSetupContainerUrls(): Promise<SetupContainerUrls> {
+        return this.requireSyncSession().getDefaultSetupContainerUrls();
     }
 
     public dismissSetup(): void {
@@ -162,7 +194,11 @@ export class CloudService extends Service {
 
         Solid.isLoggedIn() && (await this.login());
 
-        globalThis.addEventListener('online', () => Sync.session?.setOnline(true));
+        globalThis.addEventListener('online', () => {
+            Sync.session?.setOnline(true);
+
+            this.setupOngoing && Sync.session?.connected && void this.setup();
+        });
         globalThis.addEventListener('offline', () => Sync.session?.setOnline(false));
 
         watch(
@@ -177,7 +213,7 @@ export class CloudService extends Service {
             { flush: 'sync' },
         );
 
-        Events.on('auth:login', () => this.login());
+        Events.on('auth:login', () => this.onLogin());
         Events.on('auth:before-logout', () => this.beforeLogout());
         Events.on('auth:logout', () => this.logout());
         Events.on('auth:after-logout', () => this.refreshTrackedModels());
@@ -264,8 +300,8 @@ export class CloudService extends Service {
     }
 
     protected async onApplicationMounted(): Promise<void> {
-        if (Solid.isLoggedIn() && !this.ready && !this.manualSetup) {
-            await this.setup();
+        if (this.setupOngoing) {
+            Solid.isLoggedIn() && (await this.setup());
 
             return;
         }
@@ -275,6 +311,14 @@ export class CloudService extends Service {
         }
 
         await this.sync();
+    }
+
+    protected async onLogin(): Promise<void> {
+        await this.login();
+
+        if (this.setupOngoing && App.isMounted()) {
+            await this.setup();
+        }
     }
 
     protected async login(): Promise<void> {
@@ -321,7 +365,7 @@ export class CloudService extends Service {
     }
 
     protected logout(): void {
-        this.setState({ ...this.getInitialState(), manualSetup: this.manualSetup });
+        this.setState(this.getInitialState());
     }
 
     protected watchLocalChanges(): void {
@@ -390,7 +434,13 @@ export class CloudService extends Service {
         this.status = this.getCloudStatus();
 
         Browser.releaseScreenLock();
-        await Events.emit('cloud:sync-completed');
+        await Events.emit('cloud:sync-completed', { succeeded });
+
+        if (succeeded && this.ready && this.setupOngoing) {
+            this.setState({ setupOngoing: false, setupContainerUrls: null, setupError: null });
+
+            await Events.emit('cloud:setup-completed');
+        }
     }
 
     private async onSyncFailed(error: unknown): Promise<void> {
@@ -430,6 +480,16 @@ export class CloudService extends Service {
         }
 
         return session.online ? CloudStatus.Online : CloudStatus.Offline;
+    }
+
+    private normalizeContainerUrls(containerUrls: SetupContainerUrls): SetupContainerUrls {
+        return Object.fromEntries(
+            Object.entries(containerUrls).flatMap(([modelName, url]) => {
+                const trimmed = url.trim();
+
+                return trimmed ? [[modelName, trimmed.endsWith('/') ? trimmed : `${trimmed}/`]] : [];
+            }),
+        );
     }
 
     private getRegisteredFiles(modelClass: ModelConstructor): CloudFiles | undefined {
@@ -495,11 +555,11 @@ export default facade(CloudService);
 declare module '@aerogel/core' {
     export interface EventsPayload {
         'cloud:ready': void;
-        'cloud:backup-started': void;
-        'cloud:backup-completed': void;
+        'cloud:setup-started': void;
+        'cloud:setup-completed': void;
         'cloud:sync-started': void;
-        'cloud:sync-completed': void;
-        'cloud:sync-external-source-failed': ExternalSourceFailedPayload;
+        'cloud:sync-completed': SyncCompletedPayload;
+        'cloud:sync-external-source-failed': SyncExternalSourceFailedPayload;
     }
 }
 

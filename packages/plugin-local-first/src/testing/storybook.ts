@@ -19,6 +19,9 @@ export interface AccountStoryArgs {
     cloudReady: boolean;
     localChangesCount: number;
     syncError: string;
+    setupOngoing: boolean;
+    setupDismissed: boolean;
+    setupError: string;
 }
 
 export const accountStoryArgs: AccountStoryArgs = {
@@ -30,6 +33,9 @@ export const accountStoryArgs: AccountStoryArgs = {
     cloudReady: false,
     localChangesCount: 0,
     syncError: '',
+    setupOngoing: false,
+    setupDismissed: false,
+    setupError: '',
 };
 
 export const accountStoryArgTypes = {
@@ -50,6 +56,9 @@ export const accountStoryArgTypes = {
     cloudReady: { control: 'boolean', description: 'Whether data has been backed up to the Solid POD.' },
     localChangesCount: { control: { type: 'number', min: 0 } },
     syncError: { control: 'text' },
+    setupOngoing: { control: 'boolean', description: 'Whether the initial backup has started and not finished yet.' },
+    setupDismissed: { control: 'boolean', description: 'Whether the user postponed the initial backup.' },
+    setupError: { control: 'text' },
 } satisfies ArgTypes<AccountStoryArgs>;
 
 export function useAccountState(args: Partial<AccountStoryArgs>): void {
@@ -62,6 +71,7 @@ export function useAccountState(args: Partial<AccountStoryArgs>): void {
             const session = arg('session');
             const profile = SolidFake.fakeProfile(arg('userName'));
             const syncErrorMessage = arg('syncError');
+            const setupErrorMessage = arg('setupError');
 
             AppFake.setState({ environment: arg('environment') });
 
@@ -87,6 +97,9 @@ export function useAccountState(args: Partial<AccountStoryArgs>): void {
                 ready: arg('cloudReady'),
                 localChangesCount: arg('localChangesCount'),
                 syncError: syncErrorMessage ? new Error(syncErrorMessage) : null,
+                setupOngoing: arg('setupOngoing'),
+                setupDismissed: arg('setupDismissed'),
+                setupError: setupErrorMessage ? new Error(setupErrorMessage) : null,
             });
         },
         { immediate: true },

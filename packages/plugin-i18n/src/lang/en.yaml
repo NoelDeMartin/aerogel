@@ -99,7 +99,19 @@ cloud:
     logOut: Log out
     disconnect: Disconnect
     setup:
+        title: Back up your data
+        prompt: "There is data in this device that isn't backed up in your Solid POD yet, do you want to back it up now?"
+        containersInfo: 'Choose where to store your data:'
+        loading: Loading...
+        dismiss: Do it later
         submit: Back up now
+        ongoing:
+            title: Backing up your data
+            disconnected: The backup of your data was interrupted, reconnect to your account in order to finish it.
+            failed: Something went wrong backing up your data.
+            retry: Try again
+            offline: "You are offline, the backup will continue once you're back online."
+            info: "This may take a while, the application will be available once it's done."
     logIn:
         title: Connect account
         learnMore: What is Solid?

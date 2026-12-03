@@ -18,6 +18,21 @@ describe('Events', () => {
         expect(counter).toEqual(3);
     });
 
+    it('registers one-time listeners', async () => {
+        // Arrange
+        let counter = 0;
+
+        Events.once('application-mounted', () => counter++);
+
+        // Act
+        await Events.emit('application-mounted');
+        await Events.emit('application-mounted');
+        await Events.emit('application-mounted');
+
+        // Assert
+        expect(counter).toEqual(1);
+    });
+
     it('triggers listeners by priority', async () => {
         // Arrange
         const storage: string[] = [];

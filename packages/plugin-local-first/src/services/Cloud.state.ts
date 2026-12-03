@@ -8,6 +8,7 @@ import type {
     FilesSyncStrategy,
     ModelContainerUrls,
     SerializedExternalSource,
+    SetupContainerUrls,
     SyncJob,
 } from 'soukai-bis';
 
@@ -38,11 +39,19 @@ export type CloudFiles = boolean | FilesSyncStrategy | CloudFilesConfig | CloudF
 
 export type TCloudStatus = (typeof CloudStatus)[keyof typeof CloudStatus];
 
-export const DEFAULT_STATE = { manualSetup: false };
-
 export default defineServiceState({
     name: 'cloud',
-    persist: ['ready', 'containerUrls', 'externalSources', 'pollingEnabled', 'pollingMinutes', 'startupSync'],
+    persist: [
+        'ready',
+        'containerUrls',
+        'externalSources',
+        'pollingEnabled',
+        'pollingMinutes',
+        'setupOngoing',
+        'setupDismissed',
+        'setupContainerUrls',
+        'startupSync',
+    ],
     initialState: () => ({
         autoPush: true,
         localChangesCount: 0,
@@ -51,9 +60,11 @@ export default defineServiceState({
         pollingEnabled: true,
         pollingMinutes: 10,
         ready: false,
-        manualSetup: DEFAULT_STATE.manualSetup,
-        setupDismissed: false,
         setupOngoing: false,
+        setupDismissed: false,
+        setupError: null as Nullable<ErrorSource>,
+        setupRunning: false,
+        setupContainerUrls: null as Nullable<SetupContainerUrls>,
         startupSync: true,
         status: CloudStatus.Disconnected as TCloudStatus,
         syncError: null as Nullable<ErrorSource>,
@@ -65,6 +76,8 @@ export default defineServiceState({
         offline: ({ status }) => status === CloudStatus.Offline,
         syncing: ({ status }) => status === CloudStatus.Syncing,
         dirty: ({ localChangesCount }) => localChangesCount > 0,
+        setupPending: ({ status, ready, setupOngoing, setupDismissed }) =>
+            status !== CloudStatus.Disconnected && !ready && !setupOngoing && !setupDismissed,
     },
     serialize: ({ externalSources, ...state }) => ({
         ...state,

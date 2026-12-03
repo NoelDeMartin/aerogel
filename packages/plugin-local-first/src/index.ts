@@ -1,10 +1,10 @@
-import { App, bootServices, registerFakeService } from '@aerogel/core';
+import { App, UI, bootServices, registerFakeService } from '@aerogel/core';
 import type { Plugin } from '@aerogel/core';
 import Cloud from '@aerogel/plugin-local-first/services/Cloud';
 import type { ConflictHandler } from '@aerogel/plugin-local-first/services/Cloud';
 import CloudFake from '@aerogel/plugin-local-first/services/Cloud.fake';
-import { DEFAULT_STATE } from '@aerogel/plugin-local-first/services/Cloud.state';
 
+import CloudSetup from './components/CloudSetup.vue';
 import settings from './components/settings';
 
 const services = { $cloud: Cloud };
@@ -16,7 +16,6 @@ export * from './services/Cloud.fake';
 export * from './utils';
 
 export interface Options {
-    manualSetup?: boolean;
     handleConflict?: ConflictHandler;
 }
 
@@ -28,12 +27,11 @@ export default function localFirst(options: Options = {}): Plugin {
         async install(app) {
             registerFakeService(Cloud, CloudFake);
 
-            settings.forEach((setting) => App.addSetting(setting));
-
-            if (typeof options.manualSetup === 'boolean') {
-                DEFAULT_STATE.manualSetup = options.manualSetup;
-                Cloud.manualSetup = options.manualSetup;
+            if (!globalThis.__aerogelStorybook__) {
+                UI.registerComponent('cloud-setup', CloudSetup);
             }
+
+            settings.forEach((setting) => App.addSetting(setting));
 
             Cloud.conflictHandler = options.handleConflict ?? null;
 
