@@ -155,3 +155,51 @@ test('Counts local changes by user action', async ({ page }) => {
     await waitSync(page);
     await see(page, 'Everything is up to date.');
 });
+
+test('Backs up local data on setup', async ({ page }) => {
+    const customContainerUrl = podUrl('/my-tasks/');
+    const updateTask = interceptRequests(page, 'PATCH', podUrl('/my-tasks/*'));
+
+    // Create local data before connecting an account
+    await input(page, 'Task name').fill('Offline task');
+    await input(page, 'Task name').press('Enter');
+    await see(page, 'Offline task');
+
+    // Connect account and see the setup screen
+    await localFirstLogin(page, { waitSync: false });
+    await see(page, 'Back up your data');
+    await see(page, "There is data in this device that isn't backed up in your Solid POD yet");
+    await dontSee(page, 'Offline task');
+
+    // Postpone setup and reopen it from the account modal
+    await press(page, 'Do it later');
+    await dontSee(page, 'Back up your data');
+    await see(page, 'Offline task');
+
+    await press(page, 'Open account');
+    await see(page, 'Your data is not backed up yet.');
+    await press(page, 'Back up now');
+    await see(page, 'Back up your data');
+
+    // Configure a custom container URL
+    await press(page, 'Advanced options', { selector: 'summary:visible' });
+    await see(page, 'Choose where to store your data:');
+    await expect(input(page, 'LocalTask')).toHaveValue(podUrl('/tasks/'));
+    await input(page, 'LocalTask').fill(customContainerUrl);
+
+    // Start backup while offline, then resume automatically when back online
+    await page.context().setOffline(true);
+    await press(page, 'Back up now');
+    await see(page, 'Backing up your data');
+    await see(page, "You are offline, the backup will continue once you're back online.");
+
+    await page.context().setOffline(false);
+    await dontSee(page, 'Backing up your data', { timeout: 10000 });
+
+    // Verify the app is available and data was backed up to the custom container
+    await see(page, 'Offline task');
+    expect(updateTask.all.some((request) => String(request.body).includes('Offline task'))).toBe(true);
+
+    await press(page, 'Open account');
+    await see(page, 'Everything is up to date.');
+});

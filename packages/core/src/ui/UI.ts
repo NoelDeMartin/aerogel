@@ -99,6 +99,10 @@ export class UIService extends Service {
         this.components[name] = component;
     }
 
+    public hasComponent<T extends keyof UIComponents>(name: T): boolean {
+        return Boolean(this.components[name]);
+    }
+
     public resolveComponent<T extends keyof UIComponents>(name: T): UIComponents[T] | null {
         return this.components[name] ?? null;
     }

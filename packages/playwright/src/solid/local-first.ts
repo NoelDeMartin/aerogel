@@ -4,11 +4,18 @@ import { urlClean } from '@noeldemartin/utils';
 import type { Page } from '@playwright/test';
 import { serverUrl, solidLogin } from 'playwright-solid';
 
-export async function localFirstLogin(page: Page): Promise<void> {
+export type LocalFirstLoginOptions = {
+    waitSync?: boolean;
+};
+
+export async function localFirstLogin(page: Page, options: LocalFirstLoginOptions = {}): Promise<void> {
     await press(page, 'Configuration');
     await press(page, 'Connect account');
     await input(page, 'Login url').fill(urlClean(serverUrl(), { protocol: false }));
     await input(page, 'Login url').press('Enter');
     await solidLogin(page);
-    await waitSync(page);
+
+    if (options.waitSync ?? true) {
+        await waitSync(page);
+    }
 }

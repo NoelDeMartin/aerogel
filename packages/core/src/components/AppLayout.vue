@@ -3,7 +3,7 @@
         <slot v-if="$errors.hasStartupErrors" name="startup-crash">
             <component :is="$ui.requireComponent('startup-crash')" />
         </slot>
-        <component :is="$ui.requireComponent('cloud-setup')" v-else-if="$ui.resolveComponent('cloud-setup')">
+        <component :is="$ui.requireComponent('cloud-setup')" v-else-if="$ui.hasComponent('cloud-setup')">
             <slot />
         </component>
         <slot v-else />
