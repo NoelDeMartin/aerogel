@@ -25,7 +25,7 @@ export default defineConfig({
     plugins: lazyPlugins(() => [
         dts({
             rollupTypes: true,
-            tsconfigPath: './tsconfig.json',
+            tsconfigPath: './tsconfig.build.json',
             insertTypesEntry: true,
             exclude: ['src/setup-vitest.ts', 'src/models-worker.ts'],
         }),

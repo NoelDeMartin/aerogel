@@ -53,9 +53,7 @@ describe('SolidImage', () => {
             },
         });
 
-        await vi.waitFor(() =>
-            expect(wrapper.find('img').attributes('src')).toBe('https://alice.example/avatar.png'),
-        );
+        await vi.waitFor(() => expect(wrapper.find('img').attributes('src')).toBe('https://alice.example/avatar.png'));
 
         // Act
         await wrapper.find('img').trigger('error');
@@ -129,9 +127,7 @@ describe('SolidImage', () => {
             props: { src: 'https://alice.example/avatar.png' },
         });
 
-        await vi.waitFor(() =>
-            expect(wrapper.find('img').attributes('src')).toBe('https://alice.example/avatar.png'),
-        );
+        await vi.waitFor(() => expect(wrapper.find('img').attributes('src')).toBe('https://alice.example/avatar.png'));
 
         await wrapper.find('img').trigger('error');
         await nextTick();
