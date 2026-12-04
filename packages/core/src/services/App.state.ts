@@ -33,7 +33,11 @@ export default defineServiceState({
 
             return `v${state.version}`;
         },
-        versionUrl(state): string {
+        versionUrl(state): string | undefined {
+            if (!state.sourceUrl) {
+                return;
+            }
+
             return (
                 state.sourceUrl +
                 (this.development || this.staging ? `/tree/${Aerogel.sourceHash}` : `/releases/tag/${this.versionName}`)

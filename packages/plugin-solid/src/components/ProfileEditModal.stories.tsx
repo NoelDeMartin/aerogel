@@ -1,6 +1,8 @@
-import { ProfileEditModal, SolidFake } from '@aerogel/plugin-solid';
+import SolidFake from '@aerogel/plugin-solid/services/Solid.fake';
 import { ModalStory, modalStoryParameters } from '@aerogel/storybook';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
+
+import ProfileEditModal from './ProfileEditModal.vue';
 
 type Story = StoryObj<typeof meta>;
 

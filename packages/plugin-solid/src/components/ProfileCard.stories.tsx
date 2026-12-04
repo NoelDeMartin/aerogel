@@ -1,7 +1,9 @@
 import { Button } from '@aerogel/core';
-import { ProfileCard, SolidFake } from '@aerogel/plugin-solid';
+import SolidFake from '@aerogel/plugin-solid/services/Solid.fake';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import IconPencil from '~icons/mdi/pencil';
+
+import ProfileCard from './ProfileCard.vue';
 
 type Story = StoryObj<typeof meta>;
 
