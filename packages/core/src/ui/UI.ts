@@ -34,7 +34,7 @@ import type { Component, ComputedOptions, MethodOptions } from 'vue';
 
 import Service from './UI.state';
 import type { UIToast } from './UI.state';
-import { MOBILE_BREAKPOINT, getCurrentLayout } from './utils';
+import { MOBILE_BREAKPOINT, getCurrentLayout, getSystemColorScheme } from './utils';
 
 export type UIComponent<Props = {}, Exposed = {}, Emits = {}> = Constructor<{ $emit?: Emits } & Exposed> &
     Component<Props, {}, {}, ComputedOptions, MethodOptions, {}, {}>;
@@ -323,6 +323,7 @@ export class UIService extends Service {
     protected override async boot(): Promise<void> {
         this.watchMountedEvent();
         this.watchViewportBreakpoints();
+        this.watchColorScheme();
     }
 
     private watchMountedEvent(): void {
@@ -355,6 +356,24 @@ export class UIService extends Service {
         const media = globalThis.matchMedia(`(min-width: ${MOBILE_BREAKPOINT}px)`);
 
         media.addEventListener('change', () => this.setState({ layout: getCurrentLayout() }));
+    }
+
+    private watchColorScheme(): void {
+        if (!globalThis.document || globalThis.__aerogelStorybook__) {
+            return;
+        }
+
+        this.requireStore().$subscribe(() => document.documentElement.classList.toggle('dark', this.dark), {
+            immediate: true,
+        });
+
+        if (!globalThis.matchMedia) {
+            return;
+        }
+
+        const media = globalThis.matchMedia('(prefers-color-scheme: dark)');
+
+        media.addEventListener('change', () => this.setState({ systemColorScheme: getSystemColorScheme() }));
     }
 
     private async closeModal(id: string): Promise<void> {

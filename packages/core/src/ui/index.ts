@@ -8,10 +8,12 @@ import StartupCrash from '@aerogel/core/components/ui/StartupCrash.vue';
 import Toast from '@aerogel/core/components/ui/Toast.vue';
 import { definePlugin } from '@aerogel/core/plugins';
 import { bootServices } from '@aerogel/core/services';
+import App from '@aerogel/core/services/App';
 import type { Component } from 'vue';
 
 import UI from './UI';
 import type { UIComponents } from './UI';
+import settings from './settings';
 
 const services = { $ui: UI };
 
@@ -39,6 +41,8 @@ export default definePlugin({
         for (const [name, component] of Object.entries(components)) {
             UI.registerComponent(name as keyof UIComponents, component as UIComponents[keyof UIComponents]);
         }
+
+        settings.forEach((setting) => App.addSetting(setting));
 
         await bootServices(app, services);
     },
