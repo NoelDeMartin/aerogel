@@ -4,7 +4,14 @@
 
 <script setup lang="ts">
 import { translate, translateWithDefault } from '@aerogel/core/lang';
-import { getMarkdownRouter, renderMarkdown } from '@aerogel/core/utils/markdown';
+import {
+    getMarkdownRouter,
+    hasMarkdownSlots,
+    parseMarkdownHtml,
+    renderMarkdown,
+    renderMarkdownSlots,
+} from '@aerogel/core/utils/markdown';
+import type { MarkdownSlotRenderer } from '@aerogel/core/utils/markdown';
 import { renderVNode } from '@aerogel/core/utils/vue';
 import { isInstanceOf } from '@noeldemartin/utils';
 import { computed, h, useAttrs } from 'vue';
@@ -21,7 +28,10 @@ const { as, inline, langKey, langParams, langDefault, text, actions } = definePr
 }>();
 
 const attrs = useAttrs();
-const slots = defineSlots<{ default?(): VNode[] }>();
+const slots = defineSlots<{
+    default?(): VNode[];
+    [name: string]: MarkdownSlotRenderer | undefined;
+}>();
 const markdown = computed(() => {
     if (slots.default) {
         return slots.default().map(renderVNode).join('');
@@ -48,13 +58,30 @@ const html = computed(() => {
 
     return renderedHtml;
 });
-const root = () =>
-    h(as ?? (inline ? 'span' : 'div'), {
-        innerHTML: html.value,
+const fragment = computed(() => (html.value && hasMarkdownSlots(html.value) ? parseMarkdownHtml(html.value) : null));
+
+const root = () => {
+    const tag = as ?? (inline ? 'span' : 'div');
+    const props = {
         onClick,
         ...attrs,
         class: `${attrs.class ?? ''} ${inline ? '' : 'prose dark:prose-invert'}`,
-    });
+    };
+
+    if (!html.value) {
+        return h(tag, props);
+    }
+
+    if (fragment.value && hasNamedSlots()) {
+        return h(tag, props, renderMarkdownSlots(fragment.value, slots));
+    }
+
+    return h(tag, { ...props, innerHTML: html.value });
+};
+
+function hasNamedSlots(): boolean {
+    return Object.keys(slots).some((name) => name !== 'default' && Boolean(slots[name]));
+}
 
 async function onClick(event: Event) {
     const { target } = event;
