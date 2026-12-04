@@ -53,6 +53,7 @@
         "@aerogel/vite": "workspace:*",
         "@arethetypeswrong/cli": "catalog:",
         "@noeldemartin/scripts": "catalog:",
+        "@vue/test-utils": "catalog:",
         "publint": "catalog:",
         "zod": "catalog:"
     },

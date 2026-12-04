@@ -219,6 +219,9 @@ catalogs:
     '@tailwindcss/typography':
       specifier: ^0.5.16
       version: 0.5.20
+    '@vue/test-utils':
+      specifier: ^2.6.0
+      version: 2.6.0
     fake-indexeddb:
       specifier: ^6.0.1
       version: 6.2.8
@@ -275,7 +278,7 @@ importers:
         version: 0.4.0-next.2e40ae3fd460e91f231c8b77d0614f3dad972f6a
       '@noeldemartin/solid-utils':
         specifier: next
-        version: 0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
+        version: 0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       '@noeldemartin/testing':
         specifier: next
         version: 0.0.0-next.3f895143d775b6f219b2cdba62464fe073b2776a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))
@@ -305,7 +308,7 @@ importers:
         version: 0.9.1(typescript@5.9.3)(vue@3.5.46(typescript@5.9.3))
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -414,7 +417,7 @@ importers:
         version: 2.12.0(vue@3.5.46(typescript@5.9.3))
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       tailwind-merge:
         specifier: ^3.1.0
         version: 3.7.3
@@ -441,7 +444,7 @@ importers:
         specifier: 'catalog:'
         version: 0.4.0-next.2e40ae3fd460e91f231c8b77d0614f3dad972f6a
       '@vue/test-utils':
-        specifier: ^2.6.0
+        specifier: 'catalog:'
         version: 2.6.0(@vue/compiler-dom@3.5.46)(@vue/server-renderer@3.5.46)(vue@3.5.46(typescript@5.9.3))
       fake-indexeddb:
         specifier: 'catalog:'
@@ -470,7 +473,7 @@ importers:
     dependencies:
       '@noeldemartin/solid-utils':
         specifier: next
-        version: 0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
+        version: 0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       '@noeldemartin/utils':
         specifier: next
         version: 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
@@ -479,7 +482,7 @@ importers:
         version: 0.0.0-next.e37435bb4a1544fc63951156c60a05d41d6dd89b(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
     devDependencies:
       '@aerogel/core':
         specifier: workspace:*
@@ -538,7 +541,7 @@ importers:
     dependencies:
       '@noeldemartin/solid-utils':
         specifier: next
-        version: 0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
+        version: 0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       '@noeldemartin/utils':
         specifier: next
         version: 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
@@ -547,7 +550,7 @@ importers:
         version: 8.0.4
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       vue:
         specifier: ^3.5.0
         version: 3.5.46(typescript@5.9.3)
@@ -596,7 +599,7 @@ importers:
         version: 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       vue:
         specifier: ^3.5.0
         version: 3.5.46(typescript@5.9.3)
@@ -642,7 +645,7 @@ importers:
         version: 3.1.1
       '@noeldemartin/solid-utils':
         specifier: next
-        version: 0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
+        version: 0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       '@noeldemartin/utils':
         specifier: next
         version: 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
@@ -657,7 +660,7 @@ importers:
         version: 2.4.1(encoding@0.1.14)
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       vite-plus:
         specifier: 'catalog:'
         version: 1.7.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/ui@5.1.0)(@volar/typescript@2.4.28(typescript@5.9.3))(@vue/language-core@3.3.14)(esbuild@0.28.2)(happy-dom@20.14.6)(jiti@2.7.0)(playwright@1.65.2)(publint@0.3.25)(terser@5.51.4)(typescript@5.9.3)(vue-tsc@3.3.11(typescript@5.9.3))(yaml@2.9.1)
@@ -683,6 +686,9 @@ importers:
       '@noeldemartin/scripts':
         specifier: 'catalog:'
         version: 0.4.0-next.2e40ae3fd460e91f231c8b77d0614f3dad972f6a
+      '@vue/test-utils':
+        specifier: 'catalog:'
+        version: 2.6.0(@vue/compiler-dom@3.5.46)(@vue/server-renderer@3.5.46)(vue@3.5.46(typescript@5.9.3))
       publint:
         specifier: 'catalog:'
         version: 0.3.25
@@ -697,7 +703,7 @@ importers:
         version: 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       vite-plus:
         specifier: 'catalog:'
         version: 1.7.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/ui@5.1.0)(@volar/typescript@2.4.31(typescript@5.9.3))(@vue/language-core@3.3.14)(esbuild@0.28.2)(happy-dom@20.14.6)(jiti@2.7.0)(playwright@1.65.2)(publint@0.3.25)(terser@5.51.4)(typescript@5.9.3)(vue-tsc@3.3.11(typescript@5.9.3))(yaml@2.9.1)
@@ -722,13 +728,13 @@ importers:
     dependencies:
       '@noeldemartin/solid-utils':
         specifier: next
-        version: 0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
+        version: 0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       '@noeldemartin/utils':
         specifier: next
         version: 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       vue:
         specifier: ^3.5.0
         version: 3.5.46(typescript@5.9.3)
@@ -847,7 +853,7 @@ importers:
         version: link:../packages/reactivity
       '@noeldemartin/solid-utils':
         specifier: next
-        version: 0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
+        version: 0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       '@noeldemartin/utils':
         specifier: next
         version: 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
@@ -859,7 +865,7 @@ importers:
         version: 0.5.20(tailwindcss@4.3.5)
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -935,7 +941,7 @@ importers:
         version: 0.5.20(tailwindcss@4.3.5)
       soukai-bis:
         specifier: next
-        version: 0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
+        version: 0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -3046,8 +3052,8 @@ packages:
     resolution: {integrity: sha512-CrAoNE/cHbL/mQg3vRwjuSGtSuCIqgdrHs3kejBJH6eSW9F8CxiZBecmrUNP4+2bv4JG8Gcop5pzK3hKYPE3fA==}
     hasBin: true
 
-  '@noeldemartin/solid-utils@0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637':
-    resolution: {integrity: sha512-XRjn7gQdtjOL9fOXmIaq95CF4CEBsDP7/EwhB5qDtpWpfv1BjwcqteObjzPYeNLQ9lYOlztRabefTd3fzAOe2A==}
+  '@noeldemartin/solid-utils@0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a':
+    resolution: {integrity: sha512-HW7FckxPhcs4BPXGWL9qcEoB53bTvJdMtNFCRUZ0CsCb8Cum1/N4BL4DI3T46dURCbA1sAyvnOYHVDZexC4EjQ==}
     peerDependencies:
       vitest: '>=5.0.0'
     peerDependenciesMeta:
@@ -7628,8 +7634,8 @@ packages:
     engines: {node: '>=10.0.0'}
     hasBin: true
 
-  soukai-bis@0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54:
-    resolution: {integrity: sha512-bU37RT/To2IWqLKhRHkbjukNwT0nDkP5VFtM3Q3V901F+VgnyJnvt4lBgewoTrMHaMlCQqXYWgesU2V8c/xXXg==}
+  soukai-bis@0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5:
+    resolution: {integrity: sha512-mzhPA2Hf8yBZ3SwYFiX47AbkzqTpGQRZaJqUHPha2mtD6LWSj8OUYstb6kpRCNPr7caWfRW9/Dko4pT9bGSPrQ==}
     peerDependencies:
       zod: ^4.3.4
 
@@ -11948,7 +11954,7 @@ snapshots:
 
   '@noeldemartin/scripts@0.4.0-next.2e40ae3fd460e91f231c8b77d0614f3dad972f6a': {}
 
-  '@noeldemartin/solid-utils@0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)':
+  '@noeldemartin/solid-utils@0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)':
     dependencies:
       '@noeldemartin/utils': 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
       '@rdfjs/types': 2.0.1
@@ -16145,7 +16151,7 @@ snapshots:
   playwright-solid@0.0.0-next.e37435bb4a1544fc63951156c60a05d41d6dd89b(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3):
     dependencies:
       '@inrupt/solid-client-authn-core': 3.1.1
-      '@noeldemartin/solid-utils': 0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
+      '@noeldemartin/solid-utils': 0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       '@noeldemartin/utils': 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
       '@playwright/test': 1.65.2
       node-fetch: 3.3.2
@@ -16911,9 +16917,9 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  soukai-bis@0.0.0-next.c35c4a821f93f6e6f38a66cecb593e74405e2b54(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7):
+  soukai-bis@0.0.0-next.7f93238011e5a19303bd75958c20b57fd9ac00d5(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)(zod@4.6.7):
     dependencies:
-      '@noeldemartin/solid-utils': 0.6.1-next.67b31c2f0853a868b2eb2d8247ca9f9538009637(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
+      '@noeldemartin/solid-utils': 0.6.1-next.ac63de7f66a9277158a19c588d55d808064b772a(vitest@5.1.0)(vue@3.5.46(typescript@5.9.3))(web-streams-polyfill@3.3.3)
       '@noeldemartin/utils': 0.8.0-next.d2aa97aabd73e5c9222907a3cfc01b0c65c683d2(vue@3.5.46(typescript@5.9.3))
       '@rdfjs/types': 2.0.1
       idb: 8.0.4
