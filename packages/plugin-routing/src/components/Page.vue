@@ -21,6 +21,6 @@ const { class: rootClasses, fullbleed } = defineProps<{
 }>();
 
 const renderedRootClasses = computed(() =>
-    classes('mx-auto flex w-full grow flex-col px-edge py-8', fullbleed || 'max-w-screen-content', rootClasses),
+    classes('mx-auto flex w-full grow flex-col px-edge py-4 md:py-8', fullbleed || 'max-w-screen-content', rootClasses),
 );
 </script>
