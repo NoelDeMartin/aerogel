@@ -31,8 +31,7 @@ const renderedClasses = computed(() =>
             'mt-1': select.label,
             'outline-gray-300 dark:outline-white/15 focus:outline-focus data-[state=open]:outline-focus':
                 !select.errors,
-            'text-primary-text shadow-2xs ring-gray-900/10 dark:ring-white/15 placeholder:text-gray-400 dark:placeholder:text-gray-500':
-                !select.errors,
+            'text-primary-text shadow-2xs placeholder:text-gray-400 dark:placeholder:text-gray-500': !select.errors,
             'outline-red-900/10 dark:outline-red-400/30 pr-10 text-red-900 dark:text-red-300 placeholder:text-red-300 dark:placeholder:text-red-400/50':
                 select.errors,
             'focus:outline-red-500 data-[state=open]:outline-red-500': select.errors,
