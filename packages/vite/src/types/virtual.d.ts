@@ -7,6 +7,7 @@ declare module 'virtual:aerogel' {
         sourceHash: string;
         sourceUrl?: string;
         locales: Record<string, string>;
+        themeColor?: { light: string; dark: string };
     }
 
     const virtual: VirtualAerogel;

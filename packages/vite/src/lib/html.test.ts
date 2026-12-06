@@ -15,7 +15,7 @@ describe('HTML helpers', () => {
         version: '0.1.0',
         basePath: '/site/',
         cacheDir: 'node_modules/.vite',
-        themeColor: '#654321',
+        themeColor: { light: '#654321', dark: '#123456' },
         sourceHash: '123456',
         additionalManifestEntries: [],
     };
@@ -67,8 +67,11 @@ describe('HTML helpers', () => {
 
             <meta name="apple-mobile-web-app-title" content="My App" />
             <meta name="application-name" content="My App" />
+
             <meta name="msapplication-TileColor" content="#654321" />
-            <meta name="theme-color" content="#654321" />
+            <meta name="theme-color" media="(prefers-color-scheme: light)" content="#654321" />
+            <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#123456" />
+
             <meta property="og:title" content="My App" />
             <meta property="og:type" content="website" />
 

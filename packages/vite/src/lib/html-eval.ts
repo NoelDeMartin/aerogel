@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { ICONS } from '@aerogel/vite/lib/icons';
+import { DEFAULT_THEME_COLOR } from '@aerogel/vite/lib/options';
 import type { AppInfo } from '@aerogel/vite/lib/options';
 import imageSize from 'image-size';
 
@@ -12,6 +13,23 @@ function imageMeta(path: string): string {
         <meta property="og:image" content="${path}" />
         <meta property="og:image:width" content="${size.width}" />
         <meta property="og:image:height" content="${size.height}" />
+    `;
+}
+
+function themeColorMeta(app: AppInfo): string {
+    const { light, dark } = app.themeColor ?? { light: DEFAULT_THEME_COLOR, dark: DEFAULT_THEME_COLOR };
+
+    if (light === dark) {
+        return `
+            <meta name="msapplication-TileColor" content="${light}" />
+            <meta name="theme-color" content="${light}" />
+        `;
+    }
+
+    return `
+        <meta name="msapplication-TileColor" content="${light}" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}" />
     `;
 }
 
@@ -49,8 +67,7 @@ export function socialMeta(this: HTMLEvalScope, options: { image?: string } = {}
     return `
         <meta name="apple-mobile-web-app-title" content="${this.app.name}" />
         <meta name="application-name" content="${this.app.name}" />
-        <meta name="msapplication-TileColor" content="${this.app.themeColor}" />
-        <meta name="theme-color" content="${this.app.themeColor}" />
+        ${themeColorMeta(this.app)}
         <meta property="og:title" content="${this.app.name}" />
         <meta property="og:type" content="website" />
         ${urlMeta ?? ''}

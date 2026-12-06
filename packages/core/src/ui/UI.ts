@@ -29,12 +29,13 @@ import type { AcceptRefs } from '@aerogel/core/utils';
 import { after, facade, fail, isDevelopment, uuid } from '@noeldemartin/utils';
 import type { Constructor } from '@noeldemartin/utils';
 import type { Job } from 'soukai-bis';
+import Aerogel from 'virtual:aerogel';
 import { markRaw, unref } from 'vue';
 import type { Component, ComputedOptions, MethodOptions } from 'vue';
 
 import Service from './UI.state';
 import type { UIToast } from './UI.state';
-import { MOBILE_BREAKPOINT, getCurrentLayout, getSystemColorScheme } from './utils';
+import { MOBILE_BREAKPOINT, getBackgroundColor, getCurrentLayout, getSystemColorScheme, setThemeColor } from './utils';
 
 export type UIComponent<Props = {}, Exposed = {}, Emits = {}> = Constructor<{ $emit?: Emits } & Exposed> &
     Component<Props, {}, {}, ComputedOptions, MethodOptions, {}, {}>;
@@ -363,9 +364,21 @@ export class UIService extends Service {
             return;
         }
 
-        this.requireStore().$subscribe(() => document.documentElement.classList.toggle('dark', this.dark), {
-            immediate: true,
-        });
+        let dark: boolean | undefined;
+
+        this.requireStore().$subscribe(
+            () => {
+                if (dark === this.dark) {
+                    return;
+                }
+
+                dark = this.dark;
+
+                document.documentElement.classList.toggle('dark', dark);
+                this.updateThemeColor();
+            },
+            { immediate: true },
+        );
 
         if (!globalThis.matchMedia) {
             return;
@@ -374,6 +387,16 @@ export class UIService extends Service {
         const media = globalThis.matchMedia('(prefers-color-scheme: dark)');
 
         media.addEventListener('change', () => this.setState({ systemColorScheme: getSystemColorScheme() }));
+    }
+
+    private updateThemeColor(): void {
+        const color = Aerogel.themeColor?.[this.dark ? 'dark' : 'light'] ?? getBackgroundColor();
+
+        if (!color) {
+            return;
+        }
+
+        setThemeColor(color);
     }
 
     private async closeModal(id: string): Promise<void> {

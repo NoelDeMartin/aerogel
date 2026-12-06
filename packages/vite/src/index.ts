@@ -24,7 +24,8 @@ import {
     resolveIconSource,
 } from '@aerogel/vite/lib/icons';
 import { loadLocales } from '@aerogel/vite/lib/lang';
-import type { AppInfo, Options } from '@aerogel/vite/lib/options';
+import { DEFAULT_THEME_COLOR } from '@aerogel/vite/lib/options';
+import type { AppInfo, Options, ThemeColors } from '@aerogel/vite/lib/options';
 import { loadPackageInfo } from '@aerogel/vite/lib/package-parser';
 import { buildPWAPlugin } from '@aerogel/vite/lib/pwa';
 import { generateSolidAssets, generateSolidVirtualModule, solidMiddleware } from '@aerogel/vite/lib/solid';
@@ -46,7 +47,7 @@ import type { VirtualAerogel } from 'virtual:aerogel';
 import type { Plugin } from 'vite';
 import type { ManifestOptions } from 'vite-plugin-pwa';
 
-export type { Options, AppInfo, ClientIDDocument };
+export type { Options, AppInfo, ClientIDDocument, ThemeColors };
 
 export * from './resolvers';
 
@@ -61,14 +62,17 @@ export default function Aerogel(options: Options = {}): Plugin[] {
         cacheDir: 'node_modules/.vite',
         baseUrl: process.env.AEROGEL_BASE_URL ?? options.baseUrl,
         developmentHost: options.developmentHost,
-        themeColor: options.themeColor ?? '#ffffff',
+        themeColor:
+            typeof options.themeColor === 'string'
+                ? { light: options.themeColor, dark: options.themeColor }
+                : options.themeColor,
         additionalManifestEntries: options.pwa ? (options.pwa.additionalManifestEntries ?? []) : [],
     };
     const manifest: Partial<ManifestOptions> = objectWithoutEmpty({
         name: app.name,
         short_name: app.name,
         description: app.description,
-        theme_color: options.themeColor,
+        theme_color: app.themeColor?.light ?? DEFAULT_THEME_COLOR,
     });
     const virtualHandlers: Record<string, () => string> = {
         'virtual:aerogel'() {
@@ -79,6 +83,7 @@ export default function Aerogel(options: Options = {}): Plugin[] {
                 basePath: app.basePath,
                 sourceUrl: app.sourceUrl,
                 locales: app.locales ?? { en: 'English' },
+                themeColor: app.themeColor,
             };
 
             return `export default ${JSON.stringify(virtual)};`;
