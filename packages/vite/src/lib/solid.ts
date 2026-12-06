@@ -10,7 +10,8 @@ function createClientIDDocument(app: AppInfo): ClientIDDocument | null {
         // oxlint-disable-next-line no-console
         console.warn(
             'It was not possible to create a Solid ClientID document because the baseUrl ' +
-                'was not provided, to remove this warning add a `baseUrl` option in the Aerogel vite plugin options.',
+                'is missing, to remove this warning add a `baseUrl` option in the Aerogel ' +
+                'vite plugin options or set the AEROGEL_BASE_URL environment variable.',
         );
 
         return null;
