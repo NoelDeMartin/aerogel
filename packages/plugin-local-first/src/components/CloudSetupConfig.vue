@@ -1,7 +1,7 @@
 <template>
     <Markdown
         lang-key="cloud.setup.prompt"
-        lang-default="There is data in this device that isn't backed up in your Solid POD yet, do you want to back it up now?"
+        lang-default="There is data in this device that isn't backed up yet, do you want to back it up now?"
     />
     <AdvancedOptions class="w-full text-left">
         <p class="text-sm text-gray-600 dark:text-gray-400">

@@ -156,7 +156,7 @@ test('Counts local changes by user action', async ({ page }) => {
     await see(page, 'Everything is up to date.');
 });
 
-test('Backs up local data on setup', async ({ page }) => {
+test('Syncs local data on setup', async ({ page }) => {
     const customContainerUrl = podUrl('/my-tasks/');
     const updateTask = interceptRequests(page, 'PATCH', podUrl('/my-tasks/*'));
 
@@ -168,7 +168,7 @@ test('Backs up local data on setup', async ({ page }) => {
     // Connect account and see the setup screen
     await localFirstLogin(page, { waitSync: false });
     await see(page, 'Back up your data');
-    await see(page, "There is data in this device that isn't backed up in your Solid POD yet");
+    await see(page, "There is data in this device that isn't backed up yet");
     await dontSee(page, 'Offline task');
 
     // Postpone setup and reopen it from the account modal
@@ -187,14 +187,14 @@ test('Backs up local data on setup', async ({ page }) => {
     await expect(input(page, 'LocalTask')).toHaveValue(podUrl('/tasks/'));
     await input(page, 'LocalTask').fill(customContainerUrl);
 
-    // Start backup while offline, then resume automatically when back online
+    // Start offline, then resume automatically when back online
     await page.context().setOffline(true);
     await press(page, 'Back up now');
-    await see(page, 'Backing up your data');
-    await see(page, "You are offline, the backup will continue once you're back online.");
+    await see(page, 'Synchronizing your data');
+    await see(page, "You are offline, the synchronization will continue once you're back online.");
 
     await page.context().setOffline(false);
-    await dontSee(page, 'Backing up your data', { timeout: 10000 });
+    await dontSee(page, 'Synchronizing your data', { timeout: 10000 });
 
     // Verify the app is available and data was backed up to the custom container
     await see(page, 'Offline task');

@@ -16,7 +16,7 @@
                             'you can use Solid to keep changes in sync. ' +
                             'Even if you use it in a single device, ' +
                             'this will also keep your data secure in case your device is lost.\n\n' +
-                            'In any case, Focus works 100% offline and you can connect your Solid POD later on. ' +
+                            'In any case, this app works 100% offline and you can connect your Solid POD later on. ' +
                             'If you\'ve never heard of Solid and you\'re just trying things out, ' +
                             'you can keep using it without an account.\n\n' +
                             '[Learn more](https://solidproject.org)',

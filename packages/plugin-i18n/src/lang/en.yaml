@@ -105,7 +105,7 @@ cloud:
     disconnect: Disconnect
     setup:
         title: Back up your data
-        prompt: "There is data in this device that isn't backed up in your Solid POD yet, do you want to back it up now?"
+        prompt: "There is data in this device that isn't backed up yet, do you want to back it up now?"
         containersInfo: 'Choose where to store your data:'
         loading: Loading...
         dismiss: Do it later
@@ -116,7 +116,7 @@ cloud:
             failed: Something went wrong synchronizing your data.
             retry: Try again
             stop: Stop
-            stopped: "The synchronization has been stopped, resume it to finish setting up your data."
+            stopped: 'The synchronization has been stopped, resume it to finish setting up your data.'
             resume: Resume
             offline: "You are offline, the synchronization will continue once you're back online."
             info: "This may take a while, the application will be available once it's done."
@@ -127,7 +127,7 @@ cloud:
             Solid is a decentralized storage protocol built on top of web standards. If you want to use this app across devices,
             you can use Solid to keep changes in sync. Even if you use it in a single device, this will also keep your data secure in case your device is lost.
 
-            In any case, Focus works 100% offline and you can connect your Solid POD later on. If you\'ve never heard of Solid and you\'re just trying things out,
+            In any case, this app works 100% offline and you can connect your Solid POD later on. If you\'ve never heard of Solid and you\'re just trying things out,
             you can keep using it without an account.
 
             [Learn more](https://solidproject.org)
