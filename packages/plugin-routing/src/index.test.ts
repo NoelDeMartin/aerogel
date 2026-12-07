@@ -1,6 +1,8 @@
-import { defineModule } from '@aerogel/core';
+import { UI, defineModule } from '@aerogel/core';
+import type { UIComponent } from '@aerogel/core';
 import Router from '@aerogel/plugin-routing/services/Router';
 import Post from '@aerogel/plugin-routing/testing/stubs/models/Post';
+import { mock } from '@noeldemartin/testing';
 import { noop } from '@noeldemartin/utils';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createApp } from 'vue';
@@ -57,5 +59,18 @@ describe('Routing plugin', () => {
 
         // Assert
         expect(Router.hasRoute('posts.index')).toBe(true);
+    });
+
+    it('Preserves custom router-link component', async () => {
+        // Arrange
+        const customRouterLink = mock<UIComponent>();
+
+        UI.registerComponent('router-link', customRouterLink);
+
+        // Act
+        await routing().install(createApp({}), {});
+
+        // Assert
+        expect(UI.resolveComponent('router-link')).toBe(customRouterLink);
     });
 });

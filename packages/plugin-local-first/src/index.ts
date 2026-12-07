@@ -27,7 +27,7 @@ export default function localFirst(options: Options = {}): Plugin {
         async install(app) {
             registerFakeService(Cloud, CloudFake);
 
-            if (!globalThis.__aerogelStorybook__) {
+            if (!globalThis.__aerogelStorybook__ && !UI.hasComponent('cloud-setup')) {
                 UI.registerComponent('cloud-setup', CloudSetup);
             }
 

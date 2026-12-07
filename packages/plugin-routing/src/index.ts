@@ -38,7 +38,10 @@ export default function routing(options: Options = {}): Plugin {
                 history: createWebHistory(options.basePath ?? Aerogel.basePath),
             });
 
-            UI.registerComponent('router-link', RouterLink);
+            if (!UI.hasComponent('router-link')) {
+                UI.registerComponent('router-link', RouterLink);
+            }
+
             Router.use(router, { bindings });
             app.use(router);
 
