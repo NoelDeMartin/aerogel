@@ -1,10 +1,10 @@
 <template>
     <div class="flex flex-col gap-2">
         <template v-if="items.length > 0">
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
                 <table
                     :id
-                    class="w-full border-collapse border border-(--border-color) [--border-color:var(--color-slate-300)]"
+                    class="w-full border-collapse border border-(--border-color) [--border-color:var(--color-slate-300)] dark:[--border-color:var(--color-slate-700)]"
                 >
                     <thead>
                         <tr>

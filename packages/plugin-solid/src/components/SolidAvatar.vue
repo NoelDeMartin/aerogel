@@ -1,15 +1,15 @@
 <template>
-    <div class="relative flex items-center justify-center rounded-full bg-gray-200 dark:bg-white/10">
+    <div class="@container relative flex items-center justify-center rounded-full bg-gray-200 dark:bg-white/10">
         <SolidImage :src="profile?.avatarUrl" alt="" class="absolute inset-0 size-full rounded-full">
             <template #fallback>
                 <span
                     v-if="userInitials"
-                    class="text-sm font-semibold tracking-wider text-gray-500 dark:text-gray-400"
+                    class="text-[length:36cqw] font-semibold tracking-wider text-gray-500 dark:text-gray-400"
                     aria-hidden="true"
                 >
                     {{ userInitials }}
                 </span>
-                <IconAnonymous v-else class="size-6 text-gray-500 dark:text-gray-400" />
+                <IconAnonymous v-else class="size-3/5 text-gray-500 dark:text-gray-400" />
             </template>
         </SolidImage>
     </div>

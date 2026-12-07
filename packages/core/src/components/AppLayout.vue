@@ -1,5 +1,7 @@
 <template>
-    <div class="text-primary-text flex min-h-full flex-col text-base leading-tight font-normal antialiased">
+    <div
+        class="text-primary-text flex min-h-full flex-col overflow-x-clip text-base leading-tight font-normal antialiased"
+    >
         <slot v-if="$errors.hasStartupErrors" name="startup-crash">
             <component :is="$ui.requireComponent('startup-crash')" />
         </slot>

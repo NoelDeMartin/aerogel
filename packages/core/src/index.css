@@ -30,7 +30,7 @@
     --color-focus: var(--color-primary-accent);
 
     --breakpoint-content: 48rem;
-    --spacing-edge: 1rem;
+    --spacing-edge: 1.25rem;
 }
 
 @layer base {
