@@ -111,11 +111,14 @@ cloud:
         dismiss: Do it later
         submit: Back up now
         ongoing:
-            title: Backing up your data
-            disconnected: The backup of your data was interrupted, reconnect to your account in order to finish it.
-            failed: Something went wrong backing up your data.
+            title: Synchronizing your data
+            disconnected: The synchronization of your data was interrupted, reconnect to your account in order to finish it.
+            failed: Something went wrong synchronizing your data.
             retry: Try again
-            offline: "You are offline, the backup will continue once you're back online."
+            stop: Stop
+            stopped: "The synchronization has been stopped, resume it to finish setting up your data."
+            resume: Resume
+            offline: "You are offline, the synchronization will continue once you're back online."
             info: "This may take a while, the application will be available once it's done."
     logIn:
         title: Connect account

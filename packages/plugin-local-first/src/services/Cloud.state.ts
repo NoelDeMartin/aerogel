@@ -10,6 +10,7 @@ import type {
     SerializedExternalSource,
     SetupContainerUrls,
     SyncJob,
+    SyncSetupState,
 } from 'soukai-bis';
 
 function restoreExternalSourceOrReport(source: SerializedExternalSource): ExternalSource | null {
@@ -42,12 +43,13 @@ export type TCloudStatus = (typeof CloudStatus)[keyof typeof CloudStatus];
 export default defineServiceState({
     name: 'cloud',
     persist: [
-        'ready',
+        'setupState',
         'containerUrls',
         'externalSources',
         'pollingEnabled',
         'pollingMinutes',
         'setupOngoing',
+        'setupStopped',
         'setupDismissed',
         'setupContainerUrls',
         'startupSync',
@@ -59,8 +61,9 @@ export default defineServiceState({
         externalSources: [] as ExternalSource[],
         pollingEnabled: true,
         pollingMinutes: 10,
-        ready: false,
+        setupState: null as Nullable<SyncSetupState>,
         setupOngoing: false,
+        setupStopped: false,
         setupDismissed: false,
         setupError: null as Nullable<ErrorSource>,
         setupRunning: false,
@@ -71,13 +74,14 @@ export default defineServiceState({
         syncJob: null as Nullable<SyncJob>,
     }),
     computed: {
+        ready: ({ setupState }) => !!setupState,
         disconnected: ({ status }) => status === CloudStatus.Disconnected,
         online: ({ status }) => status === CloudStatus.Online,
         offline: ({ status }) => status === CloudStatus.Offline,
         syncing: ({ status }) => status === CloudStatus.Syncing,
         dirty: ({ localChangesCount }) => localChangesCount > 0,
-        setupPending: ({ status, ready, setupOngoing, setupDismissed }) =>
-            status !== CloudStatus.Disconnected && !ready && !setupOngoing && !setupDismissed,
+        setupPending: ({ status, setupState, setupOngoing, setupDismissed }) =>
+            status !== CloudStatus.Disconnected && !setupState && !setupOngoing && !setupDismissed,
     },
     serialize: ({ externalSources, ...state }) => ({
         ...state,

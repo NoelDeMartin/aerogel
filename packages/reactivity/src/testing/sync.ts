@@ -21,8 +21,8 @@ const user: ReturnType<UserProfileManager['getProfile']> = {
 
 function testingStorageProvider(containerUrls: Record<string, ModelContainerUrls> = {}): SyncStorageProvider {
     return {
-        getSetupCompleted: () => false,
-        setSetupCompleted: () => null,
+        getSetupState: () => null,
+        setSetupState: () => null,
         getContainerUrls: () => containerUrls,
         setContainerUrls: () => null,
         getExternalSources: () => [],

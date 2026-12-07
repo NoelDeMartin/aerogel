@@ -20,6 +20,7 @@ export interface AccountStoryArgs {
     localChangesCount: number;
     syncError: string;
     setupOngoing: boolean;
+    setupStopped: boolean;
     setupDismissed: boolean;
     setupError: string;
 }
@@ -34,6 +35,7 @@ export const accountStoryArgs: AccountStoryArgs = {
     localChangesCount: 0,
     syncError: '',
     setupOngoing: false,
+    setupStopped: false,
     setupDismissed: false,
     setupError: '',
 };
@@ -56,7 +58,14 @@ export const accountStoryArgTypes = {
     cloudReady: { control: 'boolean', description: 'Whether data has been backed up to the Solid POD.' },
     localChangesCount: { control: { type: 'number', min: 0 } },
     syncError: { control: 'text' },
-    setupOngoing: { control: 'boolean', description: 'Whether the initial backup has started and not finished yet.' },
+    setupOngoing: {
+        control: 'boolean',
+        description: 'Whether the setup has started and the first sync has not finished yet.',
+    },
+    setupStopped: {
+        control: 'boolean',
+        description: 'Whether the user stopped the setup (it shows "Stopping..." while the cloud is still syncing).',
+    },
     setupDismissed: { control: 'boolean', description: 'Whether the user postponed the initial backup.' },
     setupError: { control: 'text' },
 } satisfies ArgTypes<AccountStoryArgs>;
@@ -94,10 +103,11 @@ export function useAccountState(args: Partial<AccountStoryArgs>): void {
 
             CloudFake.setState({
                 status: arg('cloudStatus'),
-                ready: arg('cloudReady'),
+                setupState: arg('cloudReady') ? (arg('setupOngoing') ? 'migrated' : 'completed') : null,
                 localChangesCount: arg('localChangesCount'),
                 syncError: syncErrorMessage ? new Error(syncErrorMessage) : null,
                 setupOngoing: arg('setupOngoing'),
+                setupStopped: arg('setupStopped'),
                 setupDismissed: arg('setupDismissed'),
                 setupError: setupErrorMessage ? new Error(setupErrorMessage) : null,
             });

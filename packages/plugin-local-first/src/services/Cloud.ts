@@ -40,7 +40,9 @@ import type {
     SyncConflict,
     SyncConflictResolution,
     SyncFilesConfig,
+    SyncJob,
     SyncProperties,
+    SyncSetupState,
     SyncSession,
 } from 'soukai-bis';
 import { watch, watchEffect } from 'vue';
@@ -56,6 +58,15 @@ export type CloudRegistration = boolean | RegisterOptions | undefined;
 export type ConflictPrompt = ResourceConflictPrompt | FileConflictPrompt;
 export type ConflictHandlerResult = SyncConflictResolution | ConflictPrompt | undefined;
 export type ConflictHandler = (conflict: SyncConflict) => ConflictHandlerResult | Promise<ConflictHandlerResult>;
+
+export type CloudSetupStatus =
+    | 'config'
+    | 'reconnecting'
+    | 'disconnected'
+    | 'stopped'
+    | 'offline'
+    | 'failed'
+    | 'running';
 
 export interface RegisterOptions {
     path?: string;
@@ -120,6 +131,7 @@ export class CloudService extends Service {
         this.setState({
             setupOngoing: true,
             setupRunning: true,
+            setupStopped: false,
             setupDismissed: false,
             setupError: null,
             ...(options.containerUrls && { setupContainerUrls: this.normalizeContainerUrls(options.containerUrls) }),
@@ -128,16 +140,52 @@ export class CloudService extends Service {
         try {
             resuming || (await Events.emit('cloud:setup-started'));
 
-            if (!this.ready) {
-                await this.requireSyncSession().setup({ containerUrls: this.setupContainerUrls ?? undefined });
-            }
-
-            await this.sync();
+            await this.startOrResumeSyncSetup();
         } catch (error) {
             this.setupError = error as ErrorSource;
         } finally {
             this.setupRunning = false;
         }
+    }
+
+    public get setupStatus(): CloudSetupStatus {
+        const busy = this.setupRunning || this.syncing;
+
+        if (!this.setupOngoing) {
+            return 'config';
+        }
+
+        if (Solid.loginOngoing) {
+            return 'reconnecting';
+        }
+
+        if (!Solid.isLoggedIn()) {
+            return 'disconnected';
+        }
+
+        if (this.setupStopped && !busy) {
+            return 'stopped';
+        }
+
+        if (this.offline) {
+            return 'offline';
+        }
+
+        if ((this.setupError ?? this.syncError) && !busy) {
+            return 'failed';
+        }
+
+        return 'running';
+    }
+
+    public async stopSetup(): Promise<void> {
+        if (!this.setupOngoing) {
+            return;
+        }
+
+        this.setupStopped = true;
+
+        await this.syncJob?.cancel();
     }
 
     public async getDefaultSetupContainerUrls(): Promise<SetupContainerUrls> {
@@ -149,7 +197,11 @@ export class CloudService extends Service {
     }
 
     public async sync(options: SyncOptions = {}): Promise<void> {
-        if (!Solid.isLoggedIn() || !this.ready || !this.online) {
+        if (!Solid.isLoggedIn() || !this.ready || !this.isSessionOnline()) {
+            return;
+        }
+
+        if (this.setupOngoing && this.setupStopped) {
             return;
         }
 
@@ -197,7 +249,7 @@ export class CloudService extends Service {
         globalThis.addEventListener('online', () => {
             Sync.session?.setOnline(true);
 
-            this.setupOngoing && Sync.session?.connected && void this.setup();
+            this.resumesSetup() && Sync.session?.connected && void this.setup();
         });
         globalThis.addEventListener('offline', () => Sync.session?.setOnline(false));
 
@@ -301,7 +353,7 @@ export class CloudService extends Service {
 
     protected async onApplicationMounted(): Promise<void> {
         if (this.setupOngoing) {
-            Solid.isLoggedIn() && (await this.setup());
+            this.resumesSetup() && Solid.isLoggedIn() && (await this.setup());
 
             return;
         }
@@ -316,7 +368,7 @@ export class CloudService extends Service {
     protected async onLogin(): Promise<void> {
         await this.login();
 
-        if (this.setupOngoing && App.isMounted()) {
+        if (this.resumesSetup() && App.isMounted()) {
             await this.setup();
         }
     }
@@ -350,8 +402,8 @@ export class CloudService extends Service {
         await bootSync({
             models: this.syncModels,
             storageProvider: {
-                getSetupCompleted: () => this.ready,
-                setSetupCompleted: (ready) => this.setReady(ready),
+                getSetupState: () => this.setupState ?? null,
+                setSetupState: (setupState) => this.setSetupState(setupState),
                 getContainerUrls: () => this.containerUrls,
                 setContainerUrls: (containerUrls) => (this.containerUrls = containerUrls),
                 getExternalSources: () => this.externalSources,
@@ -379,6 +431,8 @@ export class CloudService extends Service {
     private async onSyncUpdated(changes: Partial<SyncProperties>): Promise<void> {
         if (changes.activeJob !== undefined) {
             this.syncJob = changes.activeJob;
+
+            this.cancelJobIfSetupStopped(changes.activeJob);
         }
 
         if ('error' in changes) {
@@ -390,13 +444,21 @@ export class CloudService extends Service {
         }
     }
 
-    private async setReady(ready: boolean): Promise<void> {
-        const becameReady = ready && !this.ready;
+    private async setSetupState(setupState: SyncSetupState | null): Promise<void> {
+        const becameReady = !this.ready && !!setupState;
 
-        this.ready = ready;
+        this.setupState = setupState;
+
+        if (setupState === 'migrated') {
+            await this.trackFirstSyncSetup();
+        }
 
         if (becameReady) {
             await Events.emit('cloud:ready');
+        }
+
+        if (setupState === 'completed') {
+            await this.completeSetup();
         }
     }
 
@@ -435,12 +497,6 @@ export class CloudService extends Service {
 
         Browser.releaseScreenLock();
         await Events.emit('cloud:sync-completed', { succeeded });
-
-        if (succeeded && this.ready && this.setupOngoing) {
-            this.setState({ setupOngoing: false, setupContainerUrls: null, setupError: null });
-
-            await Events.emit('cloud:setup-completed');
-        }
     }
 
     private async onSyncFailed(error: unknown): Promise<void> {
@@ -466,6 +522,46 @@ export class CloudService extends Service {
     private async onSyncFileUpdated(url: string): Promise<void> {
         await NetworkCache.delete(url);
         await Events.emit('solid:file-updated', { url });
+    }
+
+    private async startOrResumeSyncSetup(): Promise<void> {
+        await this.requireSyncSession().setup({ containerUrls: this.setupContainerUrls ?? undefined });
+    }
+
+    private async trackFirstSyncSetup(): Promise<void> {
+        if (this.setupOngoing) {
+            return;
+        }
+
+        this.setupOngoing = true;
+
+        await Events.emit('cloud:setup-started');
+    }
+
+    private async completeSetup(): Promise<void> {
+        if (!this.setupOngoing) {
+            return;
+        }
+
+        this.setState({ setupOngoing: false, setupStopped: false, setupContainerUrls: null, setupError: null });
+
+        await Events.emit('cloud:setup-completed');
+    }
+
+    private resumesSetup(): boolean {
+        return this.setupOngoing && !this.setupStopped;
+    }
+
+    private isSessionOnline(): boolean {
+        return Boolean(Sync.session?.online);
+    }
+
+    private cancelJobIfSetupStopped(job: SyncJob | null): void {
+        if (!this.setupStopped || !job) {
+            return;
+        }
+
+        void job.cancel();
     }
 
     private getCloudStatus(): TCloudStatus {

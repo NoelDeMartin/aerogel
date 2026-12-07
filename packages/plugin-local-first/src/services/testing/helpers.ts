@@ -13,6 +13,7 @@ import type {
     ModelWithUrl,
     SyncJobListener,
     SyncJobResult,
+    SyncSetupState,
 } from 'soukai-bis';
 import { vi } from 'vite-plus/test';
 
@@ -51,14 +52,14 @@ export function logIn(): void {
 
 export async function connect(
     cloud: InvadedCloud,
-    state: { ready?: boolean; containerUrls?: Record<string, ModelContainerUrls> } = {},
+    state: { setupState?: SyncSetupState | null; containerUrls?: Record<string, ModelContainerUrls> } = {},
 ): Promise<void> {
     logIn();
     vi.stubGlobal('navigator', { userAgent: navigator.userAgent, onLine: true });
 
     cloud.setState({
         autoPush: false,
-        ready: true,
+        setupState: 'completed',
         ...state,
     });
 

@@ -1,3 +1,4 @@
+import Cloud from '@aerogel/plugin-local-first/services/Cloud';
 import { CloudStatus } from '@aerogel/plugin-local-first/services/Cloud.state';
 import {
     accountStoryArgTypes,
@@ -19,7 +20,10 @@ const meta: Meta<StoryArgs> = {
     parameters: { layout: 'fullscreen' },
     argTypes: {
         ...accountStoryArgTypes,
-        customIcon: { control: 'boolean', description: 'Replace the default icon using the `icon` slot.' },
+        customIcon: {
+            control: 'boolean',
+            description: 'Replace the default icon using the `icon` slot, reading `$cloud.setupStatus`.',
+        },
     },
     args: {
         ...accountStoryArgs,
@@ -40,9 +44,9 @@ const meta: Meta<StoryArgs> = {
                                 <p class="p-8 text-center">The application is shown once the setup is done.</p>
                             ),
                             ...(args.customIcon && {
-                                icon: ({ ongoing }: { ongoing: boolean }) => (
+                                icon: () => (
                                     <span class="text-6xl" role="img" aria-label="Logo">
-                                        {ongoing ? '🚀' : '🐙'}
+                                        {Cloud.setupStatus === 'failed' ? '💥' : '🐙'}
                                     </span>
                                 ),
                             }),
@@ -54,31 +58,42 @@ const meta: Meta<StoryArgs> = {
     }),
 };
 
+// While the setup is ongoing, the cloud is already ready (it is waiting for the first sync to finish).
+const ongoing = { setupOngoing: true, cloudReady: true };
+
 export const SetupPending: Story = {};
 
 export const SetupDismissed: Story = {
     args: { setupDismissed: true },
 };
 
-export const BackingUp: Story = {
-    args: { setupOngoing: true, cloudStatus: CloudStatus.Syncing },
+export const Syncing: Story = {
+    args: { ...ongoing, cloudStatus: CloudStatus.Syncing },
 };
 
-export const BackingUpOffline: Story = {
-    args: { setupOngoing: true, cloudStatus: CloudStatus.Offline },
+export const Stopping: Story = {
+    args: { ...ongoing, setupStopped: true, cloudStatus: CloudStatus.Syncing },
 };
 
-export const BackingUpFailed: Story = {
-    args: { setupOngoing: true, setupError: 'Could not back up data (fake error).' },
+export const Stopped: Story = {
+    args: { ...ongoing, setupStopped: true },
 };
 
-export const BackingUpDisconnected: Story = {
-    args: { setupOngoing: true, session: 'disconnected', cloudStatus: CloudStatus.Disconnected },
+export const Offline: Story = {
+    args: { ...ongoing, cloudStatus: CloudStatus.Offline },
 };
 
-export const BackingUpReconnecting: Story = {
+export const Failed: Story = {
+    args: { ...ongoing, setupError: 'Could not synchronize data (fake error).' },
+};
+
+export const Disconnected: Story = {
+    args: { ...ongoing, session: 'disconnected', cloudStatus: CloudStatus.Disconnected },
+};
+
+export const Reconnecting: Story = {
     args: {
-        setupOngoing: true,
+        ...ongoing,
         session: 'disconnected',
         cloudStatus: CloudStatus.Disconnected,
         loginOngoing: true,

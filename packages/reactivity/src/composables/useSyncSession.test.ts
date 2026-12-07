@@ -17,16 +17,16 @@ describe('useSyncSession', () => {
 
         const connected = session.connected;
         const online = session.online;
-        const setupCompleted = session.setupCompleted;
+        const setupState = session.setupState;
 
         await syncSession.disconnect();
 
         // Assert
         expect(connected).toBe(true);
         expect(online).toBe(true);
-        expect(setupCompleted).toBe(true);
+        expect(setupState).toBe('migrated');
         expect(session.connected).toBe(false);
-        expect(session.setupCompleted).toBe(true);
+        expect(session.setupState).toBe('migrated');
     });
 
     it('Follows external sources without sessions', async () => {

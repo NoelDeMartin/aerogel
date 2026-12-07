@@ -40,7 +40,7 @@ describe('Cloud', () => {
         const post = await new Post({ title: 'Saved' }).save({ containerUrl: 'https://alice.example/blog/' });
 
         cloud.setState({
-            ready: true,
+            setupState: 'completed',
             containerUrls: { Post: modelContainerUrls('https://alice.example/blog/') },
         });
 
@@ -61,7 +61,7 @@ describe('Cloud', () => {
         const post = await new Post({ title: 'Saved' }).save({ containerUrl: 'https://alice.example/blog/' });
 
         cloud.setState({
-            ready: false,
+            setupState: null,
             containerUrls: { Post: modelContainerUrls('https://alice.example/blog/') },
         });
 
@@ -83,7 +83,7 @@ describe('Cloud', () => {
         Events.on('cloud:ready', onReady);
 
         // Act
-        await connect(cloud, { ready: true });
+        await connect(cloud, { setupState: 'completed' });
 
         // Assert
         expect(cloud.ready).toBe(true);
@@ -99,7 +99,7 @@ describe('Cloud', () => {
 
         await cloud.track(Post, { register: true });
         await Post.create({ title: 'Offline' });
-        await connect(cloud, { ready: false });
+        await connect(cloud, { setupState: null });
 
         // Act
         await cloud.setup();
@@ -122,7 +122,7 @@ describe('Cloud', () => {
 
         await cloud.track(Post, { register: true });
         await Post.create({ title: 'Offline' });
-        await connect(cloud, { ready: false });
+        await connect(cloud, { setupState: null });
 
         // Act
         await cloud.setup({ containerUrls: { Post: 'https://alice.example/my-posts' } });
@@ -158,7 +158,7 @@ describe('Cloud', () => {
 
         await cloud.track(Post, { register: true });
         await Post.create({ title: 'Offline' });
-        await connect(cloud, { ready: false });
+        await connect(cloud, { setupState: null });
         await cloud.setup();
 
         expect(cloud.ready).toBe(true);
@@ -179,13 +179,96 @@ describe('Cloud', () => {
         expect(onSetupCompleted).toHaveBeenCalledOnce();
     });
 
+    it('keeps setup ongoing until the first sync when connecting without local data', async () => {
+        // Arrange
+        const onSetupStarted = vi.fn();
+        const onSetupCompleted = vi.fn();
+
+        fakeSync({ error: new Error('Sync failed') });
+        Events.on('cloud:setup-started', onSetupStarted);
+        Events.on('cloud:setup-completed', onSetupCompleted);
+
+        await cloud.track(Post, { register: true });
+        await connect(cloud, { setupState: null });
+
+        const setupOngoingWhenConnected = cloud.setupOngoing;
+
+        await cloud.setup();
+
+        const setupOngoingAfterFailedSync = cloud.setupOngoing;
+
+        vi.restoreAllMocks();
+        fakeSync();
+
+        // Act
+        await cloud.setup();
+
+        // Assert
+        expect(setupOngoingWhenConnected).toBe(true);
+        expect(setupOngoingAfterFailedSync).toBe(true);
+        expect(cloud.ready).toBe(true);
+        expect(cloud.setupState).toBe('completed');
+        expect(cloud.setupOngoing).toBe(false);
+        expect(onSetupStarted).toHaveBeenCalledOnce();
+        expect(onSetupCompleted).toHaveBeenCalledOnce();
+    });
+
+    it('does not synchronize stopped setups until resumed', async () => {
+        // Arrange
+        const onRun = vi.fn();
+
+        fakeSync({ onRun });
+
+        await cloud.track(Post, { register: true });
+        await connect(cloud, { setupState: 'migrated' });
+
+        cloud.setState({ setupOngoing: true });
+
+        await cloud.stopSetup();
+
+        const statusWhileStopped = cloud.setupStatus;
+
+        // Act
+        await cloud.sync();
+
+        const ranWhileStopped = onRun.mock.calls.length;
+
+        await cloud.setup();
+
+        // Assert
+        expect(statusWhileStopped).toBe('stopped');
+        expect(ranWhileStopped).toBe(0);
+        expect(onRun).toHaveBeenCalledOnce();
+        expect(cloud.setupOngoing).toBe(false);
+        expect(cloud.setupStopped).toBe(false);
+    });
+
+    it('synchronizes right after coming back online', async () => {
+        // Arrange
+        const onRun = vi.fn();
+
+        fakeSync({ onRun });
+
+        await connect(cloud, { setupState: 'completed' });
+
+        Sync.session?.setOnline(false);
+        await vi.waitFor(() => expect(cloud.online).toBe(false));
+
+        // Act
+        Sync.session?.setOnline(true);
+        await cloud.sync();
+
+        // Assert
+        expect(onRun).toHaveBeenCalledOnce();
+    });
+
     it('tracks local changes after setup', async () => {
         // Arrange
         fakeSync();
 
         await cloud.track(Post, { register: true });
         await Post.create({ title: 'Offline' });
-        await connect(cloud, { ready: false });
+        await connect(cloud, { setupState: null });
 
         const trackedBeforeSetup = tracksLocalChanges(Post);
 
@@ -199,7 +282,7 @@ describe('Cloud', () => {
 
     it('tracks local changes when booting after setup', async () => {
         // Arrange
-        cloud.setState({ ready: true });
+        cloud.setState({ setupState: 'completed' });
 
         // Act
         await cloud.track(Post, { register: true });
