@@ -12,5 +12,5 @@ export const test = baseTest.extend({
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-export { setupPage } from './page';
+export { createPage, setupPage, type CreatePageOptions } from './page';
 export { expect };

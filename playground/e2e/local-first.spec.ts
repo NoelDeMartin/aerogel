@@ -1,6 +1,7 @@
 import {
     authenticate,
     createModel,
+    createPage,
     dontSee,
     expect,
     input,
@@ -10,7 +11,6 @@ import {
     podUrl,
     press,
     see,
-    setupPage,
     solidUseNewAccount,
     test,
     waitSync,
@@ -19,10 +19,8 @@ import { urlRoute } from '@noeldemartin/utils';
 import type { Browser, Page } from '@playwright/test';
 
 async function openAnotherDevice(browser: Browser): Promise<Page> {
-    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
-    const page = await context.newPage();
+    const page = await createPage(browser);
 
-    await setupPage(page);
     await page.goto('/local-first');
 
     return page;
