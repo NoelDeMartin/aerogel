@@ -5,7 +5,7 @@
         persistent
         title-hidden
     >
-        <div class="mt-8 flex items-center gap-2 font-medium text-slate-800" aria-hidden="true">
+        <div class="text-primary-text mt-8 flex items-center gap-2 font-medium" aria-hidden="true">
             <IconLoading class="text-primary-600 size-5 animate-spin" />
             <span>{{ message ?? $td('ui.processing', 'Processing...') }}</span>
         </div>
