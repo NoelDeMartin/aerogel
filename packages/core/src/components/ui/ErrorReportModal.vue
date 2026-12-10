@@ -39,7 +39,7 @@
                         </Button>
                     </span>
                 </div>
-                <ErrorReportModalButtons :report="activeReport" class="gap-0.5" />
+                <ErrorReportModalButtons :report="activeReport" :reports class="gap-0.5" />
             </h2>
             <Markdown
                 v-if="activeReport.description"

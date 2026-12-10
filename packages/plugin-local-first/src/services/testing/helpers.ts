@@ -6,7 +6,10 @@ import { invade } from '@noeldemartin/utils';
 import type { ListenersManager } from '@noeldemartin/utils';
 import { SyncJob, TypeIndex, TypeRegistration } from 'soukai-bis';
 import type {
-    ExternalSource,
+    DocumentFailedEvent,
+    ExternalDocumentFailedEvent,
+    ExternalFileFailedEvent,
+    FileFailedEvent,
     FilePushedEvent,
     ModelConstructor,
     ModelContainerUrls,
@@ -29,6 +32,10 @@ const invadedMethods = [
     'track',
     'watchLocalChanges',
 ] as const;
+
+function addFakeFailure(failures: Map<string, unknown[]>, { url, error }: { url: string; error: unknown }): void {
+    failures.set(url, [...(failures.get(url) ?? []), error]);
+}
 
 export type InvadedCloud = ReturnType<typeof invade<CloudService, (typeof invadedMethods)[number]>>;
 
@@ -84,7 +91,10 @@ export function fakeTypeIndex(registrations: [ModelConstructor, string][] = []):
 export function fakeSync(
     options: {
         typeIndexes?: TypeIndex[];
-        failedExternalSources?: [ExternalSource, unknown][];
+        failedExternalDocuments?: ExternalDocumentFailedEvent[];
+        failedExternalFiles?: ExternalFileFailedEvent[];
+        failedDocuments?: DocumentFailedEvent[];
+        failedFiles?: FileFailedEvent[];
         failedRegistrations?: ModelConstructor[];
         error?: Error;
         pushedFiles?: FilePushedEvent[];
@@ -110,8 +120,28 @@ export function fakeSync(
                 });
             }
 
-            for (const [source, error] of options.failedExternalSources ?? []) {
-                await listeners.emit('onExternalSourceFailed', source, error);
+            for (const event of options.failedDocuments ?? []) {
+                addFakeFailure(this.failedDocuments, event);
+
+                await listeners.emit('onDocumentFailed', event);
+            }
+
+            for (const event of options.failedFiles ?? []) {
+                addFakeFailure(this.failedFiles, event);
+
+                await listeners.emit('onFileFailed', event);
+            }
+
+            for (const event of options.failedExternalDocuments ?? []) {
+                addFakeFailure(this.failedExternalDocuments, event);
+
+                await listeners.emit('onExternalDocumentFailed', event);
+            }
+
+            for (const event of options.failedExternalFiles ?? []) {
+                addFakeFailure(this.failedExternalFiles, event);
+
+                await listeners.emit('onExternalFileFailed', event);
             }
 
             for (const pushedFile of options.pushedFiles ?? []) {
@@ -130,7 +160,14 @@ export function fakeSync(
                 throw options.error;
             }
 
-            return { syncedDocumentUrls: new Set(), documentsWithErrors: new Set(), syncedFileUrls: new Set() };
+            return {
+                syncedDocumentUrls: new Set(),
+                syncedFileUrls: new Set(),
+                failedDocuments: this.failedDocuments,
+                failedFiles: this.failedFiles,
+                failedExternalDocuments: this.failedExternalDocuments,
+                failedExternalFiles: this.failedExternalFiles,
+            };
         },
     );
 }

@@ -1,8 +1,8 @@
 import { syncSessionState } from '@aerogel/reactivity/internals/sync';
-import type { ExternalSource, ModelContainerUrls, SyncJob, SyncSetupState } from 'soukai-bis';
+import type { ExternalSource, ModelContainerUrls, SyncFailures, SyncJob, SyncSetupState } from 'soukai-bis';
 import { shallowReadonly } from 'vue';
 
-export interface SyncSessionState {
+export interface SyncSessionState extends SyncFailures {
     connected: boolean;
     online: boolean;
     syncing: boolean;

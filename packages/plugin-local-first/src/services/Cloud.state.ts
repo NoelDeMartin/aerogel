@@ -59,6 +59,10 @@ export default defineServiceState({
         localChangesCount: 0,
         containerUrls: {} as Record<string, ModelContainerUrls>,
         externalSources: [] as ExternalSource[],
+        failedDocuments: {} as Record<string, unknown[]>,
+        failedFiles: {} as Record<string, unknown[]>,
+        failedExternalDocuments: {} as Record<string, unknown[]>,
+        failedExternalFiles: {} as Record<string, unknown[]>,
         pollingEnabled: true,
         pollingMinutes: 10,
         setupState: null as Nullable<SyncSetupState>,
@@ -80,6 +84,10 @@ export default defineServiceState({
         offline: ({ status }) => status === CloudStatus.Offline,
         syncing: ({ status }) => status === CloudStatus.Syncing,
         dirty: ({ localChangesCount }) => localChangesCount > 0,
+        hasSyncWarnings: ({ failedDocuments, failedFiles }) =>
+            Object.keys(failedDocuments).length > 0 || Object.keys(failedFiles).length > 0,
+        hasExternalSyncWarnings: ({ failedExternalDocuments, failedExternalFiles }) =>
+            Object.keys(failedExternalDocuments).length > 0 || Object.keys(failedExternalFiles).length > 0,
         setupPending: ({ status, setupState, setupOngoing, setupDismissed }) =>
             status !== CloudStatus.Disconnected && !setupState && !setupOngoing && !setupDismissed,
     },

@@ -33,6 +33,7 @@ import { isObject, stringExcerpt, tap } from '@noeldemartin/utils';
 import { computed } from 'vue';
 import type { Component } from 'vue';
 import IconConsole from '~icons/mdi/console';
+import IconErrors from '~icons/mdi/format-list-bulleted';
 import IconGitHub from '~icons/mdi/github';
 import IconCause from '~icons/uil/top-arrow-from-top';
 import IconCopy from '~icons/zondicons/copy';
@@ -50,13 +51,14 @@ defineSlots<{
     default(props: ErrorReportModalButtonsDefaultSlotProps): unknown;
 }>();
 
-const { report } = defineProps<{ report: ErrorReport }>();
+const { report, reports = [] } = defineProps<{ report: ErrorReport; reports?: ErrorReport[] }>();
 const githubReportUrl = computed(() => {
     if (!App.sourceUrl) {
         return false;
     }
 
-    const issueTitle = encodeURIComponent(getErrorReportSummary(report));
+    const [summary = ''] = getErrorReportSummary(report).split('\n');
+    const issueTitle = encodeURIComponent(stringExcerpt(summary, 100));
     const issueBody = encodeURIComponent(
         [
             '[Please, explain here what you were trying to do when this error appeared]',
@@ -111,8 +113,23 @@ const buttons = computed(() =>
             },
         ] as ErrorReportModalButtonsDefaultSlotProps[],
         (reportButtons) => {
-            if (isObject(report.error) && report.error.cause) {
-                const cause = report.error.cause;
+            const error = report.error;
+
+            if (
+                error instanceof AggregateError &&
+                error.errors.length > 0 &&
+                !reports.some((other) => error.errors.includes(other.error))
+            ) {
+                reportButtons.unshift({
+                    id: 'errors',
+                    description: translateWithDefault('errors.report_errors', 'View errors'),
+                    iconComponent: IconErrors,
+                    click: () => Errors.inspect(error),
+                });
+            }
+
+            if (isObject(error) && error.cause) {
+                const cause = error.cause;
 
                 reportButtons.unshift({
                     id: 'cause',

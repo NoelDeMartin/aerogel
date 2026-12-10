@@ -37,6 +37,7 @@ errors:
     report: Error report
     report_clipboard: Copy to clipboard
     report_console: Log to console
+    report_errors: View errors
     previousReport: Show previous report
     nextReport: Show next report
     inspectEmpty: Nothing to inspect
@@ -101,6 +102,8 @@ cloud:
     sync: Synchronize
     syncFailed: Sync failed
     registrationFailed: Some data could not be registered in your Solid POD, other apps may not find it
+    documentsFailed: Some changes could not be synced
+    externalDocumentsFailed: Some data from other sources could not be synced
     logOut: Log out
     disconnect: Disconnect
     setup:

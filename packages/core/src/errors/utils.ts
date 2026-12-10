@@ -23,6 +23,29 @@ function stringifyErrorCause(cause: unknown): string {
     }
 }
 
+function getNestedErrorSections(label: string, error: unknown, visited: Set<unknown>): string[] {
+    if (visited.has(error)) {
+        return [];
+    }
+
+    visited.add(error);
+
+    return [`${label}: ${stringifyErrorCause(error)}`, ...getErrorCauseSections(error, visited)];
+}
+
+function getErrorCauseSections(error: unknown, visited: Set<unknown>): string[] {
+    const aggregatedErrors = error instanceof AggregateError ? (error.errors as unknown[]) : [];
+    const sections = aggregatedErrors.flatMap((aggregatedError, index) =>
+        getNestedErrorSections(`Error ${index + 1} of ${aggregatedErrors.length}`, aggregatedError, visited),
+    );
+
+    if (isObject(error) && error.cause) {
+        sections.push(...getNestedErrorSections('Caused by', error.cause, visited));
+    }
+
+    return sections;
+}
+
 export function registerErrorHandler(handler: ErrorHandler): void {
     handlers.push(handler);
 }
@@ -56,18 +79,9 @@ export function getErrorReportSummary(report: ErrorReport): string {
 }
 
 export function getErrorReportDetails(report: ErrorReport): string {
-    const sections = report.details ? [report.details] : [];
-    const visited = new Set<unknown>([report.error]);
-    let cause = isObject(report.error) ? report.error.cause : undefined;
-
-    while (cause && !visited.has(cause)) {
-        visited.add(cause);
-        sections.push(`Caused by: ${stringifyErrorCause(cause)}`);
-
-        cause = isObject(cause) ? cause.cause : undefined;
-    }
-
-    return sections.join('\n\n');
+    return [report.details, ...getErrorCauseSections(report.error, new Set([report.error]))]
+        .filter(Boolean)
+        .join('\n\n');
 }
 
 export function getErrorReportDebugInformation(report: ErrorReport): string {

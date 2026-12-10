@@ -21,14 +21,19 @@ import {
     hasLocationQueryParameter,
     isArray,
     isTesting,
+    objectOnly,
     parseBoolean,
     required,
 } from '@noeldemartin/utils';
 import { FilesSyncStrategies, Sync, getBootedModels, isCoreModel, isFileConflict } from 'soukai-bis';
 import type {
+    DocumentFailedEvent,
+    ExternalDocumentFailedEvent,
+    ExternalFileFailedEvent,
     ExternalSource,
     FileConflict,
     FileConflictResolution,
+    FileFailedEvent,
     FilePushedEvent,
     ModelConstructor,
     ModelsRegistrationFailedEvent,
@@ -106,11 +111,6 @@ export interface FileConflictPrompt {
 
 export interface SyncCompletedPayload {
     succeeded: boolean;
-}
-
-export interface SyncExternalSourceFailedPayload {
-    source: ExternalSource;
-    error: unknown;
 }
 
 export class CloudService extends Service {
@@ -392,7 +392,10 @@ export class CloudService extends Service {
             onSyncCompleted: this.onSyncCompleted.bind(this),
             onSyncFailed: this.onSyncFailed.bind(this),
             onModelsRegistrationFailed: this.onSyncModelsRegistrationFailed.bind(this),
-            onExternalSourceFailed: this.onSyncExternalSourceFailed.bind(this),
+            onDocumentFailed: this.onSyncDocumentFailed.bind(this),
+            onFileFailed: this.onSyncFileFailed.bind(this),
+            onExternalDocumentFailed: this.onSyncExternalDocumentFailed.bind(this),
+            onExternalFileFailed: this.onSyncExternalFileFailed.bind(this),
             onFilePushed: this.onSyncFilePushed.bind(this),
             onFileUpdated: this.onSyncFileUpdated.bind(this),
         });
@@ -439,6 +442,10 @@ export class CloudService extends Service {
             this.syncError = changes.error;
         }
 
+        this.setState(
+            objectOnly(changes, ['failedDocuments', 'failedFiles', 'failedExternalDocuments', 'failedExternalFiles']),
+        );
+
         if (!this.syncInProgress) {
             this.status = this.getCloudStatus();
         }
@@ -478,25 +485,21 @@ export class CloudService extends Service {
 
         this.registrationError = null;
 
-        if (succeeded && registrationError) {
-            await Errors.report(
-                registrationError,
-                translateWithDefault(
-                    'cloud.registrationFailed',
-                    'Some data could not be registered in your Solid POD, other apps may not find it',
-                ),
-            );
+        try {
+            if (succeeded) {
+                await this.reportSyncWarnings(registrationError);
+            }
+
+            if (succeeded && !isTesting('unit')) {
+                await after({ milliseconds: Math.max(500, 1000 - (Date.now() - this.syncStartedAt)) });
+            }
+        } finally {
+            this.syncInProgress = false;
+            this.status = this.getCloudStatus();
+
+            Browser.releaseScreenLock();
+            await Events.emit('cloud:sync-completed', { succeeded });
         }
-
-        if (succeeded && !isTesting('unit')) {
-            await after({ milliseconds: Math.max(500, 1000 - (Date.now() - this.syncStartedAt)) });
-        }
-
-        this.syncInProgress = false;
-        this.status = this.getCloudStatus();
-
-        Browser.releaseScreenLock();
-        await Events.emit('cloud:sync-completed', { succeeded });
     }
 
     private async onSyncFailed(error: unknown): Promise<void> {
@@ -511,8 +514,20 @@ export class CloudService extends Service {
         this.registrationError ??= error;
     }
 
-    private async onSyncExternalSourceFailed(source: ExternalSource, error: unknown): Promise<void> {
-        await Events.emit('cloud:sync-external-source-failed', { source, error });
+    private async onSyncDocumentFailed(event: DocumentFailedEvent): Promise<void> {
+        await Events.emit('cloud:sync-document-failed', event);
+    }
+
+    private async onSyncFileFailed(event: FileFailedEvent): Promise<void> {
+        await Events.emit('cloud:sync-file-failed', event);
+    }
+
+    private async onSyncExternalDocumentFailed(event: ExternalDocumentFailedEvent): Promise<void> {
+        await Events.emit('cloud:sync-external-document-failed', event);
+    }
+
+    private async onSyncExternalFileFailed(event: ExternalFileFailedEvent): Promise<void> {
+        await Events.emit('cloud:sync-external-file-failed', event);
     }
 
     private async onSyncFilePushed({ url, blob }: FilePushedEvent): Promise<void> {
@@ -522,6 +537,62 @@ export class CloudService extends Service {
     private async onSyncFileUpdated(url: string): Promise<void> {
         await NetworkCache.delete(url);
         await Events.emit('solid:file-updated', { url });
+    }
+
+    private async reportSyncWarnings(registrationError: unknown): Promise<void> {
+        if (registrationError) {
+            await Errors.report(
+                registrationError,
+                translateWithDefault(
+                    'cloud.registrationFailed',
+                    'Some data could not be registered in your Solid POD, other apps may not find it',
+                ),
+            );
+        }
+
+        if (this.hasSyncWarnings) {
+            await Errors.report(
+                this.getSyncWarningsError(this.failedDocuments, this.failedFiles),
+                translateWithDefault('cloud.documentsFailed', 'Some changes could not be synced'),
+            );
+        }
+
+        if (this.hasExternalSyncWarnings) {
+            await Errors.report(
+                this.getSyncWarningsError(this.failedExternalDocuments, this.failedExternalFiles),
+                translateWithDefault(
+                    'cloud.externalDocumentsFailed',
+                    'Some data from other sources could not be synced',
+                ),
+            );
+        }
+    }
+
+    private getSyncWarningsError(
+        failedDocuments: Record<string, unknown[]>,
+        failedFiles: Record<string, unknown[]>,
+    ): Error {
+        const errors = [...Object.values(failedDocuments), ...Object.values(failedFiles)].flat();
+        const message = [
+            this.getFailedUrlsMessage(Object.keys(failedDocuments), 'document', 'documents'),
+            this.getFailedUrlsMessage(Object.keys(failedFiles), 'file', 'files'),
+        ]
+            .filter(Boolean)
+            .join('\n\n');
+
+        return new Error(message, {
+            cause: errors.length === 1 ? errors[0] : new AggregateError(errors, `${errors.length} errors during sync.`),
+        });
+    }
+
+    private getFailedUrlsMessage(urls: string[], singular: string, plural: string): string | null {
+        if (urls.length === 0) {
+            return null;
+        }
+
+        const resource = urls.length === 1 ? singular : plural;
+
+        return [`The following ${resource} failed to sync:`, '', ...urls.map((url) => `- ${url}`)].join('\n');
     }
 
     private async startOrResumeSyncSetup(): Promise<void> {
@@ -655,7 +726,10 @@ declare module '@aerogel/core' {
         'cloud:setup-completed': void;
         'cloud:sync-started': void;
         'cloud:sync-completed': SyncCompletedPayload;
-        'cloud:sync-external-source-failed': SyncExternalSourceFailedPayload;
+        'cloud:sync-document-failed': DocumentFailedEvent;
+        'cloud:sync-file-failed': FileFailedEvent;
+        'cloud:sync-external-document-failed': ExternalDocumentFailedEvent;
+        'cloud:sync-external-file-failed': ExternalFileFailedEvent;
     }
 }
 

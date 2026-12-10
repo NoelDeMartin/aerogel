@@ -37,14 +37,25 @@ export class ErrorsService extends Service {
             return;
         }
 
-        const report = Array.isArray(errorOrReports)
-            ? (errorOrReports[0] as ErrorReport)
-            : this.isErrorReport(errorOrReports)
-              ? errorOrReports
-              : await this.createErrorReport(errorOrReports);
-        const reports = Array.isArray(errorOrReports) ? (errorOrReports as ErrorReport[]) : (_reports ?? [report]);
+        if (Array.isArray(errorOrReports)) {
+            this.showErrorReports(errorOrReports as ErrorReport[]);
 
-        void UI.modal(UI.requireComponent('error-report-modal'), { report, reports });
+            return;
+        }
+
+        if (this.isErrorReport(errorOrReports)) {
+            this.showErrorReports(_reports ?? [errorOrReports], errorOrReports);
+
+            return;
+        }
+
+        if (_reports) {
+            this.showErrorReports(_reports, await this.createErrorReport(errorOrReports));
+
+            return;
+        }
+
+        this.showErrorReports(await this.createErrorReports(errorOrReports));
     }
 
     public async report(error: ErrorSource, message?: string): Promise<void> {
@@ -88,7 +99,7 @@ export class ErrorsService extends Service {
                     {
                         label: translateWithDefault('errors.viewDetails', 'View details'),
                         dismiss: true,
-                        click: () => UI.modal(UI.requireComponent('error-report-modal'), { report, reports: [report] }),
+                        click: async () => this.showErrorReports(await this.createErrorReports(error, report)),
                     },
                 ],
             },
@@ -153,9 +164,29 @@ export class ErrorsService extends Service {
         // oxlint-disable-next-line no-console
         console.error(error);
 
+        if (error instanceof AggregateError) {
+            (error.errors as unknown[]).forEach((aggregatedError) => this.logError(aggregatedError));
+        }
+
         if (isObject(error) && error.cause) {
             this.logError(error.cause);
         }
+    }
+
+    private showErrorReports(reports: ErrorReport[], report: ErrorReport = reports[0] as ErrorReport): void {
+        void UI.modal(UI.requireComponent('error-report-modal'), { report, reports });
+    }
+
+    private async createErrorReports(error: ErrorSource, report?: ErrorReport): Promise<ErrorReport[]> {
+        if (error instanceof AggregateError && error.errors.length > 0) {
+            const reports = await Promise.all(
+                (error.errors as ErrorSource[]).map((aggregatedError) => this.createErrorReport(aggregatedError)),
+            );
+
+            return error.cause ? [report ?? (await this.createErrorReport(error)), ...reports] : reports;
+        }
+
+        return [report ?? (await this.createErrorReport(error))];
     }
 
     private isErrorReport(error: unknown): error is ErrorReport {

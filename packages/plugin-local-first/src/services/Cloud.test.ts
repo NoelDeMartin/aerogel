@@ -616,25 +616,6 @@ describe('Cloud', () => {
         expect(report).not.toHaveBeenCalled();
     });
 
-    it('forwards external source errors', async () => {
-        // Arrange
-        const source: ExternalSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
-        const error = new Error('Forbidden');
-        const listener = vi.fn();
-
-        fakeSync({ failedExternalSources: [[source, error]] });
-        Events.on('cloud:sync-external-source-failed', listener);
-
-        await connect(cloud);
-        await cloud.addExternalSource(source);
-
-        // Act
-        await cloud.sync();
-
-        // Assert
-        expect(listener).toHaveBeenCalledWith({ source, error });
-    });
-
     function modelContainerUrls(defaultContainerUrl: string): ModelContainerUrls {
         return { default: defaultContainerUrl, registered: [], unlisted: [], instances: [] };
     }
