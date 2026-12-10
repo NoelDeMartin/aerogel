@@ -14,7 +14,7 @@ import PostsCollection from '@aerogel/plugin-local-first/testing/stubs/models/Po
 import { useModels } from '@aerogel/reactivity';
 import { SolidDocument } from '@noeldemartin/solid-utils';
 import { Sync, isResourceConflict, requireEngine, tracksLocalChanges } from 'soukai-bis';
-import type { ExternalSource, ModelContainerUrls, ResourceConflict } from 'soukai-bis';
+import type { ModelContainerUrls, ResourceConflict, SyncSource } from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 describe('Cloud', () => {
@@ -458,7 +458,7 @@ describe('Cloud', () => {
         // Assert
         expect(cloud.ready).toBe(false);
         expect(cloud.containerUrls).toEqual({});
-        expect(cloud.externalSources).toEqual([]);
+        expect(cloud.sources).toEqual([]);
         expect(cloud.status).toEqual(CloudStatus.Disconnected);
         expect(Sync.session).toBeNull();
         expect(Sync.setupCompleted).toBe(false);
@@ -466,24 +466,24 @@ describe('Cloud', () => {
         expect(Sync.getDiscoveryUrls(Post)).toEqual([Post.defaultContainerUrl]);
     });
 
-    it('manages external sources when disconnected', async () => {
+    it('manages sources when disconnected', async () => {
         // Arrange
-        const source: ExternalSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
+        const source: SyncSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
         const post = await new Post({ title: 'Shared' }).save({ containerUrl: source.containerUrl });
 
         await cloud.bootSync();
-        await cloud.addExternalSource(source);
+        await cloud.addSource(source);
 
-        const addedSources = cloud.externalSources;
-        const isInSource = cloud.isInExternalSource(post.requireUrl());
+        const addedSources = cloud.sources;
+        const isInSource = cloud.isInSource(post.requireUrl());
 
         // Act
-        await cloud.removeExternalSource(source);
+        await cloud.removeSource(source);
 
         // Assert
         expect(addedSources).toEqual([source]);
         expect(isInSource).toBe(true);
-        expect(cloud.externalSources).toEqual([]);
+        expect(cloud.sources).toEqual([]);
         await expect(requireEngine().readDocumentIfExists(post.requireDocumentUrl())).resolves.toBeNull();
     });
 
@@ -540,44 +540,44 @@ describe('Cloud', () => {
 
     it('mirrors sync properties', async () => {
         // Arrange
-        const source: ExternalSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
+        const source: SyncSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
 
         await connect(cloud);
 
         // Act
-        await cloud.addExternalSource(source);
+        await cloud.addSource(source);
 
         // Assert
-        await vi.waitFor(() => expect(cloud.externalSources).toEqual([source]));
+        await vi.waitFor(() => expect(cloud.sources).toEqual([source]));
     });
 
-    it('serializes external sources', () => {
+    it('serializes sources', () => {
         // Arrange
-        const source: ExternalSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
+        const source: SyncSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
 
         // Act
-        const storage = cloud.serializePersistedState({ externalSources: [source] });
+        const storage = cloud.serializePersistedState({ sources: [source] });
         const restored = cloud.deserializePersistedState(storage);
 
         // Assert
-        expect(storage).toEqual({ externalSources: [{ containerUrl: source.containerUrl, modelNames: ['Post'] }] });
-        expect(restored).toEqual({ externalSources: [source] });
+        expect(storage).toEqual({ sources: [{ containerUrl: source.containerUrl, modelNames: ['Post'] }] });
+        expect(restored).toEqual({ sources: [source] });
     });
 
-    it('drops external sources with unknown models when restoring', () => {
+    it('drops sources with unknown models when restoring', () => {
         // Arrange
         const report = vi.spyOn(Errors.requireInstance(), 'report').mockResolvedValue();
 
         // Act
         const restored = cloud.deserializePersistedState({
-            externalSources: [
+            sources: [
                 { containerUrl: 'https://bob.example/posts/', modelNames: ['Post'] },
                 { containerUrl: 'https://carol.example/notes/', modelNames: ['Note'] },
             ],
         });
 
         // Assert
-        expect(restored).toEqual({ externalSources: [{ containerUrl: 'https://bob.example/posts/', models: [Post] }] });
+        expect(restored).toEqual({ sources: [{ containerUrl: 'https://bob.example/posts/', models: [Post] }] });
         expect(report).toHaveBeenCalledWith(
             expect.objectContaining({ message: expect.stringContaining('https://carol.example/notes/') }),
         );

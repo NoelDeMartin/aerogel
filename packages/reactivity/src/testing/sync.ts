@@ -25,8 +25,8 @@ function testingStorageProvider(containerUrls: Record<string, ModelContainerUrls
         setSetupState: () => null,
         getContainerUrls: () => containerUrls,
         setContainerUrls: () => null,
-        getExternalSources: () => [],
-        setExternalSources: () => null,
+        getSources: () => [],
+        setSources: () => null,
     };
 }
 

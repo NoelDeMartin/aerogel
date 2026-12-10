@@ -1,5 +1,5 @@
 import { syncSessionState } from '@aerogel/reactivity/internals/sync';
-import type { ExternalSource, ModelContainerUrls, SyncFailures, SyncJob, SyncSetupState } from 'soukai-bis';
+import type { ModelContainerUrls, SyncFailures, SyncJob, SyncSetupState, SyncSource } from 'soukai-bis';
 import { shallowReadonly } from 'vue';
 
 export interface SyncSessionState extends SyncFailures {
@@ -10,7 +10,7 @@ export interface SyncSessionState extends SyncFailures {
     setupState: SyncSetupState | null;
     activeJob: SyncJob | null;
     containerUrls: Record<string, ModelContainerUrls>;
-    externalSources: ExternalSource[];
+    sources: SyncSource[];
 }
 
 export function useSyncSession(): Readonly<SyncSessionState> {

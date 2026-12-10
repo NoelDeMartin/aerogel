@@ -7,8 +7,6 @@ import type { ListenersManager } from '@noeldemartin/utils';
 import { SyncJob, TypeIndex, TypeRegistration } from 'soukai-bis';
 import type {
     DocumentFailedEvent,
-    ExternalDocumentFailedEvent,
-    ExternalFileFailedEvent,
     FileFailedEvent,
     FilePushedEvent,
     ModelConstructor,
@@ -91,8 +89,6 @@ export function fakeTypeIndex(registrations: [ModelConstructor, string][] = []):
 export function fakeSync(
     options: {
         typeIndexes?: TypeIndex[];
-        failedExternalDocuments?: ExternalDocumentFailedEvent[];
-        failedExternalFiles?: ExternalFileFailedEvent[];
         failedDocuments?: DocumentFailedEvent[];
         failedFiles?: FileFailedEvent[];
         failedRegistrations?: ModelConstructor[];
@@ -132,18 +128,6 @@ export function fakeSync(
                 await listeners.emit('onFileFailed', event);
             }
 
-            for (const event of options.failedExternalDocuments ?? []) {
-                addFakeFailure(this.failedExternalDocuments, event);
-
-                await listeners.emit('onExternalDocumentFailed', event);
-            }
-
-            for (const event of options.failedExternalFiles ?? []) {
-                addFakeFailure(this.failedExternalFiles, event);
-
-                await listeners.emit('onExternalFileFailed', event);
-            }
-
             for (const pushedFile of options.pushedFiles ?? []) {
                 this.syncedFileUrls.add(pushedFile.url);
 
@@ -165,8 +149,6 @@ export function fakeSync(
                 syncedFileUrls: new Set(),
                 failedDocuments: this.failedDocuments,
                 failedFiles: this.failedFiles,
-                failedExternalDocuments: this.failedExternalDocuments,
-                failedExternalFiles: this.failedExternalFiles,
             };
         },
     );

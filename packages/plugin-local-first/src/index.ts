@@ -16,6 +16,8 @@ export * from './services/Cloud.fake';
 export * from './utils';
 
 export interface Options {
+    maxErrors?: number;
+    maxExternalErrors?: number;
     handleConflict?: ConflictHandler;
 }
 
@@ -34,6 +36,8 @@ export default function localFirst(options: Options = {}): Plugin {
             settings.forEach((setting) => App.addSetting(setting));
 
             Cloud.conflictHandler = options.handleConflict ?? null;
+            Cloud.maxErrors = options.maxErrors;
+            Cloud.maxExternalErrors = options.maxExternalErrors;
 
             await bootServices(app, services);
         },

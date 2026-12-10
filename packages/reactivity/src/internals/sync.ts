@@ -13,12 +13,10 @@ const SYNC_SESSION_STATE_KEYS: (keyof SyncSessionState)[] = [
     'error',
     'failedDocuments',
     'failedFiles',
-    'failedExternalDocuments',
-    'failedExternalFiles',
     'setupState',
     'activeJob',
     'containerUrls',
-    'externalSources',
+    'sources',
 ];
 
 let stopListening: (() => void) | null = null;
@@ -31,12 +29,10 @@ function initialSyncSessionState(): SyncSessionState {
         error: null,
         failedDocuments: {},
         failedFiles: {},
-        failedExternalDocuments: {},
-        failedExternalFiles: {},
         setupState: null,
         activeJob: null,
         containerUrls: {},
-        externalSources: [],
+        sources: [],
     };
 }
 
@@ -48,12 +44,10 @@ function getSyncSessionState(session: SyncSession | null): SyncSessionState {
         error: session?.error ?? null,
         failedDocuments: session?.failedDocuments ?? {},
         failedFiles: session?.failedFiles ?? {},
-        failedExternalDocuments: session?.failedExternalDocuments ?? {},
-        failedExternalFiles: session?.failedExternalFiles ?? {},
         activeJob: session?.activeJob ?? null,
         setupState: Sync.setupState,
         containerUrls: Sync.containerUrls,
-        externalSources: Sync.externalSources,
+        sources: Sync.sources,
     };
 }
 

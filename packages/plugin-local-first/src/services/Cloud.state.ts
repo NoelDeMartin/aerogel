@@ -2,20 +2,20 @@ import { Errors, defineServiceState } from '@aerogel/core';
 import type { ErrorSource } from '@aerogel/core';
 import { arrayFilter } from '@noeldemartin/utils';
 import type { Nullable } from '@noeldemartin/utils';
-import { restoreExternalSource, serializeExternalSource } from 'soukai-bis';
+import { restoreSyncSource, serializeSyncSource } from 'soukai-bis';
 import type {
-    ExternalSource,
     FilesSyncStrategy,
     ModelContainerUrls,
-    SerializedExternalSource,
+    SerializedSyncSource,
     SetupContainerUrls,
     SyncJob,
     SyncSetupState,
+    SyncSource,
 } from 'soukai-bis';
 
-function restoreExternalSourceOrReport(source: SerializedExternalSource): ExternalSource | null {
+function restoreSourceOrReport(source: SerializedSyncSource): SyncSource | null {
     try {
-        return restoreExternalSource(source);
+        return restoreSyncSource(source);
     } catch (error) {
         void Errors.report(error);
 
@@ -45,7 +45,7 @@ export default defineServiceState({
     persist: [
         'setupState',
         'containerUrls',
-        'externalSources',
+        'sources',
         'pollingEnabled',
         'pollingMinutes',
         'setupOngoing',
@@ -58,11 +58,9 @@ export default defineServiceState({
         autoPush: true,
         localChangesCount: 0,
         containerUrls: {} as Record<string, ModelContainerUrls>,
-        externalSources: [] as ExternalSource[],
+        sources: [] as SyncSource[],
         failedDocuments: {} as Record<string, unknown[]>,
         failedFiles: {} as Record<string, unknown[]>,
-        failedExternalDocuments: {} as Record<string, unknown[]>,
-        failedExternalFiles: {} as Record<string, unknown[]>,
         pollingEnabled: true,
         pollingMinutes: 10,
         setupState: null as Nullable<SyncSetupState>,
@@ -86,17 +84,15 @@ export default defineServiceState({
         dirty: ({ localChangesCount }) => localChangesCount > 0,
         hasSyncWarnings: ({ failedDocuments, failedFiles }) =>
             Object.keys(failedDocuments).length > 0 || Object.keys(failedFiles).length > 0,
-        hasExternalSyncWarnings: ({ failedExternalDocuments, failedExternalFiles }) =>
-            Object.keys(failedExternalDocuments).length > 0 || Object.keys(failedExternalFiles).length > 0,
         setupPending: ({ status, setupState, setupOngoing, setupDismissed }) =>
             status !== CloudStatus.Disconnected && !setupState && !setupOngoing && !setupDismissed,
     },
-    serialize: ({ externalSources, ...state }) => ({
+    serialize: ({ sources, ...state }) => ({
         ...state,
-        ...(externalSources && { externalSources: externalSources.map(serializeExternalSource) }),
+        ...(sources && { sources: sources.map(serializeSyncSource) }),
     }),
-    restore: ({ externalSources, ...state }) => ({
+    restore: ({ sources, ...state }) => ({
         ...state,
-        ...(externalSources && { externalSources: arrayFilter(externalSources.map(restoreExternalSourceOrReport)) }),
+        ...(sources && { sources: arrayFilter(sources.map(restoreSourceOrReport)) }),
     }),
 });

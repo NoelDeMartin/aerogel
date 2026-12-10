@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { createApp } from 'vue';
 
 import CloudSetup from './components/CloudSetup.vue';
-import localFirst from './index';
+import localFirst, { Cloud } from './index';
 
 vi.mock('@aerogel/core', async () => {
     const core = (await vi.importActual('@aerogel/core')) as object;
@@ -36,5 +36,14 @@ describe('Local-first plugin', () => {
 
         // Assert
         expect(UI.resolveComponent('cloud-setup')).toBe(customCloudSetup);
+    });
+
+    it('Configures error limits', async () => {
+        // Act
+        await localFirst({ maxErrors: 20, maxExternalErrors: 30 }).install(createApp({}), {});
+
+        // Assert
+        expect(Cloud.maxErrors).toBe(20);
+        expect(Cloud.maxExternalErrors).toBe(30);
     });
 });

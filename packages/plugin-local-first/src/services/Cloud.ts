@@ -28,9 +28,6 @@ import {
 import { FilesSyncStrategies, Sync, getBootedModels, isCoreModel, isFileConflict } from 'soukai-bis';
 import type {
     DocumentFailedEvent,
-    ExternalDocumentFailedEvent,
-    ExternalFileFailedEvent,
-    ExternalSource,
     FileConflict,
     FileConflictResolution,
     FileFailedEvent,
@@ -49,6 +46,7 @@ import type {
     SyncProperties,
     SyncSetupState,
     SyncSession,
+    SyncSource,
 } from 'soukai-bis';
 import { watch, watchEffect } from 'vue';
 
@@ -115,6 +113,8 @@ export interface SyncCompletedPayload {
 
 export class CloudService extends Service {
     public conflictHandler: ConflictHandler | null = null;
+    public maxErrors?: number;
+    public maxExternalErrors?: number;
     protected pollingInterval: ReturnType<typeof setInterval> | null = null;
     private syncModels: SyncApplicationModel[] = [];
     private syncStartedAt = 0;
@@ -216,20 +216,20 @@ export class CloudService extends Service {
         }
     }
 
-    public async addExternalSource(source: ExternalSource): Promise<void> {
-        await Sync.addExternalSource(source);
+    public async addSource(source: SyncSource): Promise<void> {
+        await Sync.addSource(source);
     }
 
-    public hasExternalSource(source: ExternalSource): boolean {
-        return Sync.hasExternalSource(source);
+    public hasSource(source: SyncSource): boolean {
+        return Sync.hasSource(source);
     }
 
-    public isInExternalSource(url: string): boolean {
-        return Sync.isInExternalSource(url);
+    public isInSource(url: string): boolean {
+        return Sync.isInSource(url);
     }
 
-    public async removeExternalSource(source: ExternalSource): Promise<void> {
-        await Sync.removeExternalSource(source);
+    public async removeSource(source: SyncSource): Promise<void> {
+        await Sync.removeSource(source);
         await this.refreshTrackedModels();
     }
 
@@ -378,6 +378,8 @@ export class CloudService extends Service {
         await Sync.connect({
             online: isTesting('e2e') || navigator.onLine,
             autoPush: this.autoPush,
+            maxErrors: this.maxErrors,
+            maxExternalErrors: this.maxExternalErrors,
             profileManager: {
                 getProfile: () => Solid.requireUser(),
                 findTypeIndexes: () => Solid.findTypeIndexes(),
@@ -394,8 +396,6 @@ export class CloudService extends Service {
             onModelsRegistrationFailed: this.onSyncModelsRegistrationFailed.bind(this),
             onDocumentFailed: this.onSyncDocumentFailed.bind(this),
             onFileFailed: this.onSyncFileFailed.bind(this),
-            onExternalDocumentFailed: this.onSyncExternalDocumentFailed.bind(this),
-            onExternalFileFailed: this.onSyncExternalFileFailed.bind(this),
             onFilePushed: this.onSyncFilePushed.bind(this),
             onFileUpdated: this.onSyncFileUpdated.bind(this),
         });
@@ -409,8 +409,8 @@ export class CloudService extends Service {
                 setSetupState: (setupState) => this.setSetupState(setupState),
                 getContainerUrls: () => this.containerUrls,
                 setContainerUrls: (containerUrls) => (this.containerUrls = containerUrls),
-                getExternalSources: () => this.externalSources,
-                setExternalSources: (externalSources) => (this.externalSources = externalSources),
+                getSources: () => this.sources,
+                setSources: (sources) => (this.sources = sources),
             },
         });
     }
@@ -442,9 +442,7 @@ export class CloudService extends Service {
             this.syncError = changes.error;
         }
 
-        this.setState(
-            objectOnly(changes, ['failedDocuments', 'failedFiles', 'failedExternalDocuments', 'failedExternalFiles']),
-        );
+        this.setState(objectOnly(changes, ['failedDocuments', 'failedFiles']));
 
         if (!this.syncInProgress) {
             this.status = this.getCloudStatus();
@@ -522,14 +520,6 @@ export class CloudService extends Service {
         await Events.emit('cloud:sync-file-failed', event);
     }
 
-    private async onSyncExternalDocumentFailed(event: ExternalDocumentFailedEvent): Promise<void> {
-        await Events.emit('cloud:sync-external-document-failed', event);
-    }
-
-    private async onSyncExternalFileFailed(event: ExternalFileFailedEvent): Promise<void> {
-        await Events.emit('cloud:sync-external-file-failed', event);
-    }
-
     private async onSyncFilePushed({ url, blob }: FilePushedEvent): Promise<void> {
         await NetworkCache.store(url, fileResponse(blob));
     }
@@ -552,30 +542,17 @@ export class CloudService extends Service {
 
         if (this.hasSyncWarnings) {
             await Errors.report(
-                this.getSyncWarningsError(this.failedDocuments, this.failedFiles),
-                translateWithDefault('cloud.documentsFailed', 'Some changes could not be synced'),
-            );
-        }
-
-        if (this.hasExternalSyncWarnings) {
-            await Errors.report(
-                this.getSyncWarningsError(this.failedExternalDocuments, this.failedExternalFiles),
-                translateWithDefault(
-                    'cloud.externalDocumentsFailed',
-                    'Some data from other sources could not be synced',
-                ),
+                this.getSyncWarningsError(),
+                translateWithDefault('cloud.documentsFailed', 'Some data could not be synced'),
             );
         }
     }
 
-    private getSyncWarningsError(
-        failedDocuments: Record<string, unknown[]>,
-        failedFiles: Record<string, unknown[]>,
-    ): Error {
-        const errors = [...Object.values(failedDocuments), ...Object.values(failedFiles)].flat();
+    private getSyncWarningsError(): Error {
+        const errors = [...Object.values(this.failedDocuments), ...Object.values(this.failedFiles)].flat();
         const message = [
-            this.getFailedUrlsMessage(Object.keys(failedDocuments), 'document', 'documents'),
-            this.getFailedUrlsMessage(Object.keys(failedFiles), 'file', 'files'),
+            this.getFailedUrlsMessage(Object.keys(this.failedDocuments), 'document', 'documents'),
+            this.getFailedUrlsMessage(Object.keys(this.failedFiles), 'file', 'files'),
         ]
             .filter(Boolean)
             .join('\n\n');
@@ -728,8 +705,6 @@ declare module '@aerogel/core' {
         'cloud:sync-completed': SyncCompletedPayload;
         'cloud:sync-document-failed': DocumentFailedEvent;
         'cloud:sync-file-failed': FileFailedEvent;
-        'cloud:sync-external-document-failed': ExternalDocumentFailedEvent;
-        'cloud:sync-external-file-failed': ExternalFileFailedEvent;
     }
 }
 

@@ -102,8 +102,7 @@ cloud:
     sync: Synchronize
     syncFailed: Sync failed
     registrationFailed: Some data could not be registered in your Solid POD, other apps may not find it
-    documentsFailed: Some changes could not be synced
-    externalDocumentsFailed: Some data from other sources could not be synced
+    documentsFailed: Some data could not be synced
     logOut: Log out
     disconnect: Disconnect
     setup:
