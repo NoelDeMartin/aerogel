@@ -47,7 +47,10 @@ export default function routing(options: Options = {}): Plugin {
 
             setMarkdownRouter({
                 resolve: (route) => router.resolve({ name: route }).href,
-                visit: async (route) => void (await router.push({ name: route })),
+
+                async visit(route) {
+                    await router.push({ name: route });
+                },
             });
 
             await bootServices(app, services);

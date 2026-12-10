@@ -32,6 +32,7 @@
         "vite-plugin-dts": "4.5.0",
         "vite-plus": "catalog:",
         "vitepress": "^1.6.3",
+        "vitest": "catalog:",
         "vue": "catalog:",
         "vue-i18n": "catalog:",
         "vue-router": "^4.5.0",

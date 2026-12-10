@@ -57,6 +57,7 @@
         "fake-indexeddb": "catalog:",
         "happy-dom": "^20.10.1",
         "publint": "catalog:",
+        "vitest": "catalog:",
         "zod": "catalog:"
     },
     "peerDependencies": {
