@@ -24,7 +24,6 @@ import {
     resolveIconSource,
 } from '@aerogel/vite/lib/icons';
 import { loadLocales } from '@aerogel/vite/lib/lang';
-import { DEFAULT_THEME_COLOR } from '@aerogel/vite/lib/options';
 import type { AppInfo, Options, ThemeColors } from '@aerogel/vite/lib/options';
 import { loadPackageInfo } from '@aerogel/vite/lib/package-parser';
 import { buildPWAPlugin } from '@aerogel/vite/lib/pwa';
@@ -68,12 +67,14 @@ export default function Aerogel(options: Options = {}): Plugin[] {
                 : options.themeColor,
         additionalManifestEntries: options.pwa ? (options.pwa.additionalManifestEntries ?? []) : [],
     };
-    const manifest: Partial<ManifestOptions> = objectWithoutEmpty({
-        name: app.name,
-        short_name: app.name,
-        description: app.description,
-        theme_color: app.themeColor?.light ?? DEFAULT_THEME_COLOR,
-    });
+    const manifest: Partial<ManifestOptions> = {
+        theme_color: typeof options.themeColor === 'string' ? options.themeColor : undefined,
+        ...objectWithoutEmpty({
+            name: app.name,
+            short_name: app.name,
+            description: app.description,
+        }),
+    };
     const virtualHandlers: Record<string, () => string> = {
         'virtual:aerogel'() {
             const virtual: VirtualAerogel = {
