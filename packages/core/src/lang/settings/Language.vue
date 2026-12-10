@@ -1,13 +1,13 @@
 <template>
     <Select
         v-model="$lang.selectedLocale"
-        class="flex flex-col items-start md:flex-row"
+        class="mt-4 flex flex-col items-start md:flex-row md:gap-x-4"
         as="div"
         :options
         :render-option="renderLocale"
     >
         <div class="grow">
-            <SelectLabel class="text-base font-semibold">
+            <SelectLabel class="text-sm font-semibold md:text-base">
                 {{ $td('settings.locale', 'Language') }}
             </SelectLabel>
             <Markdown
@@ -16,7 +16,7 @@
                 class="mt-1 text-sm text-gray-500 dark:text-gray-400"
             />
         </div>
-        <Button variant="ghost" :as="SelectTrigger" class="grid w-auto outline-none" />
+        <Button variant="ghost" :as="SelectTrigger" class="-ml-2.5 grid w-auto outline-none md:-mr-2.5 md:ml-0" />
         <SelectOptions />
     </Select>
 </template>

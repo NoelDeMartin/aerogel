@@ -51,6 +51,10 @@
             <div :class="renderedContentClass">
                 <slot :close />
             </div>
+
+            <div v-if="$slots.footer" class="shrink-0 px-4 pb-4">
+                <slot name="footer" :close />
+            </div>
         </HeadlessModalContent>
     </HeadlessModal>
 </template>
@@ -100,7 +104,11 @@ const {
     }
 >();
 
-defineSlots<ModalSlots<T>>();
+defineSlots<
+    ModalSlots<T> & {
+        footer?(props: { close(result?: T): Promise<void> }): unknown;
+    }
+>();
 defineExpose<AcceptRefs<ModalExpose>>({
     $content: computed(() => $modal.value?.$content),
 });
@@ -121,8 +129,8 @@ const hasRenderedModals = computed(() => modals.value.some((modal) => renderedMo
 const contentProps = computed(() => (description ? {} : { 'aria-describedby': undefined }));
 const renderedContentClass = computed(() =>
     classes(
-        'overflow-auto px-4 pb-4 flex flex-col flex-1 isolate',
-        { 'pt-4': !title || titleHidden, 'max-h-[90vh]': !renderFullscreen.value },
+        'overflow-auto px-4 pb-4 flex flex-col flex-1 min-h-0 isolate',
+        { 'pt-4': !title || titleHidden },
         contentClass,
     ),
 );
@@ -131,7 +139,9 @@ const renderedWrapperClass = computed(() =>
     classes(
         'isolate flex flex-col overflow-hidden bg-surface text-left',
         metadata.value.inline
-            ? ['relative', renderFullscreen.value ? 'w-full' : 'w-lg max-w-full rounded-lg shadow-xl']
+            ? renderFullscreen.value
+                ? 'absolute inset-0'
+                : 'relative w-lg max-w-full max-h-[90vh] rounded-lg shadow-xl'
             : [
                   'fixed z-40 duration-300',
                   renderFullscreen.value
@@ -142,7 +152,7 @@ const renderedWrapperClass = computed(() =>
                         ]
                       : [
                             'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full',
-                            'max-w-[calc(100%-2rem)] rounded-lg shadow-xl sm:max-w-lg',
+                            'max-w-[calc(100%-2rem)] max-h-[90vh] rounded-lg shadow-xl sm:max-w-lg',
                             'transition-[scale,opacity] will-change-[scale,opacity]',
                             renderedModals.has(modal.value) ||
                                 'animate-[fade-in_var(--tw-duration)_ease-in-out,grow_var(--tw-duration)_ease-in-out]',

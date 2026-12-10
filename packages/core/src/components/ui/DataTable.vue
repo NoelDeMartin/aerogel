@@ -73,8 +73,8 @@
                     </tbody>
                 </table>
             </div>
-            <div v-if="pagination" class="flex items-center justify-between">
-                <span>
+            <div v-if="pagination" class="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+                <span class="text-center sm:text-left">
                     {{
                         translateWithDefault('pagination.summary', 'Showing {start} to {end} of {total} {items}', {
                             start: pagination.start,
@@ -85,11 +85,12 @@
                     }}
                 </span>
                 <nav
-                    class="flex items-center gap-1"
+                    class="flex flex-wrap items-center justify-center sm:gap-1"
                     :aria-label="translateWithDefault('pagination.label', 'Pagination')"
                 >
                     <Button
                         variant="ghost"
+                        class="px-2 sm:px-2.5"
                         :disabled="currentPage === 1"
                         :aria-controls="id"
                         :title="translateWithDefault('pagination.previous', 'Previous')"
@@ -102,6 +103,7 @@
                         <Button
                             v-if="typeof page === 'number'"
                             variant="ghost"
+                            class="px-2 sm:px-2.5"
                             :aria-controls="id"
                             :class="{ 'font-bold': currentPage === page }"
                             :aria-current="currentPage === page ? 'page' : undefined"
@@ -113,6 +115,7 @@
                     </template>
                     <Button
                         variant="ghost"
+                        class="px-2 sm:px-2.5"
                         :aria-controls="id"
                         :disabled="currentPage === pagination.totalPages"
                         :title="translateWithDefault('pagination.next', 'Next')"

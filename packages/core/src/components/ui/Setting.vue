@@ -1,5 +1,5 @@
 <template>
-    <div class="mt-4 flex" :class="{ 'flex-col': layout === 'vertical', 'pl-4': titleHeadingLevel === 4 }">
+    <div class="mt-4 flex gap-x-4" :class="{ 'flex-col': layout === 'vertical', 'pl-4': titleHeadingLevel === 4 }">
         <div class="grow">
             <component :is="titleTag" :id="titleId" :class="titleClasses">
                 {{ title }}
@@ -36,6 +36,6 @@ const titleTag = computed(() => `h${titleHeadingLevel}`);
 const titleClasses = computed(() => {
     return titleHeadingLevel === 4
         ? 'text-sm font-semibold text-gray-700 dark:text-gray-300'
-        : 'text-base font-semibold';
+        : 'text-sm font-semibold md:text-base';
 });
 </script>
