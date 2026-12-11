@@ -20,18 +20,34 @@ function getBrowserName(): 'chrome' | 'edge' | 'other' {
 export class BrowserService extends Service {
     public readonly name: 'chrome' | 'edge' | 'other' = getBrowserName();
     private wakeLock: Promise<void | { release(): Promise<void> }> | null = null;
-    private wakeLockRequested: 'screen' | null = null;
+    private screenLockCount = 0;
+
+    public async withScreenLock<T>(operation: () => Promise<T> | T): Promise<T> {
+        this.acquireScreenLock();
+
+        try {
+            return await operation();
+        } finally {
+            this.releaseScreenLock();
+        }
+    }
 
     public acquireScreenLock(): void {
-        this.wakeLockRequested = 'screen';
+        this.screenLockCount++;
 
         this.acquireWakeLock();
     }
 
     public releaseScreenLock(): void {
-        this.wakeLockRequested = null;
+        if (this.screenLockCount === 0) {
+            return;
+        }
 
-        this.releaseWakeLock();
+        this.screenLockCount--;
+
+        if (this.screenLockCount === 0) {
+            this.releaseWakeLock();
+        }
     }
 
     protected override async boot(): Promise<void> {
@@ -40,7 +56,7 @@ export class BrowserService extends Service {
 
     private async watchWakeLock(): Promise<void> {
         document.addEventListener('visibilitychange', () => {
-            if (!this.wakeLockRequested) {
+            if (this.screenLockCount === 0) {
                 return;
             }
 
@@ -60,7 +76,7 @@ export class BrowserService extends Service {
     private acquireWakeLock(): void {
         if (
             this.wakeLock ||
-            !this.wakeLockRequested ||
+            this.screenLockCount === 0 ||
             !this.supportsWakeLocking ||
             document.visibilityState === 'hidden'
         ) {
@@ -68,9 +84,15 @@ export class BrowserService extends Service {
         }
 
         try {
-            this.wakeLock = navigator.wakeLock.request(this.wakeLockRequested).catch((error) => {
+            const request = navigator.wakeLock.request('screen').catch((error) => {
+                if (this.wakeLock === request) {
+                    this.wakeLock = null;
+                }
+
                 Errors.reportDevelopmentError(error, 'Could not acquire wake lock');
             });
+
+            this.wakeLock = request;
         } catch (error) {
             Errors.reportDevelopmentError(error, 'Could not acquire wake lock');
         }

@@ -137,15 +137,17 @@ export class CloudService extends Service {
             ...(options.containerUrls && { setupContainerUrls: this.normalizeContainerUrls(options.containerUrls) }),
         });
 
-        try {
-            resuming || (await Events.emit('cloud:setup-started'));
+        await Browser.withScreenLock(async () => {
+            try {
+                resuming || (await Events.emit('cloud:setup-started'));
 
-            await this.startOrResumeSyncSetup();
-        } catch (error) {
-            this.setupError = error as ErrorSource;
-        } finally {
-            this.setupRunning = false;
-        }
+                await this.startOrResumeSyncSetup();
+            } catch (error) {
+                this.setupError = error as ErrorSource;
+            } finally {
+                this.setupRunning = false;
+            }
+        });
     }
 
     public get setupStatus(): CloudSetupStatus {
@@ -468,11 +470,15 @@ export class CloudService extends Service {
     }
 
     private async onSyncStarted(): Promise<void> {
+        const wasSyncing = this.syncInProgress;
+
         this.syncInProgress = true;
         this.syncStartedAt = Date.now();
         this.status = CloudStatus.Syncing;
 
-        Browser.acquireScreenLock();
+        if (!wasSyncing) {
+            Browser.acquireScreenLock();
+        }
 
         await Events.emit('cloud:sync-started');
     }
@@ -492,10 +498,15 @@ export class CloudService extends Service {
                 await after({ milliseconds: Math.max(500, 1000 - (Date.now() - this.syncStartedAt)) });
             }
         } finally {
+            const wasSyncing = this.syncInProgress;
+
             this.syncInProgress = false;
             this.status = this.getCloudStatus();
 
-            Browser.releaseScreenLock();
+            if (wasSyncing) {
+                Browser.releaseScreenLock();
+            }
+
             await Events.emit('cloud:sync-completed', { succeeded });
         }
     }
