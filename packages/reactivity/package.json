@@ -44,5 +44,10 @@
         "soukai-bis": "*",
         "vite-plus": "catalog:",
         "vue": "catalog:"
+    },
+    "peerDependenciesMeta": {
+        "vite-plus": {
+            "optional": true
+        }
     }
 }
