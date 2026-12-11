@@ -9,11 +9,14 @@
             <slot />
         </component>
         <slot v-else />
-
+        <slot v-if="!footerHidden" name="footer"><AppFooter /></slot>
         <AppOverlays />
     </div>
 </template>
 
 <script setup lang="ts">
+import AppFooter from './AppFooter.vue';
 import AppOverlays from './AppOverlays.vue';
+
+defineProps<{ footerHidden?: boolean }>();
 </script>

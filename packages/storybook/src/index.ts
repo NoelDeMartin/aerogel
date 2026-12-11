@@ -14,7 +14,7 @@ globalThis.__aerogelStorybook__ = true;
 export const decorators: Decorator[] = [
     () => ({
         components: { AppLayout },
-        template: '<AppLayout><story/></AppLayout>',
+        template: '<AppLayout footer-hidden><story/></AppLayout>',
     }),
     (story, { globals }) => {
         document.documentElement.classList.toggle('dark', globals.theme === 'dark');
