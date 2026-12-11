@@ -2,7 +2,9 @@
     "extends": "../../tsconfig.json",
     "compilerOptions": {
         "paths": {
-            "@aerogel/core/*": ["./src/*"]
+            "@aerogel/core/*": ["./src/*"],
+            "@aerogel/storybook": ["../storybook/src"],
+            "@aerogel/storybook/*": ["../storybook/src/*"]
         }
     },
     "include": ["src/**/*.ts", "src/**/*.vue", "src/**/*.tsx"]
