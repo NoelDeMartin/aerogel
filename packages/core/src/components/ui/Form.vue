@@ -1,16 +1,19 @@
 <template>
-    <form @submit.prevent="form ? form.submit() : $emit('submit')">
+    <form :id="renderedId" @submit.prevent="form ? form.submit() : $emit('submit')">
         <slot />
     </form>
 </template>
 
 <script setup lang="ts">
 import type FormController from '@aerogel/core/forms/FormController';
-import { provide, watchEffect } from 'vue';
+import type { AcceptRefs } from '@aerogel/core/utils/vue';
+import { computed, provide, useId, watchEffect } from 'vue';
 
 let offSubmit: (() => void) | undefined;
-const { form } = defineProps<{ form?: FormController }>();
+const { form, id } = defineProps<{ form?: FormController; id?: string }>();
 const emit = defineEmits<{ submit: [] }>();
+const defaultId = useId();
+const renderedId = computed(() => id ?? defaultId);
 
 watchEffect((onCleanup) => {
     offSubmit?.();
@@ -20,4 +23,5 @@ watchEffect((onCleanup) => {
 });
 
 provide('form', form);
+defineExpose<AcceptRefs<{ id: string }>>({ id: renderedId });
 </script>

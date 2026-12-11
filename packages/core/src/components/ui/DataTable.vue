@@ -65,7 +65,7 @@
                             <td
                                 v-for="(column, columnIndex) of columns"
                                 :key="columnIndex"
-                                class="border border-(--border-color) px-4 py-2.5"
+                                :class="classes('border border-(--border-color) px-4 py-2.5', column.class)"
                             >
                                 <CellContent :content="column.content" :item />
                             </td>
@@ -134,10 +134,11 @@
 <script setup lang="ts" generic="T extends object">
 import Button from '@aerogel/core/components/ui/Button.vue';
 import { translateWithDefault } from '@aerogel/core/lang/utils';
+import { classes } from '@aerogel/core/utils/classes';
 import { arraySorted, arrayWithout, clamp, deepGet, isEmpty, isTruthy, range, uuid } from '@noeldemartin/utils';
 import type { ArraySortDirection, DeepKeyOf } from '@noeldemartin/utils';
 import { Fragment, computed, watchEffect } from 'vue';
-import type { VNode, VNodeChild, VNodeNormalizedChildren } from 'vue';
+import type { HTMLAttributes, VNode, VNodeChild, VNodeNormalizedChildren } from 'vue';
 import IconListBold from '~icons/ph/list-bold';
 import IconSortLargestFirst from '~icons/ph/sort-ascending-bold';
 import IconSortSmallestFirst from '~icons/ph/sort-descending-bold';
@@ -223,6 +224,7 @@ const columns = computed(() =>
                 field,
                 sortable,
                 header: String(slot.props.header ?? ''),
+                class: slot.props.class as HTMLAttributes['class'],
                 content: hasDefaultSlot(children)
                     ? (item: T) => children.default({ item })
                     : (item: T) => {
