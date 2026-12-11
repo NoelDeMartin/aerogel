@@ -17,11 +17,11 @@ export interface ErrorReportLog {
 
 export default defineServiceState({
     name: 'errors',
-    initialState: {
+    initialState: () => ({
         logs: [] as ErrorReportLog[],
         startupErrors: [] as ErrorReport[],
         debug: false,
-    },
+    }),
     computed: {
         hasErrors: ({ logs }) => logs.length > 0,
         hasNewErrors: ({ logs }) => logs.some((error) => !error.seen),

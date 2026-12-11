@@ -3,8 +3,8 @@ import type { RouteLocationRaw } from 'vue-router';
 
 export default defineServiceState({
     name: 'router',
-    initialState: {
+    initialState: () => ({
         flashRoute: null as RouteLocationRaw | null,
-    },
+    }),
     persist: ['flashRoute'],
 });

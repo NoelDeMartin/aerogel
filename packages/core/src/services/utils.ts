@@ -17,7 +17,7 @@ export function defineServiceState<
     ServiceStorage = Partial<State>,
 >(options: {
     name: string;
-    initialState: State | (() => State);
+    initialState: () => State;
     persist?: (keyof State)[];
     watch?: StateWatchers<Service, State>;
     computed?: ComputedStateDefinition<State, ComputedState>;
@@ -36,27 +36,7 @@ export function defineServiceState<
         }
 
         protected override getInitialState(): Unref<State> {
-            if (typeof options.initialState === 'function') {
-                return options.initialState();
-            }
-
-            return Object.entries(options.initialState).reduce((state, [key, value]) => {
-                try {
-                    value = structuredClone(value);
-                } catch {
-                    // oxlint-disable-next-line no-console
-                    console.warn(
-                        `Could not clone '${key}' state from ${this.getName()} service, ` +
-                            "this may cause problems if you're using multiple instances of the service " +
-                            '(for example, in unit tests).\n' +
-                            'To fix this problem, declare your initialState as a function instead.',
-                    );
-                }
-
-                state[key as keyof State] = value;
-
-                return state;
-            }, {} as Unref<State>);
+            return options.initialState();
         }
 
         protected override getComputedStateDefinition(): ComputedStateDefinition<Unref<State>, ComputedState> {

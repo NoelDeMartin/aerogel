@@ -6,11 +6,11 @@ import { getBrowserLocale } from './utils';
 export default defineServiceState({
     name: 'lang',
     persist: ['selectedLocale', 'fallbackLocale'],
-    initialState: {
+    initialState: () => ({
         selectedLocale: SYSTEM_LOCALE,
         locales: ['en'],
         fallbackLocale: 'en',
-    },
+    }),
     computed: {
         locale: ({ selectedLocale, locales, fallbackLocale }) =>
             selectedLocale === SYSTEM_LOCALE ? (getBrowserLocale(locales) ?? fallbackLocale) : selectedLocale,

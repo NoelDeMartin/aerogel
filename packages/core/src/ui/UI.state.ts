@@ -13,12 +13,12 @@ export interface UIToast {
 export default defineServiceState({
     name: 'ui',
     persist: ['colorScheme'],
-    initialState: {
+    initialState: () => ({
         toasts: [] as UIToast[],
         layout: getCurrentLayout(),
         colorScheme: ColorSchemes.System as ColorScheme,
         systemColorScheme: getSystemColorScheme(),
-    },
+    }),
     computed: {
         desktop: ({ layout }) => layout === Layouts.Desktop,
         mobile: ({ layout }) => layout === Layouts.Mobile,

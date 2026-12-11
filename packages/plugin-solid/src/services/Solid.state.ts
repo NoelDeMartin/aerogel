@@ -9,7 +9,7 @@ export const DEFAULT_STATE = { autoReconnect: true };
 export default defineServiceState({
     name: 'solid',
     persist: ['autoReconnect', 'dismissed', 'previousSession', 'profiles', 'staleProfiles'],
-    initialState: {
+    initialState: () => ({
         autoReconnect: DEFAULT_STATE.autoReconnect,
         dismissed: false,
         ignorePreviousSessionError: false,
@@ -26,7 +26,7 @@ export default defineServiceState({
         session: null as AuthSession | null,
         loginStale: false,
         staleProfiles: [] as string[],
-    },
+    }),
     serialize(state) {
         if (state.previousSession?.error instanceof Error) {
             state.previousSession.error = state.previousSession.error.message;

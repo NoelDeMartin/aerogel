@@ -8,7 +8,7 @@ import type { App } from 'vue';
 export default defineServiceState({
     name: 'app',
     persist: ['devMode'],
-    initialState: {
+    initialState: () => ({
         plugins: {} as Record<string, Plugin>,
         instance: null as App | null,
         environment: getEnv() ?? 'development',
@@ -17,7 +17,7 @@ export default defineServiceState({
         settings: [] as AppSetting[],
         settingsFullscreenOnMobile: false,
         devMode: false,
-    },
+    }),
     computed: {
         development: (state) => state.environment === 'development',
         staging: (state) => state.environment === 'staging',
