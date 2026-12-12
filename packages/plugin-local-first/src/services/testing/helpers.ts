@@ -24,6 +24,7 @@ const invadedMethods = [
     'getSyncModel',
     'login',
     'logout',
+    'poll',
     'resolveConflict',
     'bootSync',
     'serializePersistedState',

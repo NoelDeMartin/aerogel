@@ -616,6 +616,75 @@ describe('Cloud', () => {
         expect(report).not.toHaveBeenCalled();
     });
 
+    it('defers auto push until deferred sync operations finish', async () => {
+        // Arrange
+        fakeSync();
+
+        await cloud.track(Post, { register: true });
+        await connect(cloud, {
+            autoPush: true,
+            containerUrls: { Post: modelContainerUrls('https://alice.example/posts/') },
+        });
+
+        const synchronize = vi.spyOn(Sync.session!, 'synchronize');
+
+        vi.useFakeTimers();
+
+        // Act
+        const result = await cloud.withDeferredSync(async () => {
+            await Post.create({ title: 'Deferred' });
+            await Sync.session!.refreshLocalChanges();
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(synchronize).not.toHaveBeenCalled();
+
+            return 'done';
+        });
+
+        await vi.advanceTimersByTimeAsync(1000);
+
+        // Assert
+        expect(result).toEqual('done');
+        expect(synchronize).toHaveBeenCalledOnce();
+    });
+
+    it('defers polling syncs until deferred sync operations finish', async () => {
+        // Arrange
+        fakeSync();
+
+        await connect(cloud);
+
+        const sync = vi.spyOn(cloud, 'sync');
+
+        // Act
+        await cloud.withDeferredSync(() => {
+            cloud.poll();
+
+            expect(sync).not.toHaveBeenCalled();
+        });
+
+        // Assert
+        expect(sync).toHaveBeenCalledOnce();
+    });
+
+    it('skips deferred polling syncs if polling was disabled', async () => {
+        // Arrange
+        fakeSync();
+
+        await connect(cloud);
+
+        const sync = vi.spyOn(cloud, 'sync');
+
+        // Act
+        await cloud.withDeferredSync(() => {
+            cloud.poll();
+            cloud.pollingEnabled = false;
+        });
+
+        // Assert
+        expect(sync).not.toHaveBeenCalled();
+    });
+
     function modelContainerUrls(defaultContainerUrl: string): ModelContainerUrls {
         return { default: defaultContainerUrl, registered: [], unlisted: [], instances: [] };
     }

@@ -24,6 +24,7 @@ import {
     objectOnly,
     parseBoolean,
     required,
+    silenced,
 } from '@noeldemartin/utils';
 import { FilesSyncStrategies, Sync, getBootedModels, isCoreModel, isFileConflict } from 'soukai-bis';
 import type {
@@ -119,6 +120,7 @@ export class CloudService extends Service {
     private syncModels: SyncApplicationModel[] = [];
     private syncStartedAt = 0;
     private syncInProgress = false;
+    private pendingPollSync = false;
     private registrationError: unknown = null;
 
     public async setup(options: SetupOptions = {}): Promise<void> {
@@ -218,16 +220,43 @@ export class CloudService extends Service {
         }
     }
 
-    public deferAutoPush(): void {
+    public deferSync(): void {
         Sync.deferAutoPush();
     }
 
-    public async resumeAutoPush(): Promise<void> {
+    public async resumeSync(): Promise<void> {
         await Sync.resumeAutoPush();
+
+        if (Sync.autoPushDeferred || !this.pendingPollSync) {
+            return;
+        }
+
+        this.pendingPollSync = false;
+
+        if (!this.pollingEnabled) {
+            return;
+        }
+
+        Sync.session?.cancelScheduledPush();
+        void this.sync();
     }
 
-    public async withDeferredAutoPush<T>(operation: () => Promise<T> | T): Promise<T> {
-        return Sync.withDeferredAutoPush(operation);
+    public async withDeferredSync<T>(operation: () => Promise<T> | T): Promise<T> {
+        this.deferSync();
+
+        let result: T;
+
+        try {
+            result = await operation();
+        } catch (error) {
+            await silenced(this.resumeSync());
+
+            throw error;
+        }
+
+        await this.resumeSync();
+
+        return result;
     }
 
     public async addSource(source: SyncSource): Promise<void> {
@@ -300,11 +329,12 @@ export class CloudService extends Service {
 
             if (!this.pollingEnabled) {
                 this.pollingInterval = null;
+                this.pendingPollSync = false;
 
                 return;
             }
 
-            this.pollingInterval = setInterval(() => this.sync(), this.pollingMinutes * 60 * 1000);
+            this.pollingInterval = setInterval(() => this.poll(), this.pollingMinutes * 60 * 1000);
         });
     }
 
@@ -441,7 +471,18 @@ export class CloudService extends Service {
     }
 
     protected logout(): void {
+        this.pendingPollSync = false;
         this.setState(this.getInitialState());
+    }
+
+    protected poll(): void {
+        if (Sync.autoPushDeferred) {
+            this.pendingPollSync = true;
+
+            return;
+        }
+
+        void this.sync();
     }
 
     protected watchLocalChanges(): void {
