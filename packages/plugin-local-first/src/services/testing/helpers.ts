@@ -57,7 +57,12 @@ export function logIn(): void {
 
 export async function connect(
     cloud: InvadedCloud,
-    state: { setupState?: SyncSetupState | null; containerUrls?: Record<string, ModelContainerUrls> } = {},
+    state: {
+        autoPush?: boolean;
+        autoPushDelay?: number;
+        setupState?: SyncSetupState | null;
+        containerUrls?: Record<string, ModelContainerUrls>;
+    } = {},
 ): Promise<void> {
     logIn();
     vi.stubGlobal('navigator', { userAgent: navigator.userAgent, onLine: true });

@@ -56,6 +56,7 @@ export default defineServiceState({
     ],
     initialState: () => ({
         autoPush: true,
+        autoPushDelay: 1000,
         localChangesCount: 0,
         containerUrls: {} as Record<string, ModelContainerUrls>,
         sources: [] as SyncSource[],

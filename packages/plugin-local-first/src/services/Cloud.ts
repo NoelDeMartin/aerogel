@@ -218,6 +218,18 @@ export class CloudService extends Service {
         }
     }
 
+    public deferAutoPush(): void {
+        Sync.deferAutoPush();
+    }
+
+    public async resumeAutoPush(): Promise<void> {
+        await Sync.resumeAutoPush();
+    }
+
+    public async withDeferredAutoPush<T>(operation: () => Promise<T> | T): Promise<T> {
+        return Sync.withDeferredAutoPush(operation);
+    }
+
     public async addSource(source: SyncSource): Promise<void> {
         await Sync.addSource(source);
     }
@@ -264,6 +276,12 @@ export class CloudService extends Service {
         watch(
             () => this.autoPush,
             (autoPush) => Sync.session?.setAutoPush(autoPush),
+            { flush: 'sync' },
+        );
+
+        watch(
+            () => this.autoPushDelay,
+            (autoPushDelay) => Sync.session?.setAutoPushDelay(autoPushDelay),
             { flush: 'sync' },
         );
 
@@ -380,6 +398,7 @@ export class CloudService extends Service {
         await Sync.connect({
             online: isTesting('e2e') || navigator.onLine,
             autoPush: this.autoPush,
+            autoPushDelay: this.autoPushDelay,
             maxErrors: this.maxErrors,
             maxExternalErrors: this.maxExternalErrors,
             profileManager: {
