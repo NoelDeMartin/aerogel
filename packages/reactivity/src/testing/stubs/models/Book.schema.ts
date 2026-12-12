@@ -1,4 +1,4 @@
-import { defineSchema, hasMany } from 'soukai-bis';
+import { belongsToOne, defineSchema, hasMany } from 'soukai-bis';
 import { z } from 'zod';
 
 export default defineSchema({
@@ -6,8 +6,10 @@ export default defineSchema({
     rdfClass: 'Book',
     fields: {
         title: z.string(),
+        featuredChapterUrl: z.url().optional(),
     },
     relations: {
         chapters: hasMany('Chapter', 'bookUrl'),
+        featuredChapter: belongsToOne('Chapter', 'featuredChapterUrl'),
     },
 });

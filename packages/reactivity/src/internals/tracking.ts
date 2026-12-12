@@ -2,7 +2,7 @@ import { config } from '@aerogel/reactivity/internals/config';
 import { resetLocalChanges } from '@aerogel/reactivity/internals/local-changes';
 import { resetSyncSession } from '@aerogel/reactivity/internals/sync';
 import type { ModelsWorker } from '@aerogel/reactivity/lib/config';
-import { arrayUnique, isDevelopment, isInstanceOf, isTruthy, throttle, urlRoute } from '@noeldemartin/utils';
+import { Semaphore, arrayUnique, isDevelopment, isInstanceOf, isTruthy, throttle, urlRoute } from '@noeldemartin/utils';
 import { reactiveMap } from '@noeldemartin/utils/vue';
 import type { ReactiveMap } from '@noeldemartin/utils/vue';
 import { DocumentNotFound, IndexedDBEngine, Sync, getEngine } from 'soukai-bis';
@@ -31,6 +31,7 @@ let stopListeningSync: (() => void) | null = null;
 const clearListeners = new Set<() => void>();
 
 const WORKER_THRESHOLD = 100;
+const RELATIONS_RESTORE_CONCURRENCY = 10;
 const MODEL_CHANGE_EVENTS: ModelInstanceEvent[] = ['created', 'updated', 'deleted', 'modified', 'relation-loaded'];
 
 async function countDocuments(engine: IndexedDBEngine, containerUrl: string, depth?: number): Promise<number> {
@@ -183,6 +184,7 @@ function initializedTrackedModelsData<T extends Model>(
 ): TrackedModelData<T> {
     let pendingRefresh: Promise<void> | null = null;
     const pendingUrls = new Map<string, Promise<void>>();
+    const refreshesChanges = new Set<Map<string, ModelWithUrl<T> | null>>();
     const modelsMap = reactiveMap<ModelWithUrl<T>, string>(undefined, { key: (model) => model.url });
     const modelsArray = computed(() => modelsMap.values());
     const loading = ref(false);
@@ -257,7 +259,10 @@ function initializedTrackedModelsData<T extends Model>(
     }
 
     async function performRefresh(): Promise<void> {
+        const changes = new Map<string, ModelWithUrl<T> | null>();
+
         loading.value = true;
+        refreshesChanges.add(changes);
 
         try {
             const models = await fetchModels(modelClass, {
@@ -269,11 +274,52 @@ function initializedTrackedModelsData<T extends Model>(
                 ),
             });
 
-            modelsMap.reset(loaded.value ? models : withTrackedInstances(models));
+            const refreshedModels = loaded.value ? models : withTrackedInstances(models);
+
+            await restoreLoadedRelations(refreshedModels, changes);
+
+            modelsMap.reset(withChanges(refreshedModels, changes));
             loaded.value = true;
         } finally {
             loading.value = false;
+            refreshesChanges.delete(changes);
         }
+    }
+
+    function withChanges(models: ModelWithUrl<T>[], changes: Map<string, ModelWithUrl<T> | null>): ModelWithUrl<T>[] {
+        const modelsByUrl = new Map(models.map((model) => [model.url, model]));
+
+        for (const [url, model] of changes) {
+            if (model) {
+                modelsByUrl.set(url, model);
+            } else {
+                modelsByUrl.delete(url);
+            }
+        }
+
+        return Array.from(modelsByUrl.values());
+    }
+
+    function replaceModel(model: T): void {
+        if (!model.hasUrl()) {
+            return;
+        }
+
+        const rawModel = toRaw(model);
+
+        modelsMap.add(rawModel);
+        refreshesChanges.forEach((changes) => changes.set(rawModel.url, rawModel));
+    }
+
+    function removeModel(model: T): void {
+        if (!model.hasUrl()) {
+            return;
+        }
+
+        const rawModel = toRaw(model);
+
+        modelsMap.delete(rawModel);
+        refreshesChanges.forEach((changes) => changes.set(rawModel.url, null));
     }
 
     function mergeTrackedInstances(models: ModelWithUrl<T>[]): void {
@@ -286,6 +332,33 @@ function initializedTrackedModelsData<T extends Model>(
 
             modelsMap.replace(model);
         }
+    }
+
+    async function restoreLoadedRelations(
+        models: ModelWithUrl<T>[],
+        changes: Map<string, ModelWithUrl<T> | null>,
+    ): Promise<void> {
+        const semaphore = new Semaphore(RELATIONS_RESTORE_CONCURRENCY);
+
+        await Promise.all(
+            models.map(async (model) => {
+                if (changes.has(model.url)) {
+                    return;
+                }
+
+                const trackedInstance = modelsMap.get(model.url);
+
+                if (!trackedInstance || trackedInstance === model) {
+                    return;
+                }
+
+                try {
+                    await semaphore.run(() => copyLoadedRelations(trackedInstance, model));
+                } catch (error) {
+                    await config.reportError(error);
+                }
+            }),
+        );
     }
 
     function withTrackedInstances(models: ModelWithUrl<T>[]): ModelWithUrl<T>[] {
@@ -303,15 +376,45 @@ function initializedTrackedModelsData<T extends Model>(
     }
 
     trackedModels.set(modelClass, data);
-    modelClass.on('created', ({ model }) => model.hasUrl() && modelsMap.add(toRaw(model)));
-    modelClass.on('deleted', ({ model }) => model.hasUrl() && modelsMap.delete(toRaw(model)));
-    modelClass.on('updated', ({ model }) => model.hasUrl() && modelsMap.add(toRaw(model)));
+    modelClass.on('created', ({ model }) => replaceModel(model));
+    modelClass.on('deleted', ({ model }) => removeModel(model));
+    modelClass.on('updated', ({ model }) => replaceModel(model));
     onTrackedModelsCleared(() => {
         loaded.value = false;
         modelsMap.clear();
     });
 
     return data;
+}
+
+async function copyLoadedRelations(source: Model, target: Model, path: Set<Model> = new Set()): Promise<void> {
+    const rawSource = toRaw(source);
+
+    if (path.has(rawSource)) {
+        return;
+    }
+
+    const currentPath = new Set(path).add(rawSource);
+
+    for (const relationName of Object.keys(source.static().getRelations())) {
+        if (!source.isRelationLoaded(relationName)) {
+            continue;
+        }
+
+        if (!target.isRelationLoaded(relationName)) {
+            await target.loadRelation(relationName);
+        }
+
+        const sourceModels = source.getRelation(relationName).getLoadedModels();
+
+        for (const targetModel of target.getRelation(relationName).getLoadedModels()) {
+            const sourceModel = sourceModels.find((model) => model.url && model.url === targetModel.url);
+
+            if (sourceModel) {
+                await copyLoadedRelations(sourceModel, targetModel, currentPath);
+            }
+        }
+    }
 }
 
 function isNewerModel(model: Model, otherModel: Model): boolean {

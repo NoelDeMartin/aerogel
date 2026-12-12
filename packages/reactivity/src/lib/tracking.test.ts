@@ -1,4 +1,5 @@
 import { computedModels } from '@aerogel/reactivity/composables/computedModels';
+import { config } from '@aerogel/reactivity/internals/config';
 import { getTrackedModelsData } from '@aerogel/reactivity/internals/tracking';
 import {
     findTrackedModel,
@@ -9,6 +10,7 @@ import {
     resetReactiveState,
     trackModels,
 } from '@aerogel/reactivity/lib/tracking';
+import Book from '@aerogel/reactivity/testing/stubs/models/Book';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
 import { bootTestingSync } from '@aerogel/reactivity/testing/sync';
 import TestingComputedModelsCache from '@aerogel/reactivity/testing/TestingComputedModelsCache';
@@ -118,6 +120,104 @@ describe('Tracking helpers', () => {
         // Assert
         expect(getTrackedModelsData(User).loaded.value).toBe(false);
         expect(getTrackedModels(User)).toHaveLength(0);
+    });
+
+    it('Keeps loaded relations when refreshing models', async () => {
+        // Arrange
+        const reportError = vi.spyOn(config, 'reportError');
+        const book = await Book.create({ title: 'Dune' });
+
+        await book.relatedChapters.create({ name: 'Prologue' });
+        await loadTrackedModels(Book);
+
+        const trackedBook = getTrackedModels(Book)[0];
+        const [chapter] = (await trackedBook?.loadRelation('chapters')) ?? [];
+
+        await chapter?.setRelationModels('book', trackedBook!);
+
+        // Act
+        await refreshTrackedModels(Book);
+
+        // Assert
+        const refreshedBook = getTrackedModels(Book)[0];
+
+        expect(refreshedBook).not.toBe(trackedBook);
+        expect(refreshedBook?.chapters?.map((chapter) => chapter.name)).toEqual(['Prologue']);
+        expect(refreshedBook?.chapters?.[0]?.book?.title).toEqual('Dune');
+        expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('Keeps loaded relations of shared instances when refreshing models', async () => {
+        // Arrange
+        const book = await Book.create({ title: 'Dune' });
+        const chapter = await book.relatedChapters.create({ name: 'Prologue' });
+
+        await book.update({ featuredChapterUrl: chapter.requireUrl() });
+        await loadTrackedModels(Book);
+
+        const trackedBook = getTrackedModels(Book)[0];
+        const [trackedChapter] = (await trackedBook?.loadRelation('chapters')) ?? [];
+        const otherBook = await trackedChapter?.loadRelation('book');
+
+        await trackedBook?.setRelationModels('featuredChapter', trackedChapter!);
+        await otherBook?.loadRelation('chapters');
+
+        // Act
+        await refreshTrackedModels(Book);
+
+        // Assert
+        const refreshedBook = getTrackedModels(Book)[0];
+
+        expect(refreshedBook?.featuredChapter).not.toBe(refreshedBook?.chapters?.[0]);
+        expect(refreshedBook?.chapters?.[0]?.book?.chapters?.map((chapter) => chapter.name)).toEqual(['Prologue']);
+        expect(refreshedBook?.featuredChapter?.book?.chapters?.map((chapter) => chapter.name)).toEqual(['Prologue']);
+    });
+
+    it('Keeps models created while refreshing models', async () => {
+        // Arrange
+        const book = await Book.create({ title: 'Dune' });
+
+        await book.relatedChapters.create({ name: 'Prologue' });
+        await loadTrackedModels(Book);
+        await getTrackedModels(Book)[0]?.loadRelation('chapters');
+
+        Book.on('relation-loaded', async () => {
+            if (getTrackedModels(Book).length > 1) {
+                return;
+            }
+
+            await Book.create({ title: 'Emma' });
+        });
+
+        // Act
+        await refreshTrackedModels(Book);
+
+        // Assert
+        expect(getTrackedModels(Book).map((model) => model.title)).toEqual(['Dune', 'Emma']);
+    });
+
+    it('Removes models deleted while refreshing models', async () => {
+        // Arrange
+        const book = await Book.create({ title: 'Dune' });
+
+        await Book.create({ title: 'Emma' });
+        await book.relatedChapters.create({ name: 'Prologue' });
+        await loadTrackedModels(Book);
+        await getTrackedModels(Book)
+            .find((model) => model.title === 'Dune')
+            ?.loadRelation('chapters');
+
+        Book.on('relation-loaded', async () => {
+            await getTrackedModels(Book)
+                .find((model) => model.title === 'Emma')
+                ?.delete();
+        });
+
+        // Act
+        await refreshTrackedModels(Book);
+
+        // Assert
+        expect(getTrackedModels(Book).map((model) => model.title)).toEqual(['Dune']);
     });
 
     it('Finds models without adding them to loaded collections', async () => {
