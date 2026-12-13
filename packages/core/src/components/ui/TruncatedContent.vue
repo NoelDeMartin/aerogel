@@ -8,14 +8,16 @@
 
         <template v-if="showToggle">
             <slot name="toggle" :expanded :toggle>
-                <button type="button" :class="renderedButtonClasses" :aria-expanded="expanded" @click="toggle()">
-                    {{ expanded ? resolvedShowLessLabel : resolvedShowMoreLabel }}
-                    <IconCheveronRight
-                        class="size-4 transition-transform"
-                        :class="expanded ? '-rotate-90' : 'rotate-90'"
-                        aria-hidden="true"
-                    />
-                </button>
+                <div :class="renderedToggleWrapperClasses">
+                    <button type="button" :class="renderedButtonClasses" :aria-expanded="expanded" @click="toggle()">
+                        {{ expanded ? resolvedShowLessLabel : resolvedShowMoreLabel }}
+                        <IconCheveronRight
+                            class="size-3.5 transition-transform"
+                            :class="expanded ? '-rotate-90' : 'rotate-90'"
+                            aria-hidden="true"
+                        />
+                    </button>
+                </div>
             </slot>
         </template>
     </div>
@@ -36,6 +38,7 @@ const {
     buttonClass,
     showMoreLabel,
     showLessLabel,
+    togglePosition = 'center',
     fade = true,
 } = defineProps<{
     maxLines?: number;
@@ -45,6 +48,7 @@ const {
     buttonClass?: HTMLAttributes['class'];
     showMoreLabel?: string;
     showLessLabel?: string;
+    togglePosition?: 'start' | 'center' | 'end';
     fade?: boolean;
 }>();
 
@@ -82,14 +86,25 @@ const renderedContentClasses = computed(() =>
     classes(
         'overflow-hidden',
         !expanded.value && !resolvedMaxHeight.value && collapsedClass,
-        !expanded.value && fade && isOverflowing.value && 'mask-b-from-60% mask-b-to-100%',
+        !expanded.value && fade && isOverflowing.value && 'mask-b-from-55% mask-b-to-100%',
         contentClass,
+    ),
+);
+
+const renderedToggleWrapperClasses = computed(() =>
+    classes(
+        'flex',
+        togglePosition === 'start' && 'justify-start',
+        togglePosition === 'center' && 'justify-center',
+        togglePosition === 'end' && 'justify-end',
     ),
 );
 
 const renderedButtonClasses = computed(() =>
     classes(
-        'text-links mt-1.5 inline-flex cursor-pointer items-center gap-0.5 text-sm font-medium hover:underline',
+        'clickable hover:bg-hover mt-1 inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100',
+        togglePosition === 'start' && '-ms-2',
+        togglePosition === 'end' && '-me-2',
         buttonClass,
     ),
 );

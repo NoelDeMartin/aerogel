@@ -149,6 +149,7 @@ describe('Markdown', () => {
                 truncatedMaxLines: 5,
                 truncatedShowMoreLabel: 'Read more',
                 truncatedShowLessLabel: 'Read less',
+                truncatedTogglePosition: 'end',
             },
             attrs: {
                 class: 'max-w-none',
@@ -162,6 +163,7 @@ describe('Markdown', () => {
         expect(truncated.props('maxLines')).toBe(5);
         expect(truncated.props('showMoreLabel')).toBe('Read more');
         expect(truncated.props('showLessLabel')).toBe('Read less');
+        expect(truncated.props('togglePosition')).toBe('end');
         expect((wrapper.find('.overflow-hidden').element as HTMLElement).style.maxHeight).toBe('5lh');
         expect(wrapper.find('.prose.max-w-none').exists()).toBe(true);
         expect(wrapper.find('strong').text()).toBe('markdown');

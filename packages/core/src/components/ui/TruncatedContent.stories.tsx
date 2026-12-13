@@ -9,6 +9,7 @@ type StoryArgs = {
     paragraphs: number;
     maxLines?: number;
     fade: boolean;
+    togglePosition: 'start' | 'center' | 'end';
     showMoreLabel?: string;
     showLessLabel?: string;
 };
@@ -34,12 +35,14 @@ const meta: Meta<StoryArgs> = {
         paragraphs: { control: { type: 'range', min: 1, max: 10, step: 1 } },
         maxLines: { control: { type: 'range', min: 1, max: 15, step: 1 } },
         fade: { control: 'boolean' },
+        togglePosition: { control: 'select', options: ['start', 'center', 'end'] },
         showMoreLabel: { control: 'text' },
         showLessLabel: { control: 'text' },
     },
     args: {
         paragraphs: 4,
         fade: true,
+        togglePosition: 'center',
     },
     render: (args) => ({
         setup() {
@@ -48,6 +51,7 @@ const meta: Meta<StoryArgs> = {
                     class="max-w-md"
                     maxLines={args.maxLines}
                     fade={args.fade}
+                    togglePosition={args.togglePosition}
                     showMoreLabel={args.showMoreLabel || undefined}
                     showLessLabel={args.showLessLabel || undefined}
                 >
@@ -59,6 +63,14 @@ const meta: Meta<StoryArgs> = {
 };
 
 export const Default: Story = {};
+
+export const ToggleStart: Story = {
+    args: { togglePosition: 'start' },
+};
+
+export const ToggleEnd: Story = {
+    args: { togglePosition: 'end' },
+};
 
 export const ShortContent: Story = {
     args: { paragraphs: 1, maxLines: 8 },

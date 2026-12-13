@@ -4,6 +4,7 @@
         :max-lines="truncatedMaxLines"
         :show-more-label="truncatedShowMoreLabel"
         :show-less-label="truncatedShowLessLabel"
+        :toggle-position="truncatedTogglePosition"
     >
         <root />
     </TruncatedContent>
@@ -40,6 +41,7 @@ const {
     truncatedMaxLines,
     truncatedShowMoreLabel,
     truncatedShowLessLabel,
+    truncatedTogglePosition,
 } = defineProps<{
     as?: string;
     inline?: boolean;
@@ -52,6 +54,7 @@ const {
     truncatedMaxLines?: number;
     truncatedShowMoreLabel?: string;
     truncatedShowLessLabel?: string;
+    truncatedTogglePosition?: 'start' | 'center' | 'end';
 }>();
 
 const attrs = useAttrs();
