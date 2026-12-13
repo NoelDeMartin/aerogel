@@ -1,5 +1,5 @@
 import { PromisedValue } from '@noeldemartin/utils';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { BrowserService } from './Browser';
 
@@ -8,8 +8,11 @@ describe('Browser', () => {
     let release: ReturnType<typeof vi.fn<() => Promise<void>>>;
     let request: ReturnType<typeof vi.fn<() => Promise<{ release(): Promise<void> }>>>;
     let visibilityState: DocumentVisibilityState;
+    const hoverMedia = Object.assign(new EventTarget(), { matches: false });
 
     beforeAll(async () => {
+        vi.stubGlobal('matchMedia', (query: string) => (query === '(hover: hover)' ? hoverMedia : null));
+
         Object.defineProperty(navigator, 'wakeLock', {
             configurable: true,
             value: { request: vi.fn() },
@@ -18,6 +21,10 @@ describe('Browser', () => {
         browser = new BrowserService();
 
         await browser.launch();
+    });
+
+    afterAll(() => {
+        vi.unstubAllGlobals();
     });
 
     beforeEach(() => {
@@ -30,6 +37,25 @@ describe('Browser', () => {
             configurable: true,
             value: { request },
         });
+    });
+
+    it('detects hover support and follows media query changes', () => {
+        // Assert
+        expect(browser.supportsHover).toBe(false);
+
+        // Act
+        hoverMedia.matches = true;
+        hoverMedia.dispatchEvent(new Event('change'));
+
+        // Assert
+        expect(browser.supportsHover).toBe(true);
+
+        // Act
+        hoverMedia.matches = false;
+        hoverMedia.dispatchEvent(new Event('change'));
+
+        // Assert
+        expect(browser.supportsHover).toBe(false);
     });
 
     it('acquires and releases screen wake lock around an operation', async () => {
