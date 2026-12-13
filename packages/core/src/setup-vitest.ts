@@ -3,12 +3,13 @@ import { resetServiceStores } from '@aerogel/core/services/store';
 import { FakeLocalStorage } from '@noeldemartin/testing';
 import { beforeEach, vi } from 'vite-plus/test';
 
-FakeLocalStorage.patchGlobal();
-
 beforeEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+
+    resetServiceStores();
+
     Events.reset();
     FakeLocalStorage.reset();
-    resetServiceStores();
+    FakeLocalStorage.patchGlobal();
 });
