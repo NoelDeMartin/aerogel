@@ -7,6 +7,7 @@ FakeLocalStorage.patchGlobal();
 
 beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     Events.reset();
     FakeLocalStorage.reset();
     resetServiceStores();

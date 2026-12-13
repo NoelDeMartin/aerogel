@@ -1,7 +1,8 @@
 import Events from '@aerogel/core/services/Events';
 import FakeCacheStorage from '@aerogel/core/testing/stubs/FakeCacheStorage';
 import { FakeLocalStorage } from '@noeldemartin/testing';
-import { beforeEach, vi } from 'vite-plus/test';
+import { enableAutoUnmount } from '@vue/test-utils';
+import { afterEach, beforeEach, vi } from 'vite-plus/test';
 
 vi.mock('dompurify', async () => {
     return { default: { sanitize: (html: string) => html } };
@@ -13,7 +14,10 @@ beforeEach(() => {
     FakeLocalStorage.patchGlobal();
 
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.stubGlobal('caches', new FakeCacheStorage());
 
     document.body.innerHTML = '';
 });
+
+enableAutoUnmount(afterEach);

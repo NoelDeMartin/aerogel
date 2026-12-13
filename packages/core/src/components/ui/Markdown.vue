@@ -1,8 +1,17 @@
 <template>
-    <root />
+    <TruncatedContent
+        v-if="truncate && !inline"
+        :max-lines="truncatedMaxLines"
+        :show-more-label="truncatedShowMoreLabel"
+        :show-less-label="truncatedShowLessLabel"
+    >
+        <root />
+    </TruncatedContent>
+    <root v-else />
 </template>
 
 <script setup lang="ts">
+import TruncatedContent from '@aerogel/core/components/ui/TruncatedContent.vue';
 import { translate, translateWithDefault } from '@aerogel/core/lang';
 import {
     getMarkdownRouter,
@@ -17,7 +26,21 @@ import { isInstanceOf } from '@noeldemartin/utils';
 import { computed, h, useAttrs } from 'vue';
 import type { VNode } from 'vue';
 
-const { as, inline, langKey, langParams, langDefault, text, actions } = defineProps<{
+defineOptions({ inheritAttrs: false });
+
+const {
+    as,
+    inline,
+    langKey,
+    langParams,
+    langDefault,
+    text,
+    actions,
+    truncate,
+    truncatedMaxLines,
+    truncatedShowMoreLabel,
+    truncatedShowLessLabel,
+} = defineProps<{
     as?: string;
     inline?: boolean;
     langKey?: string;
@@ -25,6 +48,10 @@ const { as, inline, langKey, langParams, langDefault, text, actions } = definePr
     langDefault?: string;
     text?: string;
     actions?: Record<string, () => unknown>;
+    truncate?: boolean;
+    truncatedMaxLines?: number;
+    truncatedShowMoreLabel?: string;
+    truncatedShowLessLabel?: string;
 }>();
 
 const attrs = useAttrs();

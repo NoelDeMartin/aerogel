@@ -139,4 +139,47 @@ describe('Markdown', () => {
         expect(wrapper.find('.badge').text()).toBe('NEW');
         expect(doSomething).toHaveBeenCalledOnce();
     });
+
+    it('wraps content in TruncatedContent and forwards truncation props when truncate is set', () => {
+        // Act
+        const wrapper = mount(Markdown, {
+            props: {
+                text: 'Some **markdown** description.',
+                truncate: true,
+                truncatedMaxLines: 5,
+                truncatedShowMoreLabel: 'Read more',
+                truncatedShowLessLabel: 'Read less',
+            },
+            attrs: {
+                class: 'max-w-none',
+            },
+        });
+
+        // Assert
+        const truncated = wrapper.findComponent({ name: 'TruncatedContent' });
+
+        expect(truncated.exists()).toBe(true);
+        expect(truncated.props('maxLines')).toBe(5);
+        expect(truncated.props('showMoreLabel')).toBe('Read more');
+        expect(truncated.props('showLessLabel')).toBe('Read less');
+        expect((wrapper.find('.overflow-hidden').element as HTMLElement).style.maxHeight).toBe('5lh');
+        expect(wrapper.find('.prose.max-w-none').exists()).toBe(true);
+        expect(wrapper.find('strong').text()).toBe('markdown');
+    });
+
+    it('skips truncation when both truncate and inline are set', () => {
+        // Act
+        const wrapper = mount(Markdown, {
+            props: {
+                text: 'Inline **markdown** text.',
+                truncate: true,
+                inline: true,
+            },
+        });
+
+        // Assert
+        expect(wrapper.findComponent({ name: 'TruncatedContent' }).exists()).toBe(false);
+        expect(wrapper.element.tagName).toBe('SPAN');
+        expect(wrapper.find('strong').text()).toBe('markdown');
+    });
 });
