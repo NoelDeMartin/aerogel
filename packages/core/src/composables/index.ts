@@ -11,3 +11,4 @@ export * from './useForwardExpose';
 export * from './useInputAttrs';
 export * from './useKeyboardShortcut';
 export * from './useLoading';
+export * from './useSelection';
