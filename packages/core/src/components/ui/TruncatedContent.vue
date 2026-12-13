@@ -102,7 +102,7 @@ const renderedToggleWrapperClasses = computed(() =>
 
 const renderedButtonClasses = computed(() =>
     classes(
-        'clickable hover:bg-hover mt-1 inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100',
+        'clickable hover:bg-hover mt-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100',
         togglePosition === 'start' && '-ms-2',
         togglePosition === 'end' && '-me-2',
         buttonClass,
