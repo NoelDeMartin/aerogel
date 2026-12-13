@@ -7,6 +7,7 @@ defineProps<{
     field?: DeepKeyOf<T>;
     sortable?: boolean;
     class?: HTMLAttributes['class'];
+    headerClass?: HTMLAttributes['class'];
 }>();
 
 defineSlots<{ default?(props: { item: T }): unknown }>();

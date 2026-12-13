@@ -63,9 +63,11 @@
                                             {{ translateWithDefault('pagination.unsort', 'Reset sort') }}
                                         </span>
                                     </template>
-                                    <span class="text-base font-semibold">{{ column.header }}</span>
+                                    <span :class="classes('text-base font-semibold', column.headerClass)">
+                                        {{ column.header }}
+                                    </span>
                                 </Button>
-                                <span v-else class="text-base font-semibold">
+                                <span v-else :class="classes('text-base font-semibold', column.headerClass)">
                                     {{ column.header }}
                                 </span>
                             </th>
@@ -288,6 +290,7 @@ const columns = computed(() =>
                 sortable,
                 header: String(slot.props.header ?? ''),
                 class: slot.props.class as HTMLAttributes['class'],
+                headerClass: (slot.props.headerClass ?? slot.props['header-class']) as HTMLAttributes['class'],
                 content: hasDefaultSlot(children)
                     ? (item: T) => children.default({ item })
                     : (item: T) => {
