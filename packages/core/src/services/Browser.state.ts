@@ -2,9 +2,12 @@ import { defineServiceState } from '@aerogel/core/services/utils';
 
 const hasNavigator = typeof navigator !== 'undefined';
 
+export const HOVER_MEDIA_QUERY = '(hover: hover)';
+
 export default defineServiceState({
     name: 'browser',
     initialState: () => ({
+        supportsHover: globalThis.matchMedia?.(HOVER_MEDIA_QUERY).matches ?? true,
         supportsWakeLocking: hasNavigator && 'wakeLock' in navigator,
     }),
 });

@@ -1,7 +1,7 @@
 import Errors from '@aerogel/core/errors/Errors';
 import { facade } from '@noeldemartin/utils';
 
-import Service from './Browser.state';
+import Service, { HOVER_MEDIA_QUERY } from './Browser.state';
 
 function getBrowserName(): 'chrome' | 'edge' | 'other' {
     const userAgent = navigator.userAgent;
@@ -51,7 +51,19 @@ export class BrowserService extends Service {
     }
 
     protected override async boot(): Promise<void> {
+        this.watchHover();
+
         await this.watchWakeLock();
+    }
+
+    private watchHover(): void {
+        if (!globalThis.matchMedia) {
+            return;
+        }
+
+        const media = globalThis.matchMedia(HOVER_MEDIA_QUERY);
+
+        media.addEventListener('change', () => this.setState({ supportsHover: media.matches }));
     }
 
     private async watchWakeLock(): Promise<void> {
