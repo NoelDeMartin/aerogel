@@ -30,8 +30,8 @@ import { after, facade, fail, isDevelopment, uuid } from '@noeldemartin/utils';
 import type { Constructor } from '@noeldemartin/utils';
 import type { Job } from 'soukai-bis';
 import Aerogel from 'virtual:aerogel';
-import { markRaw, unref } from 'vue';
-import type { Component, ComputedOptions, MethodOptions } from 'vue';
+import { isRef, markRaw, unref } from 'vue';
+import type { Component, ComputedOptions, MaybeRef, MethodOptions } from 'vue';
 
 import Service from './UI.state';
 import type { UIToast } from './UI.state';
@@ -129,18 +129,22 @@ export class UIService extends Service {
         void this.modal(this.requireComponent('alert-modal'), getProperties());
     }
 
-    public async confirm(message: string, options?: ConfirmOptions): Promise<boolean>;
-    public async confirm(title: string, message: string, options?: ConfirmOptions): Promise<boolean>;
-    public async confirm<T extends ConfirmModalCheckboxes>(message: string, options?: ConfirmOptionsWithCheckboxes<T>): Promise<[boolean, Record<keyof T, boolean>]>; // prettier-ignore
-    public async confirm<T extends ConfirmModalCheckboxes>(title: string, message: string, options?: ConfirmOptionsWithCheckboxes<T>): Promise<[boolean, Record<keyof T, boolean>]>; // prettier-ignore
+    public async confirm(message: MaybeRef<string>, options?: ConfirmOptions): Promise<boolean>;
+    public async confirm(
+        title: MaybeRef<string>,
+        message: MaybeRef<string>,
+        options?: ConfirmOptions,
+    ): Promise<boolean>;
+    public async confirm<T extends ConfirmModalCheckboxes>(message: MaybeRef<string>, options?: ConfirmOptionsWithCheckboxes<T>): Promise<[boolean, Record<keyof T, boolean>]>; // prettier-ignore
+    public async confirm<T extends ConfirmModalCheckboxes>(title: MaybeRef<string>, message: MaybeRef<string>, options?: ConfirmOptionsWithCheckboxes<T>): Promise<[boolean, Record<keyof T, boolean>]>; // prettier-ignore
 
     public async confirm(
-        messageOrTitle: string,
-        messageOrOptions?: string | ConfirmOptions | ConfirmOptionsWithCheckboxes,
+        messageOrTitle: MaybeRef<string>,
+        messageOrOptions?: MaybeRef<string> | ConfirmOptions | ConfirmOptionsWithCheckboxes,
         options?: ConfirmOptions | ConfirmOptionsWithCheckboxes,
     ): Promise<boolean | [boolean, Record<string, boolean>]> {
         const getProperties = (): AcceptRefs<ConfirmModalProps> => {
-            if (typeof messageOrOptions !== 'string') {
+            if (typeof messageOrOptions !== 'string' && !isRef(messageOrOptions)) {
                 return {
                     ...messageOrOptions,
                     message: messageOrTitle,
@@ -287,15 +291,18 @@ export class UIService extends Service {
 
     public modal<T extends Component>(
         component: T & object extends GetModalProps<T> ? T : never,
-        props?: GetModalProps<T>,
+        props?: AcceptRefs<GetModalProps<T>>,
     ): Promise<GetModalResponse<T>>;
 
     public modal<T extends Component>(
         component: T & object extends GetModalProps<T> ? never : T,
-        props: GetModalProps<T>,
+        props: AcceptRefs<GetModalProps<T>>,
     ): Promise<GetModalResponse<T>>;
 
-    public modal<T extends Component>(component: T, componentProps?: GetModalProps<T>): Promise<GetModalResponse<T>> {
+    public modal<T extends Component>(
+        component: T,
+        componentProps?: AcceptRefs<GetModalProps<T>>,
+    ): Promise<GetModalResponse<T>> {
         // oxlint-disable-next-line typescript/no-explicit-any
         return showModal(component as any, componentProps ?? {}) as Promise<GetModalResponse<T>>;
     }

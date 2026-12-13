@@ -8,6 +8,17 @@
                 >
                     <thead>
                         <tr>
+                            <th v-if="selectable" class="w-px border border-(--border-color) px-4 py-2.5">
+                                <Checkbox
+                                    :model-value="pageSelection === 'all'"
+                                    :indeterminate="pageSelection === 'some'"
+                                    :disabled="selectablePageItems.length === 0"
+                                    :label="translateWithDefault('pagination.selectPage', 'Select all in this page')"
+                                    label-class="sr-only"
+                                    :aria-controls="id"
+                                    @update:model-value="selection.toggleMany(selectablePageItems, !!$event)"
+                                />
+                            </th>
                             <th
                                 v-for="(column, columnIndex) of columns"
                                 :key="columnIndex"
@@ -61,7 +72,26 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="(item, rowIndex) of filteredItems" :key="getItemKey(item, rowIndex)">
+                        <tr
+                            v-for="(item, rowIndex) of filteredItems"
+                            :key="getItemKey(item, rowIndex)"
+                            :class="{
+                                'bg-primary-50 dark:bg-primary-950/40': selectable && selection.isSelected(item),
+                            }"
+                        >
+                            <td
+                                v-if="selectable"
+                                class="border border-(--border-color) px-4 py-2.5"
+                                @click.capture="rangeSelection = $event.shiftKey"
+                            >
+                                <Checkbox
+                                    v-if="selection.isSelectable(item)"
+                                    :model-value="selection.isSelected(item)"
+                                    :label="translateWithDefault('pagination.selectRow', 'Select row')"
+                                    label-class="sr-only"
+                                    @update:model-value="toggleSelection(item, !!$event)"
+                                />
+                            </td>
                             <td
                                 v-for="(column, columnIndex) of columns"
                                 :key="columnIndex"
@@ -133,11 +163,23 @@
 
 <script setup lang="ts" generic="T extends object">
 import Button from '@aerogel/core/components/ui/Button.vue';
+import Checkbox from '@aerogel/core/components/ui/Checkbox.vue';
+import { useSelection } from '@aerogel/core/composables/useSelection';
 import { translateWithDefault } from '@aerogel/core/lang/utils';
 import { classes } from '@aerogel/core/utils/classes';
-import { arraySorted, arrayWithout, clamp, deepGet, isEmpty, isTruthy, range, uuid } from '@noeldemartin/utils';
+import {
+    arrayEquals,
+    arraySorted,
+    arrayWithout,
+    clamp,
+    deepGet,
+    isEmpty,
+    isTruthy,
+    range,
+    uuid,
+} from '@noeldemartin/utils';
 import type { ArraySortDirection, DeepKeyOf } from '@noeldemartin/utils';
-import { Fragment, computed, watchEffect } from 'vue';
+import { Fragment, computed, ref, watch, watchEffect } from 'vue';
 import type { HTMLAttributes, VNode, VNodeChild, VNodeNormalizedChildren } from 'vue';
 import IconListBold from '~icons/ph/list-bold';
 import IconSortLargestFirst from '~icons/ph/sort-ascending-bold';
@@ -160,16 +202,20 @@ const {
     itemsLabel = 'items',
     itemsPerPage = 10,
     loading,
+    selectable,
 } = defineProps<{
     items: T[];
     itemsLabel?: string;
     itemKey?: DeepKeyOf<T>;
     itemsPerPage?: number;
     loading?: boolean;
+    selectable?: boolean;
 }>();
 const slots = defineSlots<{ default?(): VNode[]; empty?(): VNode[] }>();
 const id = `data-table-${uuid()}`;
 const pageModel = defineModel<number>('page', { default: 1 });
+const selectedModel = defineModel<string[]>('selected', { default: () => [] });
+const selection = useSelection(() => items, { key: () => itemKey });
 const sorting = defineModel<SortedColumn<T>[]>('sortBy', { default: () => [] });
 const sortingColumns = computed(() => Object.fromEntries(sorting.value.map((s) => [s.field, s.direction])));
 const normalizedItemsPerPage = computed(() => Math.max(1, itemsPerPage));
@@ -192,17 +238,29 @@ const pagination = computed(() => {
     };
 });
 
-const filteredItems = computed(() => {
-    const sortedItems = arraySorted(
+const sortedItems = computed(() =>
+    arraySorted(
         items,
         sorting.value.map(({ field, direction }) => [field as DeepKeyOf<T>, direction] as const),
-    );
+    ),
+);
 
-    return sortedItems.slice(
+const filteredItems = computed(() => {
+    return sortedItems.value.slice(
         (currentPage.value - 1) * normalizedItemsPerPage.value,
         currentPage.value * normalizedItemsPerPage.value,
     );
 });
+
+const selectablePageItems = computed(() => filteredItems.value.filter((item) => selection.isSelectable(item)));
+const pageSelection = computed(() => {
+    const selectedCount = selectablePageItems.value.filter((item) => selection.isSelected(item)).length;
+
+    return selectedCount === 0 ? 'none' : selectedCount === selectablePageItems.value.length ? 'all' : 'some';
+});
+
+const rangeSelection = ref(false);
+let emittedSelection: string[] | null = null;
 
 const columns = computed(() =>
     flattenVNodes(slots.default?.())
@@ -254,6 +312,10 @@ function hasDefaultSlot(
 
 function getItemKey(item: T, index: number) {
     return String((itemKey ? deepGet(item, itemKey) : index) ?? index);
+}
+
+function toggleSelection(item: T, value: boolean): void {
+    selection.toggle(item, value, { range: rangeSelection.value, order: sortedItems.value });
 }
 
 function getPaginationPages(total: number, current: number) {
@@ -313,6 +375,18 @@ function toggleSort(field?: DeepKeyOf<T>, event?: MouseEvent) {
         sorting.value = arrayWithout(sorting.value, existingSort);
     }
 }
+
+// Writes from the parent replace the whole selection, but the keys we emit are only the visible subset of the
+// selection; so we ignore them when they come back through the model to avoid forgetting hidden selected items.
+watch(selectedModel, (keys) => keys !== emittedSelection && selection.replace(keys), { immediate: true });
+watch(selection.keys, (keys) => {
+    if (arrayEquals(keys, selectedModel.value)) {
+        return;
+    }
+
+    emittedSelection = keys;
+    selectedModel.value = keys;
+});
 
 watchEffect(() => {
     if (loading || pageModel.value === currentPage.value) {

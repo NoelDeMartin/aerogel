@@ -25,6 +25,8 @@ pagination:
     previous: 'Previous'
     next: 'Next'
     summary: 'Showing {start} to {end} of {total} {items}'
+    selectPage: 'Select all in this page'
+    selectRow: 'Select row'
 
 errors:
     unknown: Unknown Error
