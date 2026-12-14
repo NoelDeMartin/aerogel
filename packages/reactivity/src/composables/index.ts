@@ -1,3 +1,4 @@
+export * from './computedDebounce';
 export * from './computedModel';
 export * from './computedModelAttribute';
 export * from './computedModels';
