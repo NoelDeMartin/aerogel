@@ -1,12 +1,20 @@
 import { config } from '@aerogel/reactivity/internals/config';
+import { reportDevelopmentError } from '@aerogel/reactivity/internals/errors';
 import { resetLocalChanges } from '@aerogel/reactivity/internals/local-changes';
 import { resetSyncSession } from '@aerogel/reactivity/internals/sync';
 import type { ModelsWorker } from '@aerogel/reactivity/lib/config';
 import { Semaphore, arrayUnique, isDevelopment, isInstanceOf, isTruthy, throttle, urlRoute } from '@noeldemartin/utils';
 import { reactiveMap } from '@noeldemartin/utils/vue';
 import type { ReactiveMap } from '@noeldemartin/utils/vue';
-import { DocumentNotFound, IndexedDBEngine, Sync, getEngine } from 'soukai-bis';
-import type { LoadAllOptions, Model, ModelConstructor, ModelInstanceEvent, ModelWithUrl } from 'soukai-bis';
+import { DocumentNotFoundError, IndexedDBEngine, Sync, getEngine, getModelSnapshotKey } from 'soukai-bis';
+import type {
+    LoadAllOptions,
+    Model,
+    ModelConstructor,
+    ModelInstanceEvent,
+    ModelWithUrl,
+    SerializedModel,
+} from 'soukai-bis';
 import { computed, ref, toRaw } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 
@@ -25,9 +33,12 @@ type TrackedModelOptions = {
     depth?: number;
 };
 
+type SnapshotDocument = Parameters<IndexedDBEngine['writeSnapshots']>[1][number]['document'];
+
 let trackedModels: WeakMap<ModelConstructor, TrackedModelData> = new WeakMap();
 let modelsWorker: ModelsWorker | null = null;
 let stopListeningSync: (() => void) | null = null;
+let snapshotsCleared = false;
 const clearListeners = new Set<() => void>();
 
 const WORKER_THRESHOLD = 100;
@@ -38,7 +49,7 @@ async function countDocuments(engine: IndexedDBEngine, containerUrl: string, dep
     try {
         return await engine.countDocuments({ containerUrl, depth });
     } catch (error) {
-        if (!isInstanceOf(error, DocumentNotFound)) {
+        if (!isInstanceOf(error, DocumentNotFoundError)) {
             throw error;
         }
 
@@ -92,6 +103,118 @@ async function loadModelsByUrl<T extends Model>(
     return models.filter(isTruthy);
 }
 
+async function readModelSnapshots(
+    engine: IndexedDBEngine,
+    modelClass: ModelConstructor,
+    containerUrls: string[],
+    depth?: number,
+): Promise<{ snapshots: Record<string, SerializedModel[]>; missingDocumentUrls: string[] }> {
+    const results = await Promise.all(
+        containerUrls.map((containerUrl) =>
+            engine.readSnapshots(getModelSnapshotKey(modelClass), containerUrl, { depth }),
+        ),
+    );
+
+    return {
+        snapshots: Object.assign({}, ...results.map(({ snapshots }) => snapshots)),
+        missingDocumentUrls: arrayUnique(results.flatMap(({ missingDocumentUrls }) => missingDocumentUrls)),
+    };
+}
+
+function writeSnapshotsInBackground(
+    engine: IndexedDBEngine,
+    modelClass: ModelConstructor,
+    documentsModels: { document: SnapshotDocument; models: Model[] }[],
+): void {
+    if (documentsModels.length === 0) {
+        return;
+    }
+
+    engine
+        .writeSnapshots(
+            getModelSnapshotKey(modelClass),
+            documentsModels.map(({ document, models }) => ({
+                document,
+                data: models.map((model) => model.serialize({ documentSnapshot: true })),
+            })),
+        )
+        .catch((error) => reportDevelopmentError(error, `Failed writing ${modelClass.modelName} snapshots`));
+}
+
+async function clearUnusedSnapshots(engine: IndexedDBEngine): Promise<void> {
+    if (snapshotsCleared) {
+        return;
+    }
+
+    snapshotsCleared = true;
+
+    try {
+        await engine.clearSnapshots();
+    } catch (error) {
+        snapshotsCleared = false;
+
+        reportDevelopmentError(error, 'Failed clearing snapshots');
+    }
+}
+
+async function loadModelsFromDocuments<T extends Model>(
+    engine: IndexedDBEngine,
+    modelClass: ModelConstructor<T>,
+    documentUrls: string[],
+    options: LoadAllOptions,
+): Promise<ModelWithUrl<T>[]> {
+    if (documentUrls.length === 0) {
+        return [];
+    }
+
+    const documentsModels = await Promise.all(
+        documentUrls.map(async (documentUrl) => {
+            try {
+                const document = await engine.readDocument(documentUrl);
+                const models = await modelClass
+                    .fromDocument(document)
+                    .all({ includeSoftDeleted: options.includeSoftDeleted });
+
+                await Promise.all(models.map((model) => model.loadComputedAttributes()));
+
+                return { document, models };
+            } catch (error) {
+                await options.onDocumentError?.(error, documentUrl);
+
+                return null;
+            }
+        }),
+    ).then((results) => results.filter(isTruthy));
+
+    writeSnapshotsInBackground(engine, modelClass, documentsModels);
+
+    return documentsModels.flatMap(({ models }) => models);
+}
+
+async function hydrateSnapshots<T extends Model>(
+    modelClass: ModelConstructor<T>,
+    snapshots: Record<string, SerializedModel[]>,
+): Promise<{ models: ModelWithUrl<T>[]; failedDocumentUrls: string[] }> {
+    const failedDocumentUrls: string[] = [];
+    const documentsModels = await Promise.all(
+        Object.entries(snapshots).map(async ([documentUrl, documentSnapshots]) => {
+            try {
+                return await Promise.all(documentSnapshots.map((snapshot) => modelClass.hydrate(snapshot)));
+            } catch (error) {
+                reportDevelopmentError(error, `Failed hydrating ${modelClass.modelName} snapshot from ${documentUrl}`);
+                failedDocumentUrls.push(documentUrl);
+
+                return [];
+            }
+        }),
+    );
+
+    return {
+        models: documentsModels.flat().filter((model) => model.hasUrl()),
+        failedDocumentUrls,
+    };
+}
+
 function uniqueModels<T extends Model>(models: ModelWithUrl<T>[]): ModelWithUrl<T>[] {
     return Array.from(new Map(models.map((model) => [model.url, model])).values());
 }
@@ -108,6 +231,47 @@ function createLoadOptions<T extends Model>(modelClass: ModelConstructor<T>, dep
     };
 }
 
+async function tryFetchModelsFromSnapshots<T extends Model>(
+    engine: IndexedDBEngine,
+    modelClass: ModelConstructor<T>,
+    containerUrls: string[],
+    modelUrls: string[],
+    loadOptions: LoadAllOptions,
+): Promise<{ models?: ModelWithUrl<T>[]; loadInWorker?: boolean }> {
+    if (!config.indexedDBSnapshotsEnabled) {
+        await clearUnusedSnapshots(engine);
+
+        return {};
+    }
+
+    snapshotsCleared = false;
+
+    const { snapshots, missingDocumentUrls } = await readModelSnapshots(
+        engine,
+        modelClass,
+        containerUrls,
+        loadOptions.depth,
+    );
+
+    if (config.createModelsWorker && typeof Worker !== 'undefined' && missingDocumentUrls.length >= WORKER_THRESHOLD) {
+        return { loadInWorker: true };
+    }
+
+    const [urlModels, hydratedSnapshots, documentModels] = await Promise.all([
+        loadModelsByUrl(modelClass, modelUrls, loadOptions),
+        hydrateSnapshots(modelClass, snapshots),
+        loadModelsFromDocuments(engine, modelClass, missingDocumentUrls, loadOptions),
+    ]);
+    const recoveredModels = await loadModelsFromDocuments(
+        engine,
+        modelClass,
+        hydratedSnapshots.failedDocumentUrls,
+        loadOptions,
+    );
+
+    return { models: uniqueModels([...urlModels, ...hydratedSnapshots.models, ...documentModels, ...recoveredModels]) };
+}
+
 async function fetchModels<T extends Model>(
     modelClass: ModelConstructor<T>,
     options: { depth?: number; onChunk(models: ModelWithUrl<T>[]): unknown },
@@ -117,8 +281,16 @@ async function fetchModels<T extends Model>(
     const containerUrls = urls.filter((url) => url.endsWith('/'));
     const modelUrls = urls.filter((url) => !url.endsWith('/'));
     const createWorker = config.createModelsWorker;
+    const engine = getEngine();
+    const snapshotsResult = isInstanceOf(engine, IndexedDBEngine)
+        ? await tryFetchModelsFromSnapshots(engine, modelClass, containerUrls, modelUrls, loadOptions)
+        : {};
 
-    if (!createWorker || !(await shouldLoadModelsInWorker(containerUrls, options))) {
+    if (snapshotsResult.models) {
+        return snapshotsResult.models;
+    }
+
+    if (!createWorker || !(snapshotsResult.loadInWorker || (await shouldLoadModelsInWorker(containerUrls, options)))) {
         const [urlModels, containerModels] = await Promise.all([
             loadModelsByUrl(modelClass, modelUrls, loadOptions),
             loadModelsByContainer(modelClass, containerUrls, loadOptions),
@@ -134,7 +306,11 @@ async function fetchModels<T extends Model>(
         const loadedModels: ModelWithUrl<T>[] = [...urlModels];
 
         for (const containerUrl of containerUrls) {
-            for await (const chunkModels of worker.loadModels(modelClass, { ...loadOptions, containerUrl })) {
+            for await (const chunkModels of worker.loadModels(modelClass, {
+                ...loadOptions,
+                containerUrl,
+                snapshots: config.indexedDBSnapshotsEnabled,
+            })) {
                 loadedModels.push(...chunkModels);
                 options.onChunk(uniqueModels(loadedModels));
             }
@@ -448,6 +624,7 @@ export function resetReactiveState(): void {
 
     modelsWorker?.terminate();
     modelsWorker = null;
+    snapshotsCleared = false;
 
     stopListeningSync?.();
     stopListeningSync = null;

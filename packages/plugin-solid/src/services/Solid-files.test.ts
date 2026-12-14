@@ -4,7 +4,7 @@ import { computedModelAttribute, getTrackedModels, resetReactiveState, trackMode
 import { invade } from '@noeldemartin/utils';
 import {
     Container,
-    DocumentNotFound,
+    DocumentNotFoundError,
     InMemoryEngine,
     SolidEngine,
     setEngine,
@@ -143,7 +143,7 @@ describe('Solid files', () => {
         setRemoteEngine(new SolidEngine({ fetch: async () => new Response(null, { status: 404 }) }));
 
         // Act & Assert
-        await expect(solid.readFile(url)).rejects.toThrow(DocumentNotFound);
+        await expect(solid.readFile(url)).rejects.toThrow(DocumentNotFoundError);
         expect(await solid.readFileIfExists(url)).toBeNull();
     });
 

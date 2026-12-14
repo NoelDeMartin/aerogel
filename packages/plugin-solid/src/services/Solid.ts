@@ -38,7 +38,7 @@ import {
     Container,
     SolidEngine,
     TypeIndex,
-    DocumentNotFound,
+    DocumentNotFoundError,
     getLocalEngine,
     getRemoteEngine,
     isLocalUrl,
@@ -452,7 +452,7 @@ export class SolidService extends Service {
         const blob = await this.readFileIfExists(url, options);
 
         if (!blob) {
-            throw new DocumentNotFound(url);
+            throw new DocumentNotFoundError(url);
         }
 
         return blob;

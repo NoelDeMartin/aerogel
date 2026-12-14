@@ -1,9 +1,10 @@
 import 'soukai-bis/patch-zod';
 import { setupSoukai } from '@aerogel/plugin-solid/utils/soukai';
 import type { ModelsWorkerRequest, ModelsWorkerResponse } from '@aerogel/plugin-solid/workers/ModelsWorker';
-import { isInstanceOf, toError } from '@noeldemartin/utils';
-import { DocumentNotFound, IndexedDBEngine, requireBootedModel } from 'soukai-bis';
-import type { SerializedModel } from 'soukai-bis';
+import type { SolidDocument } from '@noeldemartin/solid-utils';
+import { isDevelopment, isInstanceOf, isTruthy, toError } from '@noeldemartin/utils';
+import { DocumentNotFoundError, IndexedDBEngine, getModelSnapshotKey, requireBootedModel } from 'soukai-bis';
+import type { ModelConstructor, SerializedModel } from 'soukai-bis';
 
 let engine: IndexedDBEngine | null = null;
 
@@ -11,6 +12,25 @@ function serializeDocumentError(error: unknown, documentUrl: string): Serialized
     const { name, message, stack } = toError(error);
 
     return { documentUrl, name, message, stack };
+}
+
+function writeSnapshotsInBackground(
+    engine: IndexedDBEngine,
+    modelClass: ModelConstructor,
+    documents: { document: SolidDocument; data: SerializedModel[] }[],
+): void {
+    if (documents.length === 0) {
+        return;
+    }
+
+    engine.writeSnapshots(getModelSnapshotKey(modelClass), documents).catch((error) => {
+        if (!isDevelopment()) {
+            return;
+        }
+
+        // oxlint-disable-next-line no-console
+        console.warn(`Failed writing ${modelClass.modelName} snapshots`, error);
+    });
 }
 
 const methods = {
@@ -26,35 +46,51 @@ const methods = {
         modelName: string,
         containerUrl: string,
         depth?: number,
+        snapshots: boolean = true,
     ): AsyncGenerator<ModelsWorkerModelsChunk> {
         if (!engine) {
             throw new Error('Models worker has not been booted');
         }
 
+        const bootedEngine = engine;
         const modelClass = requireBootedModel(modelName);
-        const documentsBatches = engine.readDocumentsInBatches(containerUrl, { depth });
+        const documentsBatches = bootedEngine.readDocumentsInBatches(containerUrl, { depth });
 
         try {
             for await (const documents of documentsBatches) {
                 const documentErrors: SerializedDocumentError[] = [];
-                const models = await Promise.all(
+                const documentsModels = await Promise.all(
                     Object.values(documents).map(async (document) => {
                         try {
-                            return await modelClass.fromDocument(document).all({ includeSoftDeleted: true });
+                            return {
+                                document,
+                                models: await modelClass.fromDocument(document).all({ includeSoftDeleted: true }),
+                            };
                         } catch (error) {
                             documentErrors.push(serializeDocumentError(error, document.url));
 
-                            return [];
+                            return null;
                         }
                     }),
-                ).then((documentModels) => documentModels.flat());
+                ).then((results) => results.filter(isTruthy));
 
-                await Promise.all(models.map((model) => model.loadComputedAttributes()));
+                await Promise.all(
+                    documentsModels.flatMap(({ models }) => models.map((model) => model.loadComputedAttributes())),
+                );
 
-                yield { models: models.map((model) => model.serialize()), documentErrors };
+                const serializedDocuments = documentsModels.map(({ document, models }) => ({
+                    document,
+                    data: models.map((model) => model.serialize({ documentSnapshot: snapshots })),
+                }));
+
+                if (snapshots) {
+                    writeSnapshotsInBackground(bootedEngine, modelClass, serializedDocuments);
+                }
+
+                yield { models: serializedDocuments.flatMap(({ data }) => data), documentErrors };
             }
         } catch (error) {
-            if (!isInstanceOf(error, DocumentNotFound)) {
+            if (!isInstanceOf(error, DocumentNotFoundError)) {
                 throw error;
             }
         }

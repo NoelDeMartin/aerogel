@@ -10,7 +10,7 @@ export interface ModelsWorker {
     readonly terminated: boolean;
     loadModels<T extends Model>(
         modelClass: ModelConstructor<T>,
-        options: LoadAllOptions & { containerUrl: string },
+        options: LoadAllOptions & { containerUrl: string; snapshots?: boolean },
     ): AsyncIterable<ModelWithUrl<T>[]>;
     terminate(): void;
 }
@@ -25,4 +25,8 @@ export function setComputedModelsCache(cache: ComputedModelsCache): void {
 
 export function setModelsWorkerLoader(createWorker: () => ModelsWorker): void {
     config.createModelsWorker = createWorker;
+}
+
+export function setIndexedDBSnapshotsEnabled(enabled: boolean): void {
+    config.indexedDBSnapshotsEnabled = enabled;
 }

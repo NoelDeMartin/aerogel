@@ -24,6 +24,7 @@ setComputedModelsCache(TestingComputedModelsCache);
 beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     resetModelListeners();
     bootCoreModels({ reset: true });
     bootModels({ Book, Chapter, Item, Post, Shelf, Task, User }, { reset: true });

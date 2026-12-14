@@ -48,6 +48,7 @@ export default class ModelsWorker implements ReactivityModelsWorker {
         options: {
             containerUrl?: string;
             depth?: number;
+            snapshots?: boolean;
             onDocumentError?: (error: Error, documentUrl: string) => unknown;
         } = {},
     ): AsyncGenerator<ModelWithUrl<T>[]> {
@@ -56,6 +57,7 @@ export default class ModelsWorker implements ReactivityModelsWorker {
             modelClass.modelName,
             options.containerUrl ?? modelClass.defaultContainerUrl,
             options.depth,
+            options.snapshots ?? true,
         )) {
             for (const documentError of documentErrors) {
                 options.onDocumentError?.(hydrateDocumentError(documentError), documentError.documentUrl);

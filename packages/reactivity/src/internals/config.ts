@@ -9,4 +9,5 @@ export const config = {
     },
     computedModelsCache: null as ComputedModelsCache | null,
     createModelsWorker: null as (() => ModelsWorker) | null,
+    indexedDBSnapshotsEnabled: true,
 };
