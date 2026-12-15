@@ -5,10 +5,10 @@
 
         <div class="mt-4 flex flex-row-reverse gap-2">
             <Button :variant="prompt?.deleteVariant ?? 'danger'" @click="close('delete')">
-                {{ prompt?.deleteText ?? $td('cloud.deletionConflict.delete', 'Delete') }}
+                {{ prompt?.deleteText ?? $td('localFirst.deletionConflict.delete', 'Delete') }}
             </Button>
             <Button :variant="prompt?.restoreVariant ?? 'secondary'" @click="close('restore')">
-                {{ prompt?.restoreText ?? $td('cloud.deletionConflict.restore', 'Restore') }}
+                {{ prompt?.restoreText ?? $td('localFirst.deletionConflict.restore', 'Restore') }}
             </Button>
         </div>
     </Modal>
@@ -16,7 +16,7 @@
 
 <script setup lang="ts">
 import { Button, Markdown, Modal, translateWithDefault } from '@aerogel/core';
-import type { ResourceConflictPrompt } from '@aerogel/plugin-local-first/services/Cloud';
+import type { ResourceConflictPrompt } from '@aerogel/plugin-local-first/services/LocalFirst';
 import { stringSplitWords } from '@noeldemartin/utils';
 import type { ResourceConflict, ResourceConflictResolution } from 'soukai-bis';
 import { computed } from 'vue';
@@ -33,7 +33,7 @@ const modelName = computed(() => {
 
     return name
         ? translateWithDefault(`models.${name}`, stringSplitWords(name).join(' ').toLowerCase())
-        : translateWithDefault('cloud.deletionConflict.resource', 'resource');
+        : translateWithDefault('localFirst.deletionConflict.resource', 'resource');
 });
 const item = computed(() => `${modelName.value} at \`${conflict.resourceUrl}\``);
 const title = computed(() => {
@@ -42,8 +42,8 @@ const title = computed(() => {
     }
 
     return conflict.type === 'resource-deleted-remotely'
-        ? translateWithDefault('cloud.deletionConflict.deletedRemotelyTitle', 'Deleted on another device')
-        : translateWithDefault('cloud.deletionConflict.deletedLocallyTitle', 'Changed on another device');
+        ? translateWithDefault('localFirst.deletionConflict.deletedRemotelyTitle', 'Deleted on another device')
+        : translateWithDefault('localFirst.deletionConflict.deletedLocallyTitle', 'Changed on another device');
 });
 const message = computed(() => {
     if (prompt?.message) {
@@ -52,13 +52,13 @@ const message = computed(() => {
 
     return conflict.type === 'resource-deleted-remotely'
         ? translateWithDefault(
-              'cloud.deletionConflict.deletedRemotely',
+              'localFirst.deletionConflict.deletedRemotely',
               'The {item} was deleted on another device, but it has changes on this device that have not been ' +
                   'synchronized yet. Do you want to delete it, or restore it with your changes?',
               { item: item.value },
           )
         : translateWithDefault(
-              'cloud.deletionConflict.deletedLocally',
+              'localFirst.deletionConflict.deletedLocally',
               'You deleted the {item} on this device, but it was changed on another device in the meantime. ' +
                   'Do you want to delete it, or restore it with those changes?',
               { item: item.value },

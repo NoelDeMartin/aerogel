@@ -42,7 +42,6 @@ export type UIComponent<Props = {}, Exposed = {}, Emits = {}> = Constructor<{ $e
 
 export interface UIComponents {
     'alert-modal': UIComponent<AlertModalProps, AlertModalExpose>;
-    'cloud-setup': UIComponent;
     'confirm-modal': UIComponent<ConfirmModalProps, ConfirmModalExpose, ConfirmModalEmits>;
     'error-report-modal': UIComponent<ErrorReportModalProps, ErrorReportModalExpose>;
     'job-progress-modal': UIComponent<JobProgressModalProps, JobProgressModalExpose>;
@@ -50,6 +49,7 @@ export interface UIComponents {
     'prompt-modal': UIComponent<PromptModalProps, PromptModalExpose, PromptModalEmits>;
     'router-link': UIComponent;
     'startup-crash': UIComponent;
+    'sync-setup': UIComponent;
     toast: UIComponent<ToastProps, ToastExpose>;
 }
 

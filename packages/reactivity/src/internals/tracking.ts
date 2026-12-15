@@ -1,6 +1,5 @@
 import { config } from '@aerogel/reactivity/internals/config';
 import { reportDevelopmentError } from '@aerogel/reactivity/internals/errors';
-import { resetLocalChanges } from '@aerogel/reactivity/internals/local-changes';
 import { resetSyncSession } from '@aerogel/reactivity/internals/sync';
 import type { ModelsWorker } from '@aerogel/reactivity/lib/config';
 import {
@@ -28,6 +27,7 @@ import {
     Sync,
     getEngine,
     getModelSnapshotKey,
+    getSyncDeclaration,
     isContainerClass,
     requireEngine,
 } from 'soukai-bis';
@@ -706,9 +706,16 @@ export function listenSync(): void {
 
     stopListeningSync = Sync.listeners.add({
         onDocumentUpdated: (url) => queueUpdatedDocument(url),
+        onDocumentDeleted: (url) => refreshUpdatedDocuments([url]),
         onSyncCompleted: () => flushUpdatedDocuments(),
         onContainersUpdated: (modelClass) => refreshContainers(modelClass),
     });
+}
+
+function getModelSyncDepth(modelClass: ModelConstructor): number | undefined {
+    const declaration = getSyncDeclaration(modelClass);
+
+    return typeof declaration === 'object' ? declaration.depth : undefined;
 }
 
 function initializedTrackedModelsData<T extends Model>(
@@ -723,7 +730,7 @@ function initializedTrackedModelsData<T extends Model>(
     const loading = ref(false);
     const loaded = ref(false);
     const data: TrackedModelData<T> = {
-        depth: options.depth,
+        depth: options.depth ?? getModelSyncDepth(modelClass),
         modelsMap,
         modelsArray,
         loading,
@@ -1132,7 +1139,6 @@ export function resetReactiveState(): void {
     updatedDocumentsFlush = Promise.resolve();
 
     clearListeners.clear();
-    resetLocalChanges();
     resetSyncSession();
 }
 

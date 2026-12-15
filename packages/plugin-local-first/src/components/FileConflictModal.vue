@@ -35,7 +35,7 @@
 import { Button, Markdown, Modal, translateWithDefault } from '@aerogel/core';
 import type { ButtonVariant } from '@aerogel/core';
 import FileConflictDownloadButton from '@aerogel/plugin-local-first/components/FileConflictDownloadButton.vue';
-import type { FileConflictPrompt } from '@aerogel/plugin-local-first/services/Cloud';
+import type { FileConflictPrompt } from '@aerogel/plugin-local-first/services/LocalFirst';
 import type { FileConflict, FileConflictResolution } from 'soukai-bis';
 import { computed } from 'vue';
 
@@ -47,18 +47,18 @@ const { conflict, prompt } = defineProps<{
 defineEmits<{ close: [result: FileConflictResolution] }>();
 
 const deleteButton = computed(() => ({
-    text: translateWithDefault('cloud.fileConflict.delete', 'Delete'),
+    text: translateWithDefault('localFirst.fileConflict.delete', 'Delete'),
     variant: 'danger' as ButtonVariant,
 }));
 const restoreButton = computed(() => ({
-    text: translateWithDefault('cloud.fileConflict.restore', 'Restore'),
+    text: translateWithDefault('localFirst.fileConflict.restore', 'Restore'),
     variant: 'secondary' as ButtonVariant,
 }));
 const keepLocalButton = computed(() => {
     switch (conflict.type) {
         case 'file-modified':
             return {
-                text: translateWithDefault('cloud.fileConflict.keepLocal', 'Keep this version'),
+                text: translateWithDefault('localFirst.fileConflict.keepLocal', 'Keep this version'),
                 variant: 'default' as ButtonVariant,
             };
         case 'file-deleted-remotely':
@@ -71,7 +71,7 @@ const keepRemoteButton = computed(() => {
     switch (conflict.type) {
         case 'file-modified':
             return {
-                text: translateWithDefault('cloud.fileConflict.keepRemote', 'Keep the other version'),
+                text: translateWithDefault('localFirst.fileConflict.keepRemote', 'Keep the other version'),
                 variant: 'secondary' as ButtonVariant,
             };
         case 'file-deleted-remotely':
@@ -82,13 +82,13 @@ const keepRemoteButton = computed(() => {
 });
 const downloadLocalText = computed(() =>
     conflict.type === 'file-modified'
-        ? translateWithDefault('cloud.fileConflict.downloadLocal', 'Download this version')
-        : translateWithDefault('cloud.fileConflict.download', 'Download file'),
+        ? translateWithDefault('localFirst.fileConflict.downloadLocal', 'Download this version')
+        : translateWithDefault('localFirst.fileConflict.download', 'Download file'),
 );
 const downloadRemoteText = computed(() =>
     conflict.type === 'file-modified'
-        ? translateWithDefault('cloud.fileConflict.downloadRemote', 'Download the other version')
-        : translateWithDefault('cloud.fileConflict.download', 'Download file'),
+        ? translateWithDefault('localFirst.fileConflict.downloadRemote', 'Download the other version')
+        : translateWithDefault('localFirst.fileConflict.download', 'Download file'),
 );
 const title = computed(() => {
     if (prompt?.title) {
@@ -96,8 +96,8 @@ const title = computed(() => {
     }
 
     return conflict.type === 'file-deleted-remotely'
-        ? translateWithDefault('cloud.fileConflict.deletedRemotelyTitle', 'Deleted on another device')
-        : translateWithDefault('cloud.fileConflict.modifiedRemotelyTitle', 'Changed on another device');
+        ? translateWithDefault('localFirst.fileConflict.deletedRemotelyTitle', 'Deleted on another device')
+        : translateWithDefault('localFirst.fileConflict.modifiedRemotelyTitle', 'Changed on another device');
 });
 const message = computed(() => {
     if (prompt?.message) {
@@ -109,21 +109,21 @@ const message = computed(() => {
     switch (conflict.type) {
         case 'file-modified':
             return translateWithDefault(
-                'cloud.fileConflict.modifiedRemotely',
+                'localFirst.fileConflict.modifiedRemotely',
                 'The file at {file} was changed on another device, but it also has changes on this device that ' +
                     'have not been synchronized yet. Which version do you want to keep?',
                 { file },
             );
         case 'file-deleted-remotely':
             return translateWithDefault(
-                'cloud.fileConflict.deletedRemotely',
+                'localFirst.fileConflict.deletedRemotely',
                 'The file at {file} was deleted on another device, but it has changes on this device that have ' +
                     'not been synchronized yet. Do you want to delete it, or restore it with your changes?',
                 { file },
             );
         case 'file-deleted-locally':
             return translateWithDefault(
-                'cloud.fileConflict.deletedLocally',
+                'localFirst.fileConflict.deletedLocally',
                 'You deleted the file at {file} on this device, but it was changed on another device in the ' +
                     'meantime. Do you want to delete it, or restore it with those changes?',
                 { file },

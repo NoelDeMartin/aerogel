@@ -1,4 +1,5 @@
 import Events from '@aerogel/core/services/Events';
+import { destroyServices } from '@aerogel/core/services/registry';
 import FakeCacheStorage from '@aerogel/core/testing/stubs/FakeCacheStorage';
 import { FakeLocalStorage } from '@noeldemartin/testing';
 import { enableAutoUnmount } from '@vue/test-utils';
@@ -12,6 +13,8 @@ beforeEach(() => {
     Events.reset();
     FakeLocalStorage.reset();
     FakeLocalStorage.patchGlobal();
+
+    destroyServices();
 
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

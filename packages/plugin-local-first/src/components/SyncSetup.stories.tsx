@@ -1,5 +1,4 @@
-import Cloud from '@aerogel/plugin-local-first/services/Cloud';
-import { CloudStatus } from '@aerogel/plugin-local-first/services/Cloud.state';
+import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
 import {
     accountStoryArgTypes,
     accountStoryArgs,
@@ -7,29 +6,30 @@ import {
     type AccountStoryArgs,
 } from '@aerogel/plugin-local-first/testing/storybook';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
+import { SyncSetupStatuses, SyncStatuses } from 'soukai-bis';
 
-import CloudSetup from './CloudSetup.vue';
+import SyncSetup from './SyncSetup.vue';
 
 type StoryArgs = AccountStoryArgs & { customIcon: boolean };
 type Story = StoryObj<typeof meta>;
 
 const meta: Meta<StoryArgs> = {
-    title: 'Local First/CloudSetup',
-    component: CloudSetup,
+    title: 'Local First/SyncSetup',
+    component: SyncSetup,
     tags: ['!autodocs'],
     parameters: { layout: 'fullscreen' },
     argTypes: {
         ...accountStoryArgTypes,
         customIcon: {
             control: 'boolean',
-            description: 'Replace the default icon using the `icon` slot, reading `$cloud.setupStatus`.',
+            description: 'Replace the default icon using the `icon` slot, reading `$localFirst.setupStatus`.',
         },
     },
     args: {
         ...accountStoryArgs,
         session: 'logged-in',
-        cloudStatus: CloudStatus.Online,
-        cloudReady: false,
+        syncStatus: SyncStatuses.Online,
+        syncReady: false,
         customIcon: false,
     },
     render: (args) => ({
@@ -38,7 +38,7 @@ const meta: Meta<StoryArgs> = {
 
             return () => (
                 <div class="flex min-h-screen flex-col">
-                    <CloudSetup>
+                    <SyncSetup>
                         {{
                             default: () => (
                                 <p class="p-8 text-center">The application is shown once the setup is done.</p>
@@ -46,20 +46,20 @@ const meta: Meta<StoryArgs> = {
                             ...(args.customIcon && {
                                 icon: () => (
                                     <span class="text-6xl" role="img" aria-label="Logo">
-                                        {Cloud.setupStatus === 'failed' ? '💥' : '🐙'}
+                                        {LocalFirst.setupStatus === 'failed' ? '💥' : '🐙'}
                                     </span>
                                 ),
                             }),
                         }}
-                    </CloudSetup>
+                    </SyncSetup>
                 </div>
             );
         },
     }),
 };
 
-// While the setup is ongoing, the cloud is already ready (it is waiting for the first sync to finish).
-const ongoing = { setupOngoing: true, cloudReady: true };
+// While the setup is ongoing, sync is already ready (it is waiting for the first sync to finish).
+const ongoing = { setupOngoing: true, syncReady: true };
 
 export const SetupPending: Story = {};
 
@@ -68,40 +68,50 @@ export const SetupDismissed: Story = {
 };
 
 export const Syncing: Story = {
-    args: { ...ongoing, cloudStatus: CloudStatus.Syncing },
+    args: { ...ongoing, syncStatus: SyncStatuses.Syncing, setupStatus: SyncSetupStatuses.Syncing },
 };
 
-export const Stopping: Story = {
-    args: { ...ongoing, setupStopped: true, cloudStatus: CloudStatus.Syncing },
+export const Pausing: Story = {
+    args: { ...ongoing, setupPaused: true, syncStatus: SyncStatuses.Syncing, setupStatus: SyncSetupStatuses.Syncing },
 };
 
-export const Stopped: Story = {
-    args: { ...ongoing, setupStopped: true },
+export const Paused: Story = {
+    args: { ...ongoing, setupPaused: true, setupStatus: SyncSetupStatuses.Paused },
 };
 
 export const Offline: Story = {
-    args: { ...ongoing, cloudStatus: CloudStatus.Offline },
+    args: { ...ongoing, syncStatus: SyncStatuses.Offline, setupStatus: SyncSetupStatuses.Offline },
 };
 
 export const Failed: Story = {
-    args: { ...ongoing, setupError: 'Could not synchronize data (fake error).' },
+    args: {
+        ...ongoing,
+        setupStatus: SyncSetupStatuses.Failed,
+        setupError: 'Could not synchronize data (fake error).',
+    },
 };
 
 export const Disconnected: Story = {
-    args: { ...ongoing, session: 'disconnected', cloudStatus: CloudStatus.Disconnected },
+    args: {
+        ...ongoing,
+        session: 'disconnected',
+        syncStatus: SyncStatuses.Disconnected,
+        setupStatus: SyncSetupStatuses.Disconnected,
+    },
 };
 
 export const Reconnecting: Story = {
     args: {
         ...ongoing,
         session: 'disconnected',
-        cloudStatus: CloudStatus.Disconnected,
+        syncStatus: SyncStatuses.Disconnected,
+        setupStatus: SyncSetupStatuses.Disconnected,
         loginOngoing: true,
     },
 };
 
 export const SetupCompleted: Story = {
-    args: { cloudReady: true },
+    args: { syncReady: true, setupStatus: SyncSetupStatuses.Completed },
 };
 
 export const CustomIcon: Story = {

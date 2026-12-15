@@ -1,16 +1,16 @@
 <template>
-    <Modal :title="$td('cloud.logIn.title', 'Connect account')">
+    <Modal :title="$td('localFirst.logIn.title', 'Connect account')">
         <Markdown
-            lang-key="cloud.logIn.info"
+            lang-key="localFirst.logIn.info"
             lang-default="Log in to your [Solid account](https://solidproject.org) to keep data safe across devices."
         />
         <Link
             class="text-sm"
             @click="
                 $ui.alert(
-                    $td('cloud.logIn.learnMore', 'What is Solid?'),
+                    $td('localFirst.logIn.learnMore', 'What is Solid?'),
                     $td(
-                        'cloud.logIn.learnMoreMessage',
+                        'localFirst.logIn.learnMoreMessage',
                         'Solid is a decentralized storage protocol built on top of web standards. ' +
                             'If you want to use this app across devices, ' +
                             'you can use Solid to keep changes in sync. ' +
@@ -24,7 +24,7 @@
                 )
             "
         >
-            {{ $td('cloud.logIn.learnMore', 'What is Solid?') }}
+            {{ $td('localFirst.logIn.learnMore', 'What is Solid?') }}
         </Link>
         <SolidLogin no-loading class="mt-4" />
     </Modal>

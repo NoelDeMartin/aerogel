@@ -1,10 +1,18 @@
 import { AppFake } from '@aerogel/core';
-import CloudFake from '@aerogel/plugin-local-first/services/Cloud.fake';
-import { CloudStatus } from '@aerogel/plugin-local-first/services/Cloud.state';
-import type { TCloudStatus } from '@aerogel/plugin-local-first/services/Cloud.state';
+import LocalFirstFake from '@aerogel/plugin-local-first/services/LocalFirst.fake';
 import { SolidFake } from '@aerogel/plugin-solid';
 import type { ArgTypes } from '@storybook/vue3-vite';
+import { SyncSetupStatuses, SyncStatuses } from 'soukai-bis';
+import type { SyncSetupPhase, SyncSetupStatus, SyncStatus } from 'soukai-bis';
 import { watch } from 'vue';
+
+function getSetupPhase(ready: boolean, ongoing: boolean): SyncSetupPhase | null {
+    if (ready) {
+        return ongoing ? 'migrated' : 'completed';
+    }
+
+    return ongoing ? 'started' : null;
+}
 
 export const AccountSessions = ['logged-out', 'logged-in', 'disconnected', 'error'] as const;
 
@@ -15,12 +23,13 @@ export interface AccountStoryArgs {
     session: AccountSession;
     userName: string;
     loginOngoing: boolean;
-    cloudStatus: TCloudStatus;
-    cloudReady: boolean;
+    syncStatus: SyncStatus;
+    syncReady: boolean;
     localChangesCount: number;
     syncError: string;
+    setupStatus: SyncSetupStatus;
     setupOngoing: boolean;
-    setupStopped: boolean;
+    setupPaused: boolean;
     setupDismissed: boolean;
     setupError: string;
 }
@@ -30,12 +39,13 @@ export const accountStoryArgs: AccountStoryArgs = {
     session: 'logged-out',
     userName: 'Alice Cooper',
     loginOngoing: false,
-    cloudStatus: CloudStatus.Disconnected,
-    cloudReady: false,
+    syncStatus: SyncStatuses.Disconnected,
+    syncReady: false,
     localChangesCount: 0,
     syncError: '',
+    setupStatus: SyncSetupStatuses.Pending,
     setupOngoing: false,
-    setupStopped: false,
+    setupPaused: false,
     setupDismissed: false,
     setupError: '',
 };
@@ -54,17 +64,18 @@ export const accountStoryArgTypes = {
     },
     userName: { control: 'text' },
     loginOngoing: { control: 'boolean' },
-    cloudStatus: { control: 'select', options: Object.values(CloudStatus) },
-    cloudReady: { control: 'boolean', description: 'Whether data has been backed up to the Solid POD.' },
+    syncStatus: { control: 'select', options: Object.values(SyncStatuses) },
+    syncReady: { control: 'boolean', description: 'Whether data has been backed up to the Solid POD.' },
     localChangesCount: { control: { type: 'number', min: 0 } },
     syncError: { control: 'text' },
+    setupStatus: { control: 'select', options: Object.values(SyncSetupStatuses) },
     setupOngoing: {
         control: 'boolean',
         description: 'Whether the setup has started and the first sync has not finished yet.',
     },
-    setupStopped: {
+    setupPaused: {
         control: 'boolean',
-        description: 'Whether the user stopped the setup (it shows "Stopping..." while the cloud is still syncing).',
+        description: 'Whether the user paused the setup (it shows "Pausing..." while still syncing).',
     },
     setupDismissed: { control: 'boolean', description: 'Whether the user postponed the initial backup.' },
     setupError: { control: 'text' },
@@ -101,13 +112,13 @@ export function useAccountState(args: Partial<AccountStoryArgs>): void {
                           },
             });
 
-            CloudFake.setState({
-                status: arg('cloudStatus'),
-                setupState: arg('cloudReady') ? (arg('setupOngoing') ? 'migrated' : 'completed') : null,
+            LocalFirstFake.setState({
+                status: arg('syncStatus'),
+                setupPhase: getSetupPhase(arg('syncReady'), arg('setupOngoing')),
+                syncSetupStatus: arg('setupStatus'),
                 localChangesCount: arg('localChangesCount'),
                 syncError: syncErrorMessage ? new Error(syncErrorMessage) : null,
-                setupOngoing: arg('setupOngoing'),
-                setupStopped: arg('setupStopped'),
+                setupPaused: arg('setupPaused'),
                 setupDismissed: arg('setupDismissed'),
                 setupError: setupErrorMessage ? new Error(setupErrorMessage) : null,
             });

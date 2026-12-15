@@ -15,16 +15,16 @@
         </ProfileCard>
 
         <div class="px-2">
-            <div v-if="$cloud.syncing" class="mt-4 flex items-center gap-2">
+            <div v-if="$localFirst.syncing" class="mt-4 flex items-center gap-2">
                 <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-green-500" />
                 <div class="flex w-full flex-col">
-                    <Markdown lang-key="cloud.info.syncing" lang-default="Synchronizing..." />
-                    <ProgressBar v-if="$cloud.syncJob" :job="$cloud.syncJob" filled-class="bg-green-500" />
+                    <Markdown lang-key="localFirst.info.syncing" lang-default="Synchronizing..." />
+                    <ProgressBar v-if="$localFirst.syncJob" :job="$localFirst.syncJob" filled-class="bg-green-500" />
                 </div>
             </div>
             <div v-else-if="$solid.loginOngoing" class="mt-4 flex items-center gap-2">
                 <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-green-500" />
-                <Markdown lang-key="cloud.info.reconnecting" lang-default="Reconnecting..." />
+                <Markdown lang-key="localFirst.info.reconnecting" lang-default="Reconnecting..." />
             </div>
             <div v-else-if="error" class="mt-4 flex items-center gap-2">
                 <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-red-500" />
@@ -39,39 +39,42 @@
                     </Link>
                 </div>
             </div>
-            <div v-else-if="!$cloud.ready" class="mt-4 flex items-center gap-2">
+            <div v-else-if="!$localFirst.ready" class="mt-4 flex items-center gap-2">
                 <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-yellow-500" />
-                <Markdown lang-key="cloud.info.setup" lang-default="Your data is not backed up yet." />
+                <Markdown lang-key="localFirst.info.setup" lang-default="Your data is not backed up yet." />
             </div>
-            <div v-else-if="$cloud.dirty" class="mt-4 flex items-center gap-2">
+            <div v-else-if="$localFirst.dirty" class="mt-4 flex items-center gap-2">
                 <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-yellow-500" />
                 <Markdown
-                    lang-key="cloud.info.changes"
+                    lang-key="localFirst.info.changes"
                     lang-default="Everything is up to date. | There is one local change. | There are {n} local changes."
-                    :lang-params="$cloud.localChangesCount"
+                    :lang-params="$localFirst.localChangesCount"
                 />
             </div>
-            <div v-else-if="$cloud.online || $cloud.offline" class="mt-4 flex items-center gap-2">
+            <div v-else-if="$localFirst.online || $localFirst.offline" class="mt-4 flex items-center gap-2">
                 <IconCheckmarkOutline
                     class="mt-0.5 size-6 shrink-0 self-start"
-                    :class="{ 'text-green-500': $cloud.online, 'text-gray-700 dark:text-gray-300': $cloud.offline }"
+                    :class="{
+                        'text-green-500': $localFirst.online,
+                        'text-gray-700 dark:text-gray-300': $localFirst.offline,
+                    }"
                 />
                 <Markdown
-                    v-if="$cloud.online"
-                    lang-key="cloud.info.changes"
+                    v-if="$localFirst.online"
+                    lang-key="localFirst.info.changes"
                     lang-default="Everything is up to date."
                     :lang-params="0"
                 />
                 <Markdown
                     v-else
-                    lang-key="cloud.info.offline"
+                    lang-key="localFirst.info.offline"
                     lang-default="Everything is up to date, but you're currently offline."
                 />
             </div>
             <div v-else class="mt-4 flex items-center gap-2">
                 <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-yellow-500" />
                 <Markdown
-                    lang-key="cloud.info.disconnected"
+                    lang-key="localFirst.info.disconnected"
                     lang-default="You are disconnected from your Solid account, all the changes you make will remain in your device."
                 />
             </div>
@@ -81,30 +84,33 @@
                         <Checkbox
                             v-model="$solid.autoReconnect"
                             label-class="text-base"
-                            :label="$td('cloud.advanced.reconnect', 'Reconnect on startup')"
+                            :label="$td('localFirst.advanced.reconnect', 'Reconnect on startup')"
                         />
                     </li>
                     <li>
                         <Checkbox
-                            v-model="$cloud.startupSync"
+                            v-model="$localFirst.startupSync"
                             label-class="text-base"
-                            :label="$td('cloud.advanced.startupSync', 'Synchronize on startup')"
+                            :label="$td('localFirst.advanced.startupSync', 'Synchronize on startup')"
                         />
                     </li>
                     <li>
-                        <Checkbox v-model="$cloud.pollingEnabled" label-class="text-base">
+                        <Checkbox v-model="$localFirst.pollingEnabled" label-class="text-base">
                             <div class="flex items-center">
                                 <span aria-hidden="true">{{ pollingText[0] }}</span>
                                 <EditableContent
                                     type="number"
-                                    :text="`${$cloud.pollingMinutes}`"
+                                    :text="`${$localFirst.pollingMinutes}`"
                                     :aria-label="
-                                        $td('cloud.advanced.pollingMinutes', 'Synchronization interval (in minutes)')
+                                        $td(
+                                            'localFirst.advanced.pollingMinutes',
+                                            'Synchronization interval (in minutes)',
+                                        )
                                     "
                                     class="focus-within:border-focus mx-1 -mb-px border-b"
-                                    @update="$cloud.pollingMinutes = $event as number"
+                                    @update="$localFirst.pollingMinutes = $event as number"
                                 >
-                                    {{ $cloud.pollingMinutes }}
+                                    {{ $localFirst.pollingMinutes }}
                                 </EditableContent>
                                 <span v-if="pollingText.length > 1" aria-hidden="true">{{ pollingText[1] }}</span>
                             </div>
@@ -115,31 +121,39 @@
         </div>
 
         <div v-if="!$solid.loginOngoing" class="mt-4 flex flex-row-reverse justify-start gap-2">
-            <Button v-if="$cloud.syncing" variant="secondary" :disabled="cancellingSync" @click="cancelSync()">
-                <IconStop class="size-5" />
+            <Button v-if="$localFirst.syncing" variant="secondary" :disabled="pausingSync" @click="pauseSync()">
+                <IconPause class="size-5" />
                 <span>{{
-                    cancellingSync ? $td('cloud.stopping', 'Stopping...') : $td('cloud.stop', 'Stop synchronization')
+                    pausingSync
+                        ? $td('localFirst.pausing', 'Pausing...')
+                        : $td('localFirst.pause', 'Pause synchronization')
                 }}</span>
             </Button>
             <Button v-else-if="!$solid.isLoggedIn()" @click="$solid.reconnect({ force: true })">
                 <IconRefresh class="size-5" />
-                <span>{{ $td('cloud.reconnect', 'Reconnect') }}</span>
+                <span>{{ $td('localFirst.reconnect', 'Reconnect') }}</span>
             </Button>
             <Button
-                v-else-if="$cloud.ready"
-                :disabled="$cloud.offline"
-                @click="$cloud.sync({ refreshUserProfile: true })"
+                v-else-if="$localFirst.ready"
+                :disabled="$localFirst.offline"
+                @click="$localFirst.sync({ refreshUserProfile: true })"
             >
                 <IconRefresh class="size-5" />
-                <span>{{ $td('cloud.sync', 'Synchronize') }}</span>
+                <span>{{ $td('localFirst.sync', 'Synchronize') }}</span>
             </Button>
-            <Button v-else @click="(($cloud.setupDismissed = false), close())">
+            <Button v-else @click="(($localFirst.setupDismissed = false), close())">
                 <IconCloudUpload class="size-5" />
-                <span>{{ $td('cloud.setup.submit', 'Back up now') }}</span>
+                <span>{{ $td('localFirst.setup.submit', 'Back up now') }}</span>
             </Button>
-            <Button v-if="!$cloud.syncing" variant="secondary" @click="$solid.logout()">
+            <Button v-if="!$localFirst.syncing" variant="secondary" @click="$solid.logout()">
                 <IconLogout class="size-5" />
-                <span>{{ $cloud.ready ? $td('cloud.logOut', 'Log out') : $td('cloud.disconnect', 'Disconnect') }}</span>
+                <span>
+                    {{
+                        $localFirst.ready
+                            ? $td('localFirst.logOut', 'Log out')
+                            : $td('localFirst.disconnect', 'Disconnect')
+                    }}
+                </span>
             </Button>
         </div>
     </Modal>
@@ -160,10 +174,10 @@ import {
     useEvent,
     useModal,
 } from '@aerogel/core';
-import Cloud from '@aerogel/plugin-local-first/services/Cloud';
+import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
 import { ProfileCard, Solid } from '@aerogel/plugin-solid';
 import { computed, ref } from 'vue';
-import IconStop from '~icons/ic/baseline-stop';
+import IconPause from '~icons/ic/baseline-pause';
 import IconCloudUpload from '~icons/ic/sharp-cloud-upload';
 import IconWarning from '~icons/ion/warning';
 import IconLogout from '~icons/material-symbols/logout-rounded';
@@ -172,11 +186,11 @@ import IconCog from '~icons/zondicons/cog';
 import IconRefresh from '~icons/zondicons/refresh';
 
 const { close } = useModal();
-const cancellingSync = ref(false);
-const pollingText = translateWithDefault('cloud.advanced.polling', 'Synchronize every {minutes} minutes', {
+const pausingSync = ref(false);
+const pollingText = translateWithDefault('localFirst.advanced.polling', 'Synchronize every {minutes} minutes', {
     minutes: '%%separator%%',
 }).split('%%separator%%');
-const error = computed(() => Solid.error ?? Cloud.syncError);
+const error = computed(() => Solid.error ?? LocalFirst.syncError);
 const errorDescription = computed(() => {
     if (!error.value) {
         return;
@@ -186,20 +200,20 @@ const errorDescription = computed(() => {
         return error.value;
     }
 
-    return translateWithDefault('cloud.info.error', 'There has been an error connecting.');
+    return translateWithDefault('localFirst.info.error', 'There has been an error connecting.');
 });
 const showErrorDetails = computed(() => error.value && typeof error.value !== 'string');
 
-async function cancelSync() {
-    if (!Cloud.syncJob) {
+async function pauseSync() {
+    if (!LocalFirst.syncJob) {
         return;
     }
 
-    cancellingSync.value = true;
+    pausingSync.value = true;
 
-    await Promise.race([Cloud.syncJob.cancel(), Cloud.syncJob.completed]);
+    await Promise.race([LocalFirst.syncJob.cancel(), LocalFirst.syncJob.completed]);
 
-    cancellingSync.value = false;
+    pausingSync.value = false;
 }
 
 useEvent('auth:logout', close);

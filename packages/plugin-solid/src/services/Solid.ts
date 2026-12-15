@@ -602,14 +602,14 @@ export class SolidService extends Service {
             return [true, { wipeLocalData: false }];
         }
 
-        const isCloudReady = !!App.service('$cloud')?.ready;
+        const isSyncReady = !!App.service('$localFirst')?.ready;
 
         if (force) {
-            return [true, { wipeLocalData: isCloudReady }];
+            return [true, { wipeLocalData: isSyncReady }];
         }
 
-        const hasLocalChanges = !!App.service('$cloud')?.dirty;
-        const { title, message, checkboxes } = this.getLogoutPromptOptions(isCloudReady, hasLocalChanges);
+        const hasLocalChanges = !!App.service('$localFirst')?.dirty;
+        const { title, message, checkboxes } = this.getLogoutPromptOptions(isSyncReady, hasLocalChanges);
 
         return UI.confirm(title, message, {
             acceptText: translateWithDefault('solid.logoutConfirmAccept', 'Log out'),
@@ -619,8 +619,8 @@ export class SolidService extends Service {
         });
     }
 
-    private getLogoutPromptOptions(isCloudReady: boolean, hasLocalChanges: boolean) {
-        if (!isCloudReady) {
+    private getLogoutPromptOptions(isSyncReady: boolean, hasLocalChanges: boolean) {
+        if (!isSyncReady) {
             return {
                 title: translateWithDefault('solid.disconnectConfirmTitle', 'Disconnect account?'),
                 message: translateWithDefault(

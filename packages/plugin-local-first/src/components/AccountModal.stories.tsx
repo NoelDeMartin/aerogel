@@ -1,4 +1,3 @@
-import { CloudStatus } from '@aerogel/plugin-local-first/services/Cloud.state';
 import {
     accountStoryArgTypes,
     accountStoryArgs,
@@ -7,6 +6,7 @@ import {
 } from '@aerogel/plugin-local-first/testing/storybook';
 import { ModalStory, modalStoryParameters } from '@aerogel/storybook';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
+import { SyncStatuses } from 'soukai-bis';
 
 import AccountModal from './AccountModal.vue';
 
@@ -21,8 +21,8 @@ const meta: Meta<AccountStoryArgs> = {
     args: {
         ...accountStoryArgs,
         session: 'logged-in',
-        cloudStatus: CloudStatus.Online,
-        cloudReady: true,
+        syncStatus: SyncStatuses.Online,
+        syncReady: true,
     },
     render: (args) => ({
         setup() {
@@ -40,15 +40,15 @@ export const LocalChanges: Story = {
 };
 
 export const Syncing: Story = {
-    args: { cloudStatus: CloudStatus.Syncing },
+    args: { syncStatus: SyncStatuses.Syncing },
 };
 
 export const Offline: Story = {
-    args: { cloudStatus: CloudStatus.Offline },
+    args: { syncStatus: SyncStatuses.Offline },
 };
 
 export const NotBackedUp: Story = {
-    args: { cloudReady: false },
+    args: { syncReady: false },
 };
 
 export const SyncError: Story = {
@@ -56,15 +56,15 @@ export const SyncError: Story = {
 };
 
 export const Reconnecting: Story = {
-    args: { session: 'disconnected', cloudStatus: CloudStatus.Disconnected, loginOngoing: true },
+    args: { session: 'disconnected', syncStatus: SyncStatuses.Disconnected, loginOngoing: true },
 };
 
 export const Disconnected: Story = {
-    args: { session: 'disconnected', cloudStatus: CloudStatus.Disconnected },
+    args: { session: 'disconnected', syncStatus: SyncStatuses.Disconnected },
 };
 
 export const ConnectionError: Story = {
-    args: { session: 'error', cloudStatus: CloudStatus.Disconnected },
+    args: { session: 'error', syncStatus: SyncStatuses.Disconnected },
 };
 
 export default meta;

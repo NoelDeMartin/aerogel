@@ -1,5 +1,5 @@
 import 'soukai-bis/patch-zod';
-import { Events, NetworkCache, resetPiniaStore } from '@aerogel/core';
+import { Events, NetworkCache, destroyServices, resetPiniaStore } from '@aerogel/core';
 import FakeCacheStorage from '@aerogel/plugin-local-first/testing/stubs/FakeCacheStorage';
 import Post from '@aerogel/plugin-local-first/testing/stubs/models/Post';
 import PostsCollection from '@aerogel/plugin-local-first/testing/stubs/models/PostsCollection';
@@ -28,12 +28,16 @@ vi.mock('@aerogel/core', async () => {
 });
 
 beforeEach(async () => {
+    Post.sync = true;
+    PostsCollection.sync = false;
+
     vi.stubGlobal('caches', new FakeCacheStorage());
     vi.useFakeTimers({ toFake: ['Date'] });
     Events.reset();
     Sync.reset();
     FakeServer.reset();
     FakeLocalStorage.reset();
+    destroyServices();
     resetPiniaStore();
     resetModelListeners();
     resetReactiveState();

@@ -2,15 +2,16 @@ import { Errors, defineServiceState } from '@aerogel/core';
 import type { ErrorSource } from '@aerogel/core';
 import { arrayFilter } from '@noeldemartin/utils';
 import type { Nullable } from '@noeldemartin/utils';
-import { restoreSyncSource, serializeSyncSource } from 'soukai-bis';
+import { SyncSetupStatuses, SyncStatuses, restoreSyncSource, serializeSyncSource } from 'soukai-bis';
 import type {
-    FilesSyncStrategy,
     ModelContainerUrls,
     SerializedSyncSource,
     SetupContainerUrls,
     SyncJob,
-    SyncSetupState,
+    SyncSetupPhase,
+    SyncSetupStatus,
     SyncSource,
+    SyncStatus,
 } from 'soukai-bis';
 
 function restoreSourceOrReport(source: SerializedSyncSource): SyncSource | null {
@@ -23,35 +24,25 @@ function restoreSourceOrReport(source: SerializedSyncSource): SyncSource | null 
     }
 }
 
-export const CloudStatus = {
-    Disconnected: 'disconnected',
-    Offline: 'offline',
-    Online: 'online',
-    Syncing: 'syncing',
-} as const;
-
-export interface CloudFilesConfig {
-    strategy?: FilesSyncStrategy;
-    fields?: string[];
-    availableOffline?: boolean;
+export function isSetupPhaseOngoing(setupPhase: Nullable<SyncSetupPhase>): boolean {
+    return setupPhase === 'started' || setupPhase === 'migrated';
 }
 
-export type CloudFiles = boolean | FilesSyncStrategy | CloudFilesConfig | CloudFilesConfig[];
-
-export type TCloudStatus = (typeof CloudStatus)[keyof typeof CloudStatus];
+export function isSetupPhaseReady(setupPhase: Nullable<SyncSetupPhase>): boolean {
+    return setupPhase === 'migrated' || setupPhase === 'completed';
+}
 
 export default defineServiceState({
-    name: 'cloud',
+    name: 'localFirst',
     persist: [
-        'setupState',
+        'setupPhase',
+        'setupPaused',
+        'setupContainerUrls',
         'containerUrls',
         'sources',
         'pollingEnabled',
         'pollingMinutes',
-        'setupOngoing',
-        'setupStopped',
         'setupDismissed',
-        'setupContainerUrls',
         'startupSync',
     ],
     initialState: () => ({
@@ -64,29 +55,28 @@ export default defineServiceState({
         failedFiles: {} as Record<string, unknown[]>,
         pollingEnabled: true,
         pollingMinutes: 10,
-        setupState: null as Nullable<SyncSetupState>,
-        setupOngoing: false,
-        setupStopped: false,
+        setupPhase: null as Nullable<SyncSetupPhase>,
+        setupPaused: false,
         setupDismissed: false,
         setupError: null as Nullable<ErrorSource>,
         setupRunning: false,
         setupContainerUrls: null as Nullable<SetupContainerUrls>,
         startupSync: true,
-        status: CloudStatus.Disconnected as TCloudStatus,
+        status: SyncStatuses.Disconnected as SyncStatus,
+        syncSetupStatus: SyncSetupStatuses.Pending as SyncSetupStatus,
         syncError: null as Nullable<ErrorSource>,
         syncJob: null as Nullable<SyncJob>,
     }),
     computed: {
-        ready: ({ setupState }) => !!setupState,
-        disconnected: ({ status }) => status === CloudStatus.Disconnected,
-        online: ({ status }) => status === CloudStatus.Online,
-        offline: ({ status }) => status === CloudStatus.Offline,
-        syncing: ({ status }) => status === CloudStatus.Syncing,
+        ready: ({ setupPhase }) => isSetupPhaseReady(setupPhase),
+        setupOngoing: ({ setupPhase }) => isSetupPhaseOngoing(setupPhase),
+        disconnected: ({ status }) => status === SyncStatuses.Disconnected,
+        online: ({ status }) => status === SyncStatuses.Online,
+        offline: ({ status }) => status === SyncStatuses.Offline,
+        syncing: ({ status }) => status === SyncStatuses.Syncing,
         dirty: ({ localChangesCount }) => localChangesCount > 0,
-        hasSyncWarnings: ({ failedDocuments, failedFiles }) =>
-            Object.keys(failedDocuments).length > 0 || Object.keys(failedFiles).length > 0,
-        setupPending: ({ status, setupState, setupOngoing, setupDismissed }) =>
-            status !== CloudStatus.Disconnected && !setupState && !setupOngoing && !setupDismissed,
+        setupPending: ({ status, setupPhase, setupDismissed }) =>
+            status !== SyncStatuses.Disconnected && !setupPhase && !setupDismissed,
     },
     serialize: ({ sources, ...state }) => ({
         ...state,

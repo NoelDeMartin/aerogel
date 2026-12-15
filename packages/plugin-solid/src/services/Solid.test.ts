@@ -21,7 +21,9 @@ const webId = 'https://alice.example/profile/card#me';
 const fullProfile: CompleteSolidUserProfile = {
     webId,
     shallow: false,
-    cloakedDocumentUrls: [],
+    unauthorizedDocumentUrls: [],
+    unreadableDocumentUrls: [],
+    missingDocumentUrls: [],
     storageUrls: ['https://alice.example/'],
     writableProfileUrl: 'https://alice.example/profile/card',
     name: 'Alice',
@@ -32,7 +34,9 @@ const fullProfile: CompleteSolidUserProfile = {
 const shallowProfile: ShallowSolidUserProfile = {
     webId,
     shallow: true,
-    cloakedDocumentUrls: [],
+    unauthorizedDocumentUrls: [],
+    unreadableDocumentUrls: [],
+    missingDocumentUrls: [],
     storageUrls: [],
     publicTypeIndexUrls: [],
     privateTypeIndexUrls: [],

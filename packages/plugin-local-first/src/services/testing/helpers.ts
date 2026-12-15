@@ -1,4 +1,4 @@
-import { CloudService } from '@aerogel/plugin-local-first/services/Cloud';
+import { LocalFirstService } from '@aerogel/plugin-local-first/services/LocalFirst';
 import { Solid } from '@aerogel/plugin-solid';
 import type { Authenticator } from '@aerogel/plugin-solid';
 import type { CompleteSolidUserProfile } from '@noeldemartin/solid-utils';
@@ -14,42 +14,40 @@ import type {
     ModelWithUrl,
     SyncJobListener,
     SyncJobResult,
-    SyncSetupState,
+    SyncSetupPhase,
 } from 'soukai-bis';
 import { vi } from 'vite-plus/test';
 
 const invadedMethods = [
     'beforeLogout',
+    'bootSync',
     'deserializePersistedState',
-    'getSyncModel',
     'login',
     'logout',
-    'poll',
     'resolveConflict',
-    'bootSync',
     'serializePersistedState',
-    'track',
-    'watchLocalChanges',
 ] as const;
 
 function addFakeFailure(failures: Map<string, unknown[]>, { url, error }: { url: string; error: unknown }): void {
     failures.set(url, [...(failures.get(url) ?? []), error]);
 }
 
-export type InvadedCloud = ReturnType<typeof invade<CloudService, (typeof invadedMethods)[number]>>;
+export type InvadedLocalFirst = ReturnType<typeof invade<LocalFirstService, (typeof invadedMethods)[number]>>;
 
 export const user: CompleteSolidUserProfile = {
     webId: 'https://alice.example/profile/card#me',
     shallow: false,
-    cloakedDocumentUrls: [],
+    unauthorizedDocumentUrls: [],
+    unreadableDocumentUrls: [],
+    missingDocumentUrls: [],
     publicTypeIndexUrls: [],
     privateTypeIndexUrls: [],
     storageUrls: ['https://alice.example/'],
     writableProfileUrl: 'https://alice.example/profile/card',
 };
 
-export function invadedCloud(cloud: CloudService = new CloudService()): InvadedCloud {
-    return invade(cloud, [...invadedMethods]);
+export function invadedLocalFirst(localFirst: LocalFirstService = new LocalFirstService()): InvadedLocalFirst {
+    return invade(localFirst, [...invadedMethods]);
 }
 
 export function logIn(): void {
@@ -57,25 +55,25 @@ export function logIn(): void {
 }
 
 export async function connect(
-    cloud: InvadedCloud,
+    localFirst: InvadedLocalFirst,
     state: {
         autoPush?: boolean;
         autoPushDelay?: number;
-        setupState?: SyncSetupState | null;
+        setupPhase?: SyncSetupPhase | null;
         containerUrls?: Record<string, ModelContainerUrls>;
     } = {},
 ): Promise<void> {
     logIn();
     vi.stubGlobal('navigator', { userAgent: navigator.userAgent, onLine: true });
 
-    cloud.setState({
+    localFirst.setState({
         autoPush: false,
-        setupState: 'completed',
+        setupPhase: 'completed',
         ...state,
     });
 
-    await cloud.bootSync();
-    await cloud.login();
+    await localFirst.bootSync();
+    await localFirst.login();
 }
 
 export function fakeTypeIndex(registrations: [ModelConstructor, string][] = []): ModelWithUrl<TypeIndex> {

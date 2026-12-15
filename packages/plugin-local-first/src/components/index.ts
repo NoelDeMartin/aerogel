@@ -5,5 +5,5 @@ export { default as AccountLoginModal } from './AccountLoginModal.vue';
 export { default as AccountModal } from './AccountModal.vue';
 export { default as ResourceConflictModal } from './ResourceConflictModal.vue';
 export { default as FileConflictModal } from './FileConflictModal.vue';
-export { default as CloudSetup } from './CloudSetup.vue';
-export { default as CloudSetupConfig } from './CloudSetupConfig.vue';
+export { default as SyncSetup } from './SyncSetup.vue';
+export { default as SyncSetupConfig } from './SyncSetupConfig.vue';

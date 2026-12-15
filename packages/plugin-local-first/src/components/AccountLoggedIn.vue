@@ -24,9 +24,9 @@
 
 <script setup lang="ts">
 import { translateWithDefault } from '@aerogel/core';
-import Cloud from '@aerogel/plugin-local-first/services/Cloud';
-import { CloudStatus } from '@aerogel/plugin-local-first/services/Cloud.state';
+import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
 import { Solid, SolidAvatar } from '@aerogel/plugin-solid';
+import { SyncStatuses } from 'soukai-bis';
 import { computed } from 'vue';
 
 import AccountModal from './AccountModal.vue';
@@ -38,7 +38,7 @@ interface AccountStatus {
 }
 
 const accountStatus = computed((): AccountStatus => {
-    if (Cloud.syncing || Solid.loginOngoing) {
+    if (LocalFirst.syncing || Solid.loginOngoing) {
         return {
             loading: true,
             classes: 'bg-green-500 sr-only',
@@ -46,14 +46,14 @@ const accountStatus = computed((): AccountStatus => {
         };
     }
 
-    if (Solid.error || Cloud.syncError) {
+    if (Solid.error || LocalFirst.syncError) {
         return {
             classes: 'bg-red-500',
             message: translateWithDefault('account.error', 'There has been an error connecting with your account.'),
         };
     }
 
-    if (!Solid.isLoggedIn() || Cloud.dirty || !Cloud.ready) {
+    if (!Solid.isLoggedIn() || LocalFirst.dirty || !LocalFirst.ready) {
         return {
             classes: 'bg-yellow-500',
             message: translateWithDefault(
@@ -64,21 +64,21 @@ const accountStatus = computed((): AccountStatus => {
     }
 
     return {
-        classes: Cloud.status === CloudStatus.Online ? 'bg-green-500' : 'bg-gray-500',
+        classes: LocalFirst.status === SyncStatuses.Online ? 'bg-green-500' : 'bg-gray-500',
         message: getAccountStatusMessage() ?? '',
     };
 });
 
 function getAccountStatusMessage(): string | undefined {
-    switch (Cloud.status) {
-        case CloudStatus.Syncing:
-            return translateWithDefault('cloud.status.syncing', 'Synchronization in progress');
-        case CloudStatus.Online:
-            return translateWithDefault('cloud.status.online', 'Online');
-        case CloudStatus.Offline:
-            return translateWithDefault('cloud.status.offline', 'Offline');
-        case CloudStatus.Disconnected:
-            return translateWithDefault('cloud.status.disconnected', 'Disconnected');
+    switch (LocalFirst.status) {
+        case SyncStatuses.Syncing:
+            return translateWithDefault('localFirst.status.syncing', 'Synchronization in progress');
+        case SyncStatuses.Online:
+            return translateWithDefault('localFirst.status.online', 'Online');
+        case SyncStatuses.Offline:
+            return translateWithDefault('localFirst.status.offline', 'Offline');
+        case SyncStatuses.Disconnected:
+            return translateWithDefault('localFirst.status.disconnected', 'Disconnected');
     }
 }
 </script>

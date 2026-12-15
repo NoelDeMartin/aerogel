@@ -33,7 +33,7 @@ async function download(): Promise<void> {
             downloadBlob(getFileName(), blob);
         });
     } catch (error) {
-        await Errors.report(error, translateWithDefault('cloud.fileConflict.downloadFailed', 'Download failed'));
+        await Errors.report(error, translateWithDefault('localFirst.fileConflict.downloadFailed', 'Download failed'));
     }
 }
 
@@ -42,8 +42,8 @@ function getFileName(): string {
     const extensionIndex = fileName.lastIndexOf('.');
     const suffix =
         version === 'local'
-            ? translateWithDefault('cloud.fileConflict.localSuffix', 'this device')
-            : translateWithDefault('cloud.fileConflict.remoteSuffix', 'other device');
+            ? translateWithDefault('localFirst.fileConflict.localSuffix', 'this device')
+            : translateWithDefault('localFirst.fileConflict.remoteSuffix', 'other device');
 
     return extensionIndex > 0
         ? `${fileName.slice(0, extensionIndex)} (${suffix})${fileName.slice(extensionIndex)}`

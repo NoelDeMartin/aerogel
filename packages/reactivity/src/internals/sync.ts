@@ -1,19 +1,24 @@
-import type { SyncSessionState } from '@aerogel/reactivity/composables';
 import { objectOnly } from '@noeldemartin/utils';
-import { Sync } from 'soukai-bis';
-import type { SyncSession } from 'soukai-bis';
+import { Sync, SyncStatuses } from 'soukai-bis';
+import type { SyncSession, SyncState } from 'soukai-bis';
 import { shallowReactive } from 'vue';
 
-export const syncSessionState = shallowReactive(initialSyncSessionState());
+export const syncSessionState = shallowReactive(initialSyncState());
 
-const SYNC_SESSION_STATE_KEYS: (keyof SyncSessionState)[] = [
+const SYNC_STATE_KEYS: (keyof SyncState)[] = [
     'connected',
     'online',
     'syncing',
+    'status',
+    'localChangesCount',
     'error',
     'failedDocuments',
     'failedFiles',
-    'setupState',
+    'setupPhase',
+    'setupPaused',
+    'setupContainerUrls',
+    'setupRunning',
+    'setupError',
     'activeJob',
     'containerUrls',
     'sources',
@@ -21,48 +26,56 @@ const SYNC_SESSION_STATE_KEYS: (keyof SyncSessionState)[] = [
 
 let stopListening: (() => void) | null = null;
 
-function initialSyncSessionState(): SyncSessionState {
+function initialSyncState(): SyncState {
     return {
         connected: false,
         online: false,
         syncing: false,
+        status: SyncStatuses.Disconnected,
+        localChangesCount: 0,
         error: null,
         failedDocuments: {},
         failedFiles: {},
-        setupState: null,
+        setupPhase: null,
+        setupPaused: false,
+        setupContainerUrls: null,
+        setupRunning: false,
+        setupError: null,
         activeJob: null,
         containerUrls: {},
         sources: [],
     };
 }
 
-function getSyncSessionState(session: SyncSession | null): SyncSessionState {
+function getSyncState(session: SyncSession | null): SyncState {
     return {
         connected: session?.connected ?? false,
         online: session?.online ?? false,
         syncing: session?.syncing ?? false,
+        status: session?.status ?? SyncStatuses.Disconnected,
+        localChangesCount: Sync.localChangesCount,
         error: session?.error ?? null,
         failedDocuments: session?.failedDocuments ?? {},
         failedFiles: session?.failedFiles ?? {},
         activeJob: session?.activeJob ?? null,
-        setupState: Sync.setupState,
+        setupPhase: Sync.setupPhase,
+        setupPaused: Sync.setupPaused,
+        setupContainerUrls: Sync.setupContainerUrls,
+        setupRunning: Sync.setupRunning,
+        setupError: Sync.setupError,
         containerUrls: Sync.containerUrls,
         sources: Sync.sources,
     };
 }
 
 export function listenSyncSession(): void {
-    if (stopListening) {
-        return;
-    }
-
-    stopListening = Sync.listeners.add({
-        onSessionStarted: (session) => Object.assign(syncSessionState, getSyncSessionState(session)),
-        onUpdated: (changes) => Object.assign(syncSessionState, objectOnly(changes, SYNC_SESSION_STATE_KEYS)),
-        onSessionEnded: () => Object.assign(syncSessionState, getSyncSessionState(null)),
+    stopListening ??= Sync.listeners.add({
+        onSessionStarted: (session) => Object.assign(syncSessionState, getSyncState(session)),
+        onUpdated: (changes) => Object.assign(syncSessionState, objectOnly(changes, SYNC_STATE_KEYS)),
+        onSessionEnded: () => Object.assign(syncSessionState, getSyncState(null)),
     });
 
-    Object.assign(syncSessionState, getSyncSessionState(Sync.session));
+    Object.assign(syncSessionState, getSyncState(Sync.session));
 }
 
 export function resetSyncSession(): void {
@@ -70,5 +83,5 @@ export function resetSyncSession(): void {
 
     stopListening = null;
 
-    Object.assign(syncSessionState, initialSyncSessionState());
+    Object.assign(syncSessionState, initialSyncState());
 }

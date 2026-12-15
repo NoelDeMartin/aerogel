@@ -4,8 +4,8 @@ import { mock } from '@noeldemartin/testing';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createApp } from 'vue';
 
-import CloudSetup from './components/CloudSetup.vue';
-import localFirst, { Cloud } from './index';
+import SyncSetup from './components/SyncSetup.vue';
+import localFirst, { LocalFirst } from './index';
 
 vi.mock('@aerogel/core', async () => {
     const core = (await vi.importActual('@aerogel/core')) as object;
@@ -17,25 +17,25 @@ vi.mock('@aerogel/core', async () => {
 });
 
 describe('Local-first plugin', () => {
-    it('Registers default cloud-setup component', async () => {
+    it('Registers default sync-setup component', async () => {
         // Act
         await localFirst().install(createApp({}), {});
 
         // Assert
-        expect(UI.resolveComponent('cloud-setup')).toBe(CloudSetup);
+        expect(UI.resolveComponent('sync-setup')).toBe(SyncSetup);
     });
 
-    it('Preserves custom cloud-setup component', async () => {
+    it('Preserves custom sync-setup component', async () => {
         // Arrange
-        const customCloudSetup = mock<UIComponent>();
+        const customSyncSetup = mock<UIComponent>();
 
-        UI.registerComponent('cloud-setup', customCloudSetup);
+        UI.registerComponent('sync-setup', customSyncSetup);
 
         // Act
         await localFirst().install(createApp({}), {});
 
         // Assert
-        expect(UI.resolveComponent('cloud-setup')).toBe(customCloudSetup);
+        expect(UI.resolveComponent('sync-setup')).toBe(customSyncSetup);
     });
 
     it('Configures error limits', async () => {
@@ -43,7 +43,7 @@ describe('Local-first plugin', () => {
         await localFirst({ maxErrors: 20, maxExternalErrors: 30 }).install(createApp({}), {});
 
         // Assert
-        expect(Cloud.maxErrors).toBe(20);
-        expect(Cloud.maxExternalErrors).toBe(30);
+        expect(LocalFirst.maxErrors).toBe(20);
+        expect(LocalFirst.maxExternalErrors).toBe(30);
     });
 });

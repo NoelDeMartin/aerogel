@@ -202,7 +202,9 @@ describe('Solid profile', () => {
             writableProfileUrl: profileUrl,
             storageUrls: [storageUrl],
             shallow: false,
-            cloakedDocumentUrls: [],
+            unauthorizedDocumentUrls: [],
+            unreadableDocumentUrls: [],
+            missingDocumentUrls: [],
             publicTypeIndexUrls: [],
             privateTypeIndexUrls: [],
         };

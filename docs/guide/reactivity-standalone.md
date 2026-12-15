@@ -86,21 +86,21 @@ const postTitles = computedModelAttribute(() => props.user, 'postTitles');
 
 ## Local-first
 
-If you're building a [local-first](https://soukai.js.org/next/guide/advanced/local-first.html) application, you should boot the Sync service using `bootSync` instead of `Sync.boot`. It accepts the same options:
+If you're building a [local-first](https://soukai.js.org/next/guide/advanced/local-first.html) application, declare `static sync` on your models (optionally including `depth` for nested containers), boot your models, and boot the Sync service using `bootSync` instead of `Sync.boot`:
 
 ```ts
 import { bootSync } from '@aerogel/reactivity';
-import { IndexedDBEngine, LocalStorageSyncStorageProvider, setEngine } from 'soukai-bis';
+import { IndexedDBEngine, LocalStorageSyncStorageProvider, bootModels, setEngine } from 'soukai-bis';
 
 setEngine(new IndexedDBEngine());
+bootModels({ Task });
 
 await bootSync({
-    models: [{ model: Task, registration: true }],
     storageProvider: new LocalStorageSyncStorageProvider(),
 });
 ```
 
-This way, collections will be read from the containers used by the Sync service, and refreshed every time a synchronization is completed. Other than that, you can continue using the `Sync` service to connect, setup, synchronize, and disconnect as usual.
+This way, registered models are tracked automatically with their declared `depth`, collections will be read from the containers used by the Sync service, and refreshed whenever synchronization updates or deletes documents. Other than that, you can continue using the `Sync` service to connect, setup, synchronize, and disconnect as usual.
 
 In order to display the synchronization status, you can use `useSyncSession` and `useLocalChanges`:
 
@@ -113,9 +113,9 @@ const { count: localChangesCount } = useLocalChanges();
 </script>
 
 <template>
-    <p v-if="!session.connected">Not connected</p>
-    <p v-else-if="!session.online">Offline</p>
-    <p v-else-if="session.syncing">Syncing...</p>
+    <p v-if="session.status === 'disconnected'">Not connected</p>
+    <p v-else-if="session.status === 'offline'">Offline</p>
+    <p v-else-if="session.status === 'syncing'">Syncing...</p>
     <p v-else-if="session.error">Sync failed</p>
     <p v-else-if="localChangesCount > 0">{{ localChangesCount }} pending changes</p>
     <p v-else>Up to date</p>

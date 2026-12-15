@@ -129,7 +129,12 @@ describe('Tracking snapshots', () => {
 
         // Act
         await invadedSession.emit('onDocumentUpdated', urlRoute(task.requireUrl()));
-        await invadedSession.emit('onSyncCompleted', { cancelled: false, error: null });
+        await invadedSession.emit('onSyncCompleted', {
+            cancelled: false,
+            error: null,
+            registrationError: null,
+            failures: null,
+        });
 
         // Assert
         expect(writeSnapshots).not.toHaveBeenCalled();

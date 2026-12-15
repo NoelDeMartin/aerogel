@@ -1,16 +1,14 @@
 import { Events, NetworkCache, UI } from '@aerogel/core';
-import type { CloudFiles, ConflictHandler } from '@aerogel/plugin-local-first/services/Cloud';
-import { connect, fakeSync, invadedCloud, logIn } from '@aerogel/plugin-local-first/services/testing/helpers';
-import type { InvadedCloud } from '@aerogel/plugin-local-first/services/testing/helpers';
-import Post from '@aerogel/plugin-local-first/testing/stubs/models/Post';
-import { bootModels, FilesSyncStrategies } from 'soukai-bis';
-import type { FileConflict, SyncFilesConfig } from 'soukai-bis';
+import type { ConflictHandler } from '@aerogel/plugin-local-first/services/LocalFirst';
+import { connect, fakeSync, invadedLocalFirst, logIn } from '@aerogel/plugin-local-first/services/testing/helpers';
+import type { InvadedLocalFirst } from '@aerogel/plugin-local-first/services/testing/helpers';
+import type { FileConflict } from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-describe('Cloud files', () => {
-    let cloud: InvadedCloud;
+describe('LocalFirst files', () => {
+    let localFirst: InvadedLocalFirst;
 
-    beforeEach(() => (cloud = invadedCloud()));
+    beforeEach(() => (localFirst = invadedLocalFirst()));
 
     it('asks how to resolve file conflicts', async () => {
         // Arrange
@@ -28,7 +26,7 @@ describe('Cloud files', () => {
         logIn();
 
         // Act
-        const resolution = await cloud.resolveConflict(conflict);
+        const resolution = await localFirst.resolveConflict(conflict);
 
         // Assert
         const [component, props] = modal.mock.calls[0] ?? [];
@@ -46,10 +44,10 @@ describe('Cloud files', () => {
 
         logIn();
 
-        cloud.conflictHandler = handler;
+        localFirst.conflictHandler = handler;
 
         // Act
-        const resolution = await cloud.resolveConflict({
+        const resolution = await localFirst.resolveConflict({
             type: 'file-deleted-remotely',
             url,
             localFile: { url, containerUrl: 'https://alice.example/posts/' },
@@ -62,53 +60,16 @@ describe('Cloud files', () => {
         expect(handler).toHaveBeenCalledWith(expect.objectContaining({ type: 'file-deleted-remotely', url }));
     });
 
-    it.each<[CloudFiles, SyncFilesConfig[]]>([
-        [true, [{ strategy: 'container' }]],
-        [FilesSyncStrategies.Container, [{ strategy: 'container' }]],
-        [
-            { fields: ['coverUrl'], availableOffline: true },
-            [{ strategy: 'document', fields: ['coverUrl'], availableOffline: true }],
-        ],
-        [
-            [{ availableOffline: true }, { strategy: 'document', fields: ['imageUrl'] }],
-            [
-                { strategy: 'container', availableOffline: true },
-                { strategy: 'document', fields: ['imageUrl'] },
-            ],
-        ],
-    ])('configures files in sync config (%j)', async (files, expectedFiles) => {
-        // Arrange
-        class PostWithFiles extends Post {
-            public static override cloud = { files };
-        }
-
-        bootModels({ PostWithFiles });
-
-        // Act
-        const syncModel = cloud.getSyncModel(PostWithFiles, true);
-
-        // Assert
-        expect(syncModel).toMatchObject({ model: PostWithFiles, files: expectedFiles });
-    });
-
-    it('configures files from registration options', async () => {
-        // Act
-        const syncModel = cloud.getSyncModel(Post, { files: { fields: ['coverUrl'] } });
-
-        // Assert
-        expect(syncModel).toMatchObject({ model: Post, files: [{ strategy: 'document', fields: ['coverUrl'] }] });
-    });
-
     it('caches pushed files', async () => {
         // Arrange
         const url = 'https://alice.example/posts/image.png';
 
         fakeSync({ pushedFiles: [{ url, blob: new Blob(['image'], { type: 'image/png' }) }] });
 
-        await connect(cloud);
+        await connect(localFirst);
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
         const cachedResponse = await NetworkCache.get(url);
@@ -126,12 +87,12 @@ describe('Cloud files', () => {
 
         fakeSync({ syncedFileUrls: [url] });
 
-        await connect(cloud);
+        await connect(localFirst);
 
         Events.on('solid:file-updated', ({ url: updatedUrl }) => updatedUrls.push(updatedUrl));
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
         expect(await NetworkCache.get(url)).toBeNull();

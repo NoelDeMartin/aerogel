@@ -1,32 +1,33 @@
 import { Errors, Events, UI } from '@aerogel/core';
-import type { ConflictHandler } from '@aerogel/plugin-local-first/services/Cloud';
-import { CloudStatus } from '@aerogel/plugin-local-first/services/Cloud.state';
+import type { ConflictHandler } from '@aerogel/plugin-local-first/services/LocalFirst';
 import {
     connect,
     fakeSync,
     fakeTypeIndex,
-    invadedCloud,
+    invadedLocalFirst,
     logIn,
 } from '@aerogel/plugin-local-first/services/testing/helpers';
-import type { InvadedCloud } from '@aerogel/plugin-local-first/services/testing/helpers';
+import type { InvadedLocalFirst } from '@aerogel/plugin-local-first/services/testing/helpers';
 import Post from '@aerogel/plugin-local-first/testing/stubs/models/Post';
 import PostsCollection from '@aerogel/plugin-local-first/testing/stubs/models/PostsCollection';
 import { useModels } from '@aerogel/reactivity';
 import { SolidDocument } from '@noeldemartin/solid-utils';
-import { Sync, isResourceConflict, requireEngine, tracksLocalChanges } from 'soukai-bis';
+import { Sync, SyncStatuses, isResourceConflict, requireEngine, tracksLocalChanges } from 'soukai-bis';
 import type { ModelContainerUrls, ResourceConflict, SyncSource } from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-describe('Cloud', () => {
-    let cloud: InvadedCloud;
+describe('LocalFirst', () => {
+    let localFirst: InvadedLocalFirst;
 
-    beforeEach(() => (cloud = invadedCloud()));
+    beforeEach(() => (localFirst = invadedLocalFirst()));
 
     it('loads registered collections with their depth', async () => {
         // Arrange
+        Post.sync = { depth: 1 };
+
         const post = await new Post({ title: 'Nested' }).save({ containerUrl: `${Post.defaultContainerUrl}nested/` });
 
-        await cloud.track(Post, { register: { depth: 1 } });
+        await localFirst.bootSync();
 
         // Act
         const { models: posts } = useModels(Post);
@@ -39,14 +40,13 @@ describe('Cloud', () => {
         // Arrange
         const post = await new Post({ title: 'Saved' }).save({ containerUrl: 'https://alice.example/blog/' });
 
-        cloud.setState({
-            setupState: 'completed',
+        localFirst.setState({
+            setupPhase: 'completed',
             containerUrls: { Post: modelContainerUrls('https://alice.example/blog/') },
         });
 
         // Act
-        await cloud.track(Post, { register: true });
-        await cloud.bootSync();
+        await localFirst.bootSync();
 
         // Assert
         const { models: posts } = useModels(Post);
@@ -60,14 +60,13 @@ describe('Cloud', () => {
         const defaultContainerUrl = Post.defaultContainerUrl;
         const post = await new Post({ title: 'Saved' }).save({ containerUrl: 'https://alice.example/blog/' });
 
-        cloud.setState({
-            setupState: null,
+        localFirst.setState({
+            setupPhase: null,
             containerUrls: { Post: modelContainerUrls('https://alice.example/blog/') },
         });
 
         // Act
-        await cloud.track(Post, { register: true });
-        await cloud.bootSync();
+        await localFirst.bootSync();
 
         // Assert
         const { models: posts } = useModels(Post);
@@ -80,35 +79,34 @@ describe('Cloud', () => {
         // Arrange
         const onReady = vi.fn();
 
-        Events.on('cloud:ready', onReady);
+        Events.on('sync:ready', onReady);
 
         // Act
-        await connect(cloud, { setupState: 'completed' });
+        await connect(localFirst, { setupPhase: 'completed' });
 
         // Assert
-        expect(cloud.ready).toBe(true);
+        expect(localFirst.ready).toBe(true);
         expect(onReady).not.toHaveBeenCalled();
     });
 
     it('gets ready after setup', async () => {
         // Arrange
-        const onReady = vi.fn(() => cloud.ready);
+        const onReady = vi.fn(() => localFirst.ready);
 
         fakeSync();
-        Events.on('cloud:ready', onReady);
+        Events.on('sync:ready', onReady);
 
-        await cloud.track(Post, { register: true });
         await Post.create({ title: 'Offline' });
-        await connect(cloud, { setupState: null });
+        await connect(localFirst, { setupPhase: null });
 
         // Act
-        await cloud.setup();
+        await localFirst.setup();
 
         // Assert
         expect(onReady).toHaveBeenCalledOnce();
         expect(onReady).toHaveReturnedWith(true);
-        expect(cloud.ready).toBe(true);
-        expect(cloud.status).toEqual(CloudStatus.Online);
+        expect(localFirst.ready).toBe(true);
+        expect(localFirst.status).toEqual(SyncStatuses.Online);
     });
 
     it('keeps setup ongoing until synchronized', async () => {
@@ -117,19 +115,18 @@ describe('Cloud', () => {
         const onSetupCompleted = vi.fn();
 
         fakeSync({ error: new Error('Sync failed') });
-        Events.on('cloud:setup-started', onSetupStarted);
-        Events.on('cloud:setup-completed', onSetupCompleted);
+        Events.on('sync:setup-started', onSetupStarted);
+        Events.on('sync:setup-completed', onSetupCompleted);
 
-        await cloud.track(Post, { register: true });
         await Post.create({ title: 'Offline' });
-        await connect(cloud, { setupState: null });
+        await connect(localFirst, { setupPhase: null });
 
         // Act
-        await cloud.setup({ containerUrls: { Post: 'https://alice.example/my-posts' } });
+        await localFirst.setup({ containerUrls: { Post: 'https://alice.example/my-posts' } });
 
         // Assert
-        expect(cloud.setupOngoing).toBe(true);
-        expect(cloud.setupContainerUrls).toEqual({ Post: 'https://alice.example/my-posts/' });
+        expect(localFirst.setupOngoing).toBe(true);
+        expect(localFirst.setupContainerUrls).toEqual({ Post: 'https://alice.example/my-posts/' });
         expect(onSetupStarted).toHaveBeenCalledOnce();
         expect(onSetupCompleted).not.toHaveBeenCalled();
 
@@ -138,13 +135,13 @@ describe('Cloud', () => {
         fakeSync();
 
         // Act - Retry
-        await cloud.setup();
+        await localFirst.setup();
 
         // Assert - Retry
-        expect(cloud.ready).toBe(true);
-        expect(cloud.setupOngoing).toBe(false);
-        expect(cloud.setupContainerUrls).toBeNull();
-        expect(cloud.containerUrls.Post?.default).toEqual('https://alice.example/my-posts/');
+        expect(localFirst.ready).toBe(true);
+        expect(localFirst.setupOngoing).toBe(false);
+        expect(localFirst.setupContainerUrls).toBeNull();
+        expect(localFirst.containerUrls.Post?.default).toEqual('https://alice.example/my-posts/');
         expect(onSetupStarted).toHaveBeenCalledOnce();
         expect(onSetupCompleted).toHaveBeenCalledOnce();
     });
@@ -154,15 +151,14 @@ describe('Cloud', () => {
         const onSetupCompleted = vi.fn();
 
         fakeSync({ error: new Error('Sync failed') });
-        Events.on('cloud:setup-completed', onSetupCompleted);
+        Events.on('sync:setup-completed', onSetupCompleted);
 
-        await cloud.track(Post, { register: true });
         await Post.create({ title: 'Offline' });
-        await connect(cloud, { setupState: null });
-        await cloud.setup();
+        await connect(localFirst, { setupPhase: null });
+        await localFirst.setup();
 
-        expect(cloud.ready).toBe(true);
-        expect(cloud.setupOngoing).toBe(true);
+        expect(localFirst.ready).toBe(true);
+        expect(localFirst.setupOngoing).toBe(true);
         expect(onSetupCompleted).not.toHaveBeenCalled();
 
         // Arrange - Background sync
@@ -170,12 +166,12 @@ describe('Cloud', () => {
         fakeSync();
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
-        expect(cloud.setupOngoing).toBe(false);
-        expect(cloud.setupContainerUrls).toBeNull();
-        expect(cloud.setupError).toBeNull();
+        expect(localFirst.setupOngoing).toBe(false);
+        expect(localFirst.setupContainerUrls).toBeNull();
+        expect(localFirst.setupError).toBeNull();
         expect(onSetupCompleted).toHaveBeenCalledOnce();
     });
 
@@ -185,62 +181,57 @@ describe('Cloud', () => {
         const onSetupCompleted = vi.fn();
 
         fakeSync({ error: new Error('Sync failed') });
-        Events.on('cloud:setup-started', onSetupStarted);
-        Events.on('cloud:setup-completed', onSetupCompleted);
+        Events.on('sync:setup-started', onSetupStarted);
+        Events.on('sync:setup-completed', onSetupCompleted);
 
-        await cloud.track(Post, { register: true });
-        await connect(cloud, { setupState: null });
+        await connect(localFirst, { setupPhase: null });
 
-        const setupOngoingWhenConnected = cloud.setupOngoing;
+        const setupOngoingWhenConnected = localFirst.setupOngoing;
 
-        await cloud.setup();
+        await localFirst.setup();
 
-        const setupOngoingAfterFailedSync = cloud.setupOngoing;
+        const setupOngoingAfterFailedSync = localFirst.setupOngoing;
 
         vi.restoreAllMocks();
         fakeSync();
 
         // Act
-        await cloud.setup();
+        await localFirst.setup();
 
         // Assert
         expect(setupOngoingWhenConnected).toBe(true);
         expect(setupOngoingAfterFailedSync).toBe(true);
-        expect(cloud.ready).toBe(true);
-        expect(cloud.setupState).toBe('completed');
-        expect(cloud.setupOngoing).toBe(false);
+        expect(localFirst.ready).toBe(true);
+        expect(localFirst.setupPhase).toBe('completed');
+        expect(localFirst.setupOngoing).toBe(false);
         expect(onSetupStarted).toHaveBeenCalledOnce();
         expect(onSetupCompleted).toHaveBeenCalledOnce();
     });
 
-    it('does not synchronize stopped setups until resumed', async () => {
+    it('does not synchronize paused setups until resumed', async () => {
         // Arrange
         const onRun = vi.fn();
 
         fakeSync({ onRun });
 
-        await cloud.track(Post, { register: true });
-        await connect(cloud, { setupState: 'migrated' });
+        await connect(localFirst, { setupPhase: 'migrated' });
+        await localFirst.pauseSetup();
 
-        cloud.setState({ setupOngoing: true });
-
-        await cloud.stopSetup();
-
-        const statusWhileStopped = cloud.setupStatus;
+        const statusWhilePaused = localFirst.setupStatus;
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
-        const ranWhileStopped = onRun.mock.calls.length;
+        const ranWhilePaused = onRun.mock.calls.length;
 
-        await cloud.setup();
+        await localFirst.setup();
 
         // Assert
-        expect(statusWhileStopped).toBe('stopped');
-        expect(ranWhileStopped).toBe(0);
+        expect(statusWhilePaused).toBe('paused');
+        expect(ranWhilePaused).toBe(0);
         expect(onRun).toHaveBeenCalledOnce();
-        expect(cloud.setupOngoing).toBe(false);
-        expect(cloud.setupStopped).toBe(false);
+        expect(localFirst.setupOngoing).toBe(false);
+        expect(localFirst.setupPaused).toBe(false);
     });
 
     it('synchronizes right after coming back online', async () => {
@@ -249,14 +240,14 @@ describe('Cloud', () => {
 
         fakeSync({ onRun });
 
-        await connect(cloud, { setupState: 'completed' });
+        await connect(localFirst, { setupPhase: 'completed' });
 
         Sync.session?.setOnline(false);
-        await vi.waitFor(() => expect(cloud.online).toBe(false));
+        await vi.waitFor(() => expect(localFirst.online).toBe(false));
 
         // Act
         Sync.session?.setOnline(true);
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
         expect(onRun).toHaveBeenCalledOnce();
@@ -266,14 +257,13 @@ describe('Cloud', () => {
         // Arrange
         fakeSync();
 
-        await cloud.track(Post, { register: true });
         await Post.create({ title: 'Offline' });
-        await connect(cloud, { setupState: null });
+        await connect(localFirst, { setupPhase: null });
 
         const trackedBeforeSetup = tracksLocalChanges(Post);
 
         // Act
-        await cloud.setup();
+        await localFirst.setup();
 
         // Assert
         expect(trackedBeforeSetup).toBe(false);
@@ -282,11 +272,10 @@ describe('Cloud', () => {
 
     it('tracks local changes when booting after setup', async () => {
         // Arrange
-        cloud.setState({ setupState: 'completed' });
+        localFirst.setState({ setupPhase: 'completed' });
 
         // Act
-        await cloud.track(Post, { register: true });
-        await cloud.bootSync();
+        await localFirst.bootSync();
 
         // Assert
         expect(tracksLocalChanges(Post)).toBe(true);
@@ -294,15 +283,15 @@ describe('Cloud', () => {
 
     it('counts local changes from the local engine', async () => {
         // Arrange
+        await localFirst.bootSync();
         Sync.trackLocalChanges(Post);
-        cloud.watchLocalChanges();
 
         // Act
         await Post.create({ title: 'Offline' });
 
         // Assert
-        await vi.waitFor(() => expect(cloud.localChangesCount).toBe(1));
-        expect(cloud.dirty).toBe(true);
+        await vi.waitFor(() => expect(localFirst.localChangesCount).toBe(1));
+        expect(localFirst.dirty).toBe(true);
     });
 
     it('reads models from containers registered during sync', async () => {
@@ -311,8 +300,7 @@ describe('Cloud', () => {
 
         const post = await new Post({ title: 'Elsewhere' }).save({ containerUrl: 'https://alice.example/blog/' });
 
-        await cloud.track(Post, { register: true });
-        await connect(cloud, {
+        await connect(localFirst, {
             containerUrls: { Post: modelContainerUrls('https://alice.example/posts/') },
         });
 
@@ -321,46 +309,38 @@ describe('Cloud', () => {
         await vi.waitFor(() => expect(posts.value).toEqual([]));
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
         await vi.waitFor(() => expect(posts.value.map((model) => model.url)).toEqual([post.url]));
     });
 
-    it('configures type index registrations', async () => {
+    it('configures type index registrations from static sync', async () => {
         // Arrange
-        const bootSync = vi.spyOn(Sync.requireInstance(), 'boot');
-
-        await cloud.track(Post, { register: { public: true } });
-        await cloud.track(PostsCollection, { register: { singleton: true } });
+        Post.sync = { public: true };
+        PostsCollection.sync = { singleton: true };
 
         // Act
-        await connect(cloud);
+        await connect(localFirst);
 
         // Assert
-        expect(bootSync).toHaveBeenCalledWith(
-            expect.objectContaining({
-                models: [
-                    {
-                        model: Post,
-                        files: undefined,
-                        registration: { path: undefined, public: true, mode: 'container' },
-                    },
-                    {
-                        model: PostsCollection,
-                        files: undefined,
-                        registration: { path: undefined, public: undefined, mode: 'instance' },
-                    },
-                ],
-            }),
-        );
+        expect(Sync.models).toEqual([
+            {
+                model: Post,
+                files: undefined,
+                registration: { path: undefined, public: true, mode: 'container' },
+            },
+            {
+                model: PostsCollection,
+                files: undefined,
+                registration: { path: undefined, public: undefined, mode: 'instance' },
+            },
+        ]);
     });
 
     it('asks how to resolve deletion conflicts', async () => {
         // Arrange
         logIn();
-
-        await cloud.track(Post, { register: true });
 
         const resourceConflict = await createResourceConflict();
         const modal = vi
@@ -368,7 +348,7 @@ describe('Cloud', () => {
             .mockResolvedValue({ dismissed: false, response: 'restore' } as { dismissed: boolean });
 
         // Act
-        const resolution = await cloud.resolveConflict(resourceConflict);
+        const resolution = await localFirst.resolveConflict(resourceConflict);
 
         // Assert
         const [component, props] = modal.mock.calls[0] ?? [];
@@ -386,14 +366,12 @@ describe('Cloud', () => {
         // Arrange
         logIn();
 
-        await cloud.track(Post, { register: true });
-
         const resourceConflict = await createResourceConflict();
         const modal = vi
             .spyOn(UI.requireInstance(), 'modal')
             .mockResolvedValue({ dismissed: false, response: 'delete' } as { dismissed: boolean });
 
-        cloud.conflictHandler = (conflict) =>
+        localFirst.conflictHandler = (conflict) =>
             isResourceConflict(conflict)
                 ? {
                       title: 'Post deleted',
@@ -403,7 +381,7 @@ describe('Cloud', () => {
                 : undefined;
 
         // Act
-        const resolution = await cloud.resolveConflict(resourceConflict);
+        const resolution = await localFirst.resolveConflict(resourceConflict);
 
         // Assert
         const [, props] = modal.mock.calls[0] ?? [];
@@ -422,16 +400,14 @@ describe('Cloud', () => {
         // Arrange
         logIn();
 
-        await cloud.track(Post, { register: true });
-
         const resourceConflict = await createResourceConflict();
         const modal = vi.spyOn(UI.requireInstance(), 'modal');
         const handler = vi.fn<ConflictHandler>(async () => 'restore' as const);
 
-        cloud.conflictHandler = handler;
+        localFirst.conflictHandler = handler;
 
         // Act
-        const resolution = await cloud.resolveConflict(resourceConflict);
+        const resolution = await localFirst.resolveConflict(resourceConflict);
 
         // Assert
         const [conflict] = handler.mock.calls[0] ?? [];
@@ -447,19 +423,19 @@ describe('Cloud', () => {
 
     it('clears sync state when logging out', async () => {
         // Arrange
-        await connect(cloud, {
+        await connect(localFirst, {
             containerUrls: { Post: modelContainerUrls('https://alice.example/posts/') },
         });
 
         // Act
-        await cloud.beforeLogout();
-        cloud.logout();
+        await localFirst.beforeLogout();
+        localFirst.logout();
 
         // Assert
-        expect(cloud.ready).toBe(false);
-        expect(cloud.containerUrls).toEqual({});
-        expect(cloud.sources).toEqual([]);
-        expect(cloud.status).toEqual(CloudStatus.Disconnected);
+        expect(localFirst.ready).toBe(false);
+        expect(localFirst.containerUrls).toEqual({});
+        expect(localFirst.sources).toEqual([]);
+        expect(localFirst.status).toEqual(SyncStatuses.Disconnected);
         expect(Sync.session).toBeNull();
         expect(Sync.setupCompleted).toBe(false);
         expect(Sync.containerUrls).toEqual({});
@@ -471,19 +447,19 @@ describe('Cloud', () => {
         const source: SyncSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
         const post = await new Post({ title: 'Shared' }).save({ containerUrl: source.containerUrl });
 
-        await cloud.bootSync();
-        await cloud.addSource(source);
+        await localFirst.bootSync();
+        await localFirst.addSource(source);
 
-        const addedSources = cloud.sources;
-        const isInSource = cloud.isInSource(post.requireUrl());
+        const addedSources = localFirst.sources;
+        const isInSource = localFirst.isInSource(post.requireUrl());
 
         // Act
-        await cloud.removeSource(source);
+        await localFirst.removeSource(source);
 
         // Assert
         expect(addedSources).toEqual([source]);
         expect(isInSource).toBe(true);
-        expect(cloud.sources).toEqual([]);
+        expect(localFirst.sources).toEqual([]);
         await expect(requireEngine().readDocumentIfExists(post.requireDocumentUrl())).resolves.toBeNull();
     });
 
@@ -502,17 +478,17 @@ describe('Cloud', () => {
             },
         });
 
-        await connect(cloud);
+        await connect(localFirst);
 
         const previousSession = Sync.session;
-        const syncing = cloud.sync();
+        const syncing = localFirst.sync();
 
         await syncStarted;
 
         const disconnected = previousSession?.disconnect();
 
         // Act
-        const loggingIn = cloud.login();
+        const loggingIn = localFirst.login();
 
         resumeSync();
 
@@ -521,34 +497,34 @@ describe('Cloud', () => {
         // Assert
         expect(Sync.session).not.toBe(previousSession);
         expect(Sync.session?.isActive()).toBe(true);
-        expect(cloud.status).toEqual(CloudStatus.Online);
+        expect(localFirst.status).toEqual(SyncStatuses.Online);
     });
 
     it('clears sync errors when disconnecting', async () => {
         // Arrange
         fakeSync({ error: new Error('Sync failed') });
 
-        await connect(cloud);
-        await expect(cloud.sync()).rejects.toThrow('Sync failed');
+        await connect(localFirst);
+        await expect(localFirst.sync()).rejects.toThrow('Sync failed');
 
         // Act
         await Sync.session?.disconnect();
 
         // Assert
-        expect(cloud.syncError).toBeNull();
+        expect(localFirst.syncError).toBeNull();
     });
 
     it('mirrors sync properties', async () => {
         // Arrange
         const source: SyncSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
 
-        await connect(cloud);
+        await connect(localFirst);
 
         // Act
-        await cloud.addSource(source);
+        await localFirst.addSource(source);
 
         // Assert
-        await vi.waitFor(() => expect(cloud.sources).toEqual([source]));
+        await vi.waitFor(() => expect(localFirst.sources).toEqual([source]));
     });
 
     it('serializes sources', () => {
@@ -556,8 +532,8 @@ describe('Cloud', () => {
         const source: SyncSource = { containerUrl: 'https://bob.example/posts/', models: [Post] };
 
         // Act
-        const storage = cloud.serializePersistedState({ sources: [source] });
-        const restored = cloud.deserializePersistedState(storage);
+        const storage = localFirst.serializePersistedState({ sources: [source] });
+        const restored = localFirst.deserializePersistedState(storage);
 
         // Assert
         expect(storage).toEqual({ sources: [{ containerUrl: source.containerUrl, modelNames: ['Post'] }] });
@@ -569,7 +545,7 @@ describe('Cloud', () => {
         const report = vi.spyOn(Errors.requireInstance(), 'report').mockResolvedValue();
 
         // Act
-        const restored = cloud.deserializePersistedState({
+        const restored = localFirst.deserializePersistedState({
             sources: [
                 { containerUrl: 'https://bob.example/posts/', modelNames: ['Post'] },
                 { containerUrl: 'https://carol.example/notes/', modelNames: ['Note'] },
@@ -589,10 +565,10 @@ describe('Cloud', () => {
 
         fakeSync({ failedRegistrations: [Post] });
 
-        await connect(cloud);
+        await connect(localFirst);
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
         expect(report).toHaveBeenCalledWith(
@@ -607,10 +583,10 @@ describe('Cloud', () => {
 
         fakeSync({ failedRegistrations: [Post], error: new Error('Sync failed') });
 
-        await connect(cloud);
+        await connect(localFirst);
 
         // Act
-        await expect(cloud.sync()).rejects.toThrow('Sync failed');
+        await expect(localFirst.sync()).rejects.toThrow('Sync failed');
 
         // Assert
         expect(report).not.toHaveBeenCalled();
@@ -620,8 +596,7 @@ describe('Cloud', () => {
         // Arrange
         fakeSync();
 
-        await cloud.track(Post, { register: true });
-        await connect(cloud, {
+        await connect(localFirst, {
             autoPush: true,
             containerUrls: { Post: modelContainerUrls('https://alice.example/posts/') },
         });
@@ -631,7 +606,7 @@ describe('Cloud', () => {
         vi.useFakeTimers();
 
         // Act
-        const result = await cloud.withDeferredSync(async () => {
+        const result = await localFirst.withDeferredSync(async () => {
             await Post.create({ title: 'Deferred' });
             await Sync.session!.refreshLocalChanges();
             await vi.advanceTimersByTimeAsync(1000);
@@ -646,43 +621,6 @@ describe('Cloud', () => {
         // Assert
         expect(result).toEqual('done');
         expect(synchronize).toHaveBeenCalledOnce();
-    });
-
-    it('defers polling syncs until deferred sync operations finish', async () => {
-        // Arrange
-        fakeSync();
-
-        await connect(cloud);
-
-        const sync = vi.spyOn(cloud, 'sync');
-
-        // Act
-        await cloud.withDeferredSync(() => {
-            cloud.poll();
-
-            expect(sync).not.toHaveBeenCalled();
-        });
-
-        // Assert
-        expect(sync).toHaveBeenCalledOnce();
-    });
-
-    it('skips deferred polling syncs if polling was disabled', async () => {
-        // Arrange
-        fakeSync();
-
-        await connect(cloud);
-
-        const sync = vi.spyOn(cloud, 'sync');
-
-        // Act
-        await cloud.withDeferredSync(() => {
-            cloud.poll();
-            cloud.pollingEnabled = false;
-        });
-
-        // Assert
-        expect(sync).not.toHaveBeenCalled();
     });
 
     function modelContainerUrls(defaultContainerUrl: string): ModelContainerUrls {

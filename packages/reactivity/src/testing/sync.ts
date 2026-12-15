@@ -4,6 +4,7 @@ import type {
     ModelConstructor,
     ModelContainerUrls,
     SyncApplicationModel,
+    SyncPersistedState,
     SyncSession,
     SyncStorageProvider,
     UserProfileManager,
@@ -12,7 +13,9 @@ import type {
 const user: ReturnType<UserProfileManager['getProfile']> = {
     webId: 'https://alice.example/profile/card#me',
     shallow: false,
-    cloakedDocumentUrls: [],
+    unauthorizedDocumentUrls: [],
+    unreadableDocumentUrls: [],
+    missingDocumentUrls: [],
     publicTypeIndexUrls: [],
     privateTypeIndexUrls: [],
     storageUrls: ['https://alice.example/'],
@@ -20,13 +23,17 @@ const user: ReturnType<UserProfileManager['getProfile']> = {
 };
 
 function testingStorageProvider(containerUrls: Record<string, ModelContainerUrls> = {}): SyncStorageProvider {
+    const state: SyncPersistedState = {
+        setupPhase: null,
+        setupPaused: false,
+        setupContainerUrls: null,
+        containerUrls,
+        sources: [],
+    };
+
     return {
-        getSetupState: () => null,
-        setSetupState: () => null,
-        getContainerUrls: () => containerUrls,
-        setContainerUrls: () => null,
-        getSources: () => [],
-        setSources: () => null,
+        getState: () => ({ ...state }),
+        setState: (changes) => Object.assign(state, changes),
     };
 }
 
@@ -45,5 +52,10 @@ export async function bootTestingSync(
 export async function connectTestingSync(models: SyncApplicationModel[] = []): Promise<SyncSession> {
     await bootSync({ storageProvider: testingStorageProvider(), models });
 
-    return Sync.connect({ profileManager: { getProfile: () => user }, online: true, autoPush: false });
+    return Sync.connect({
+        profileManager: { getProfile: () => user },
+        networkConnectionManager: { isOnline: () => true },
+        resumeSetupOnConnect: false,
+        autoPush: false,
+    });
 }

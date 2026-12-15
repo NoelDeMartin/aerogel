@@ -3,7 +3,7 @@ import { resetReactiveState } from '@aerogel/reactivity/lib/tracking';
 import Post from '@aerogel/reactivity/testing/stubs/models/Post';
 import { bootTestingSync, connectTestingSync } from '@aerogel/reactivity/testing/sync';
 import { invade } from '@noeldemartin/utils';
-import { Sync } from 'soukai-bis';
+import { Sync, SyncStatuses } from 'soukai-bis';
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import { watchEffect } from 'vue';
 
@@ -19,16 +19,19 @@ describe('useSyncSession', () => {
 
         const connected = session.connected;
         const online = session.online;
-        const setupState = session.setupState;
+        const status = session.status;
+        const setupPhase = session.setupPhase;
 
         await syncSession.disconnect();
 
         // Assert
         expect(connected).toBe(true);
         expect(online).toBe(true);
-        expect(setupState).toBe('migrated');
+        expect(status).toBe(SyncStatuses.Online);
+        expect(setupPhase).toBe('migrated');
         expect(session.connected).toBe(false);
-        expect(session.setupState).toBe('migrated');
+        expect(session.status).toBe(SyncStatuses.Disconnected);
+        expect(session.setupPhase).toBe('migrated');
     });
 
     it('Follows sources without sessions', async () => {

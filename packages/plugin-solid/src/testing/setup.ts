@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { Cache, Events, NetworkCache } from '@aerogel/core';
+import { Cache, Events, NetworkCache, destroyServices } from '@aerogel/core';
 import FakeCacheStorage from '@aerogel/plugin-solid/testing/stubs/FakeCacheStorage';
 import Gallery from '@aerogel/plugin-solid/testing/stubs/models/Gallery';
 import User from '@aerogel/plugin-solid/testing/stubs/models/User';
@@ -28,6 +28,7 @@ beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.restoreAllMocks();
     Events.reset();
+    destroyServices();
     resetModelListeners();
     bootCoreModels({ reset: true });
     bootModels({ Gallery, User }, { reset: true });

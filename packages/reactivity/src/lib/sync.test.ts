@@ -1,6 +1,6 @@
 import { getTrackedModelsData, getTrackedUrls } from '@aerogel/reactivity/internals/tracking';
 import { setReactivityConfig } from '@aerogel/reactivity/lib/config';
-import { loadTrackedModels, resetReactiveState } from '@aerogel/reactivity/lib/tracking';
+import { loadTrackedModels, resetReactiveState, trackModels } from '@aerogel/reactivity/lib/tracking';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
 import Chapter from '@aerogel/reactivity/testing/stubs/models/Chapter';
 import Item from '@aerogel/reactivity/testing/stubs/models/Item';
@@ -12,6 +12,7 @@ import { bootTestingSync, connectTestingSync } from '@aerogel/reactivity/testing
 import { invade, urlRoute } from '@noeldemartin/utils';
 import {
     ComputedAttributesCache,
+    Model,
     Sync,
     requireEngine,
     resetModelListeners,
@@ -408,14 +409,17 @@ describe('Sync', () => {
                 getProfile: () => ({
                     webId: 'https://alice.example/profile/card#me',
                     shallow: false,
-                    cloakedDocumentUrls: [],
+                    unauthorizedDocumentUrls: [],
+                    unreadableDocumentUrls: [],
+                    missingDocumentUrls: [],
                     publicTypeIndexUrls: [],
                     privateTypeIndexUrls: [],
                     storageUrls: ['https://alice.example/'],
                     writableProfileUrl: 'https://alice.example/profile/card',
                 }),
             },
-            online: true,
+            networkConnectionManager: { isOnline: () => true },
+            resumeSetupOnConnect: false,
             autoPush: false,
         });
 
@@ -491,6 +495,43 @@ describe('Sync', () => {
         expect(getTrackedModelsData(Task).modelsMap.get(task.requireUrl())?.name).toEqual('Draft (synced)');
     });
 
+    it('Reads depth from static sync declaration', () => {
+        // Arrange
+        class DeepTask extends Model {
+            public static override sync = { depth: 2 };
+        }
+
+        // Act
+        trackModels(DeepTask);
+
+        // Assert
+        expect(getTrackedModelsData(DeepTask).depth).toBe(2);
+    });
+
+    it('Refreshes tracked models immediately when onDocumentDeleted fires', async () => {
+        // Arrange
+        const session = await connectTestingSync([{ model: Task, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(Task);
+        const first = await new Task({ name: 'First' }).save({ containerUrl });
+
+        await new Task({ name: 'Second' }).save({ containerUrl });
+        await loadTrackedModels(Task);
+
+        resetModelListeners();
+
+        await (await Task.find(first.requireUrl()))?.delete();
+
+        // Act
+        await invade(session, ['emit']).emit('onDocumentDeleted', urlRoute(first.requireUrl()));
+
+        // Assert
+        expect(
+            getTrackedModelsData(Task)
+                .modelsMap.values()
+                .map((task) => task.name),
+        ).toEqual(['Second']);
+    });
+
     async function syncDocuments(session: SyncSession, documentUrls: string[]): Promise<void> {
         const invadedSession = invade(session, ['emit']);
 
@@ -499,6 +540,11 @@ describe('Sync', () => {
             await invadedSession.emit('onDocumentUpdated', url);
         }
 
-        await invadedSession.emit('onSyncCompleted', { cancelled: false, error: null });
+        await invadedSession.emit('onSyncCompleted', {
+            cancelled: false,
+            error: null,
+            registrationError: null,
+            failures: null,
+        });
     }
 });

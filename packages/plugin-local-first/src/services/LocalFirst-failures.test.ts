@@ -1,17 +1,16 @@
 import { Errors, Events } from '@aerogel/core';
-import { CloudStatus } from '@aerogel/plugin-local-first/services/Cloud.state';
-import { connect, fakeSync, invadedCloud } from '@aerogel/plugin-local-first/services/testing/helpers';
-import type { InvadedCloud } from '@aerogel/plugin-local-first/services/testing/helpers';
-import { Sync } from 'soukai-bis';
+import { connect, fakeSync, invadedLocalFirst } from '@aerogel/plugin-local-first/services/testing/helpers';
+import type { InvadedLocalFirst } from '@aerogel/plugin-local-first/services/testing/helpers';
+import { Sync, SyncStatuses } from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { MockInstance } from 'vite-plus/test';
 
-describe('Cloud failures', () => {
-    let cloud: InvadedCloud;
+describe('LocalFirst failures', () => {
+    let localFirst: InvadedLocalFirst;
     let report: MockInstance<typeof Errors.report>;
 
     beforeEach(() => {
-        cloud = invadedCloud();
+        localFirst = invadedLocalFirst();
         report = vi.spyOn(Errors.requireInstance(), 'report').mockResolvedValue();
     });
 
@@ -28,20 +27,19 @@ describe('Cloud failures', () => {
             failedDocuments: [{ url: documentUrl, error: documentError, isExternal: false }],
             failedFiles: [{ url: fileUrl, error: fileError, isExternal: true }],
         });
-        Events.on('cloud:sync-document-failed', documentListener);
-        Events.on('cloud:sync-file-failed', fileListener);
+        Events.on('sync:document-failed', documentListener);
+        Events.on('sync:file-failed', fileListener);
 
-        await connect(cloud);
+        await connect(localFirst);
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
         expect(documentListener).toHaveBeenCalledWith({ url: documentUrl, error: documentError, isExternal: false });
         expect(fileListener).toHaveBeenCalledWith({ url: fileUrl, error: fileError, isExternal: true });
-        expect(cloud.failedDocuments).toEqual({ [documentUrl]: [documentError] });
-        expect(cloud.failedFiles).toEqual({ [fileUrl]: [fileError] });
-        expect(cloud.hasSyncWarnings).toBe(true);
+        expect(localFirst.failedDocuments).toEqual({ [documentUrl]: [documentError] });
+        expect(localFirst.failedFiles).toEqual({ [fileUrl]: [fileError] });
         expect(report).toHaveBeenCalledOnce();
         expect(report).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -67,10 +65,10 @@ describe('Cloud failures', () => {
 
         fakeSync({ failedDocuments: [{ url: documentUrl, error, isExternal: false }] });
 
-        await connect(cloud);
+        await connect(localFirst);
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
         expect(report).toHaveBeenCalledWith(
@@ -86,25 +84,25 @@ describe('Cloud failures', () => {
             error: new Error('Sync failed'),
         });
 
-        await connect(cloud);
+        await connect(localFirst);
 
         // Act
-        await expect(cloud.sync()).rejects.toThrow('Sync failed');
+        await expect(localFirst.sync()).rejects.toThrow('Sync failed');
 
         // Assert
         expect(report).not.toHaveBeenCalled();
-        expect(cloud.hasSyncWarnings).toBe(true);
+        expect(localFirst.failedDocuments).toEqual({ 'https://alice.example/posts/1': [expect.any(Error)] });
     });
 
     it('uses error limits', async () => {
         // Arrange
         const connectSync = vi.spyOn(Sync.requireInstance(), 'connect');
 
-        cloud.maxErrors = 20;
-        cloud.maxExternalErrors = 30;
+        localFirst.maxErrors = 20;
+        localFirst.maxExternalErrors = 30;
 
         // Act
-        await connect(cloud);
+        await connect(localFirst);
 
         // Assert
         expect(connectSync).toHaveBeenCalledWith(expect.objectContaining({ maxErrors: 20, maxExternalErrors: 30 }));
@@ -116,17 +114,17 @@ describe('Cloud failures', () => {
             failedDocuments: [{ url: 'https://alice.example/posts/1', error: new Error(), isExternal: false }],
         });
 
-        await connect(cloud);
-        await cloud.sync();
+        await connect(localFirst);
+        await localFirst.sync();
 
         fakeSync();
 
         // Act
-        await cloud.sync();
+        await localFirst.sync();
 
         // Assert
-        expect(cloud.failedDocuments).toEqual({});
-        expect(cloud.hasSyncWarnings).toBe(false);
+        expect(localFirst.failedDocuments).toEqual({});
+        expect(localFirst.failedFiles).toEqual({});
     });
 
     it('completes syncs when reporting failures throws', async () => {
@@ -140,15 +138,15 @@ describe('Cloud failures', () => {
                 { url: 'https://alice.example/posts/1', error: new Error('Forbidden'), isExternal: false },
             ],
         });
-        Events.on('cloud:sync-completed', onSyncCompleted);
+        Events.on('sync:completed', onSyncCompleted);
 
-        await connect(cloud);
+        await connect(localFirst);
 
         // Act
-        await expect(cloud.sync()).rejects.toThrow(error);
+        await expect(localFirst.sync()).rejects.toThrow(error);
 
         // Assert
-        expect(cloud.status).toEqual(CloudStatus.Online);
+        expect(localFirst.status).toEqual(SyncStatuses.Online);
         expect(onSyncCompleted).toHaveBeenCalledWith({ succeeded: true });
     });
 });

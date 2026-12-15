@@ -1,90 +1,106 @@
 <template>
-    <div v-if="$cloud.setupOngoing || $cloud.setupPending" class="grid grow place-items-center p-8">
+    <div v-if="$localFirst.setupOngoing || $localFirst.setupPending" class="grid grow place-items-center p-8">
         <div class="flex w-full max-w-md flex-col items-center gap-4 text-center">
-            <slot name="icon" :ongoing="$cloud.setupOngoing">
+            <slot name="icon" :ongoing="$localFirst.setupOngoing">
                 <IconCloudUpload class="text-primary-600 size-16" />
             </slot>
             <h1 class="text-2xl font-semibold">
                 {{
-                    $cloud.setupOngoing
-                        ? $td('cloud.setup.ongoing.title', 'Synchronizing your data')
-                        : $td('cloud.setup.title', 'Back up your data')
+                    $localFirst.setupOngoing
+                        ? $td('localFirst.setup.ongoing.title', 'Synchronizing your data')
+                        : $td('localFirst.setup.title', 'Back up your data')
                 }}
             </h1>
 
-            <CloudSetupConfig v-if="status === 'config'" />
+            <SyncSetupConfig v-if="status === 'pending'" />
             <Markdown
                 v-else-if="status === 'reconnecting'"
-                lang-key="cloud.info.reconnecting"
+                lang-key="localFirst.info.reconnecting"
                 lang-default="Reconnecting..."
             />
             <template v-else-if="status === 'disconnected'">
                 <Markdown
-                    lang-key="cloud.setup.ongoing.disconnected"
+                    lang-key="localFirst.setup.ongoing.disconnected"
                     lang-default="The synchronization of your data was interrupted, reconnect to your account in order to finish it."
                 />
                 <Button @click="$solid.reconnect({ force: true })">
                     <IconRefresh class="size-5" />
-                    <span>{{ $td('cloud.reconnect', 'Reconnect') }}</span>
+                    <span>{{ $td('localFirst.reconnect', 'Reconnect') }}</span>
                 </Button>
             </template>
-            <template v-else-if="status === 'stopped'">
+            <template v-else-if="status === 'paused'">
                 <Markdown
-                    lang-key="cloud.setup.ongoing.stopped"
-                    lang-default="The synchronization has been stopped, resume it to finish setting up your data."
+                    lang-key="localFirst.setup.ongoing.paused"
+                    lang-default="The synchronization has been paused, resume it to finish setting up your data."
                 />
-                <Button @click="$cloud.setup()">
+                <Button @click="$localFirst.setup()">
                     <IconPlay class="size-5" />
-                    <span>{{ $td('cloud.setup.ongoing.resume', 'Resume') }}</span>
+                    <span>{{ $td('localFirst.setup.ongoing.resume', 'Resume') }}</span>
                 </Button>
             </template>
             <Markdown
                 v-else-if="status === 'offline'"
-                lang-key="cloud.setup.ongoing.offline"
+                lang-key="localFirst.setup.ongoing.offline"
                 lang-default="You are offline, the synchronization will continue once you're back online."
             />
             <template v-else-if="status === 'failed'">
                 <Markdown
-                    lang-key="cloud.setup.ongoing.failed"
+                    lang-key="localFirst.setup.ongoing.failed"
                     lang-default="Something went wrong synchronizing your data."
                 />
                 <div class="flex flex-wrap justify-center gap-2">
                     <Button variant="secondary" @click="$errors.inspect(error)">
                         {{ $td('errors.viewDetails', 'View details') }}
                     </Button>
-                    <Button @click="$cloud.setup()">
+                    <Button @click="$localFirst.setup()">
                         <IconRefresh class="size-5" />
-                        <span>{{ $td('cloud.setup.ongoing.retry', 'Try again') }}</span>
+                        <span>{{ $td('localFirst.setup.ongoing.retry', 'Try again') }}</span>
                     </Button>
                 </div>
             </template>
             <template v-else>
                 <Markdown
-                    lang-key="cloud.setup.ongoing.info"
+                    lang-key="localFirst.setup.ongoing.info"
                     lang-default="This may take a while, the application will be available once it's done."
                 />
-                <ProgressBar v-if="$cloud.syncJob" :job="$cloud.syncJob" filled-class="bg-green-500" class="max-w-xs" />
+                <ProgressBar
+                    v-if="$localFirst.syncJob"
+                    :job="$localFirst.syncJob"
+                    filled-class="bg-green-500"
+                    class="max-w-xs"
+                />
                 <IconRefresh v-else class="size-6 animate-spin text-green-500" />
-                <Button variant="secondary" size="small" :disabled="$cloud.setupStopped" @click="$cloud.stopSetup()">
-                    <IconStop class="size-4" />
+                <Button
+                    variant="secondary"
+                    size="small"
+                    :disabled="$localFirst.setupPaused"
+                    @click="$localFirst.pauseSetup()"
+                >
+                    <IconPause class="size-4" />
                     <span>
                         {{
-                            $cloud.setupStopped
-                                ? $td('cloud.stopping', 'Stopping...')
-                                : $td('cloud.setup.ongoing.stop', 'Stop')
+                            $localFirst.setupPaused
+                                ? $td('localFirst.pausing', 'Pausing...')
+                                : $td('localFirst.setup.ongoing.pause', 'Pause')
                         }}
                     </span>
                 </Button>
             </template>
             <Button
-                v-if="stoppedStatuses.includes(status)"
+                v-if="pausedStatuses.includes(status)"
                 variant="ghost"
                 size="small"
                 class="mt-4"
                 @click="$solid.logout()"
             >
                 <IconLogout class="size-4" />
-                <span>{{ $cloud.ready ? $td('cloud.logOut', 'Log out') : $td('cloud.disconnect', 'Disconnect') }}</span>
+                <span>
+                    {{
+                        $localFirst.ready
+                            ? $td('localFirst.logOut', 'Log out')
+                            : $td('localFirst.disconnect', 'Disconnect')
+                    }}
+                </span>
             </Button>
         </div>
     </div>
@@ -93,24 +109,24 @@
 
 <script setup lang="ts">
 import { Button, Markdown, ProgressBar } from '@aerogel/core';
-import Cloud from '@aerogel/plugin-local-first/services/Cloud';
-import type { CloudSetupStatus } from '@aerogel/plugin-local-first/services/Cloud';
+import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
+import type { LocalFirstSetupStatus } from '@aerogel/plugin-local-first/services/LocalFirst';
 import { computed } from 'vue';
 import IconCloudUpload from '~icons/ic/sharp-cloud-upload';
 import IconLogout from '~icons/material-symbols/logout-rounded';
+import IconPause from '~icons/material-symbols/pause-rounded';
 import IconPlay from '~icons/material-symbols/play-arrow-rounded';
-import IconStop from '~icons/material-symbols/stop-rounded';
 import IconRefresh from '~icons/zondicons/refresh';
 
-import CloudSetupConfig from './CloudSetupConfig.vue';
+import SyncSetupConfig from './SyncSetupConfig.vue';
 
-const stoppedStatuses: CloudSetupStatus[] = ['disconnected', 'stopped', 'offline', 'failed'];
+const pausedStatuses: LocalFirstSetupStatus[] = ['disconnected', 'paused', 'offline', 'failed'];
 
 defineSlots<{
     default?(): unknown;
     icon?(props: { ongoing: boolean }): unknown;
 }>();
 
-const error = computed(() => Cloud.setupError ?? Cloud.syncError);
-const status = computed(() => Cloud.setupStatus);
+const error = computed(() => LocalFirst.setupError);
+const status = computed(() => LocalFirst.setupStatus);
 </script>

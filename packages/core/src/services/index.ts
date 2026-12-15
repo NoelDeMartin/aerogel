@@ -23,6 +23,7 @@ export * from './Cache';
 export * from './Events';
 export * from './Keyboard';
 export * from './NetworkCache';
+export * from './registry';
 export * from './Service';
 export * from './store';
 export * from './utils';

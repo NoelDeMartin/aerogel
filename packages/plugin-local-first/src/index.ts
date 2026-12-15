@@ -1,19 +1,18 @@
 import { App, UI, bootServices, registerFakeService } from '@aerogel/core';
 import type { Plugin } from '@aerogel/core';
-import Cloud from '@aerogel/plugin-local-first/services/Cloud';
-import type { ConflictHandler } from '@aerogel/plugin-local-first/services/Cloud';
-import CloudFake from '@aerogel/plugin-local-first/services/Cloud.fake';
+import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
+import type { ConflictHandler } from '@aerogel/plugin-local-first/services/LocalFirst';
+import LocalFirstFake from '@aerogel/plugin-local-first/services/LocalFirst.fake';
 
-import CloudSetup from './components/CloudSetup.vue';
 import settings from './components/settings';
+import SyncSetup from './components/SyncSetup.vue';
 
-const services = { $cloud: Cloud };
+const services = { $localFirst: LocalFirst };
 
-export { Cloud, CloudFake };
+export { LocalFirst, LocalFirstFake };
 export * from './components';
-export * from './services/Cloud';
-export * from './services/Cloud.fake';
-export * from './utils';
+export * from './services/LocalFirst';
+export * from './services/LocalFirst.fake';
 
 export interface Options {
     maxErrors?: number;
@@ -27,17 +26,17 @@ export default function localFirst(options: Options = {}): Plugin {
     return {
         name: '@aerogel/local-first',
         async install(app) {
-            registerFakeService(Cloud, CloudFake);
+            registerFakeService(LocalFirst, LocalFirstFake);
 
-            if (!globalThis.__aerogelStorybook__ && !UI.hasComponent('cloud-setup')) {
-                UI.registerComponent('cloud-setup', CloudSetup);
+            if (!globalThis.__aerogelStorybook__ && !UI.hasComponent('sync-setup')) {
+                UI.registerComponent('sync-setup', SyncSetup);
             }
 
             settings.forEach((setting) => App.addSetting(setting));
 
-            Cloud.conflictHandler = options.handleConflict ?? null;
-            Cloud.maxErrors = options.maxErrors;
-            Cloud.maxExternalErrors = options.maxExternalErrors;
+            LocalFirst.conflictHandler = options.handleConflict ?? null;
+            LocalFirst.maxErrors = options.maxErrors;
+            LocalFirst.maxExternalErrors = options.maxExternalErrors;
 
             await bootServices(app, services);
         },

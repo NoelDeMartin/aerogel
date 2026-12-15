@@ -1,4 +1,4 @@
-import { Events } from '@aerogel/core';
+import { Events, destroyServices } from '@aerogel/core';
 import Book from '@aerogel/plugin-routing/testing/stubs/models/Book';
 import Chapter from '@aerogel/plugin-routing/testing/stubs/models/Chapter';
 import Post from '@aerogel/plugin-routing/testing/stubs/models/Post';
@@ -25,6 +25,7 @@ vi.mock('@aerogel/core', async () => {
 
 beforeEach(() => {
     Events.reset();
+    destroyServices();
     resetModelListeners();
     resetReactiveState();
     bootCoreModels({ reset: true });

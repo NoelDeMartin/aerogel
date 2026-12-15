@@ -1,5 +1,5 @@
-import { listenLocalChanges, localChangesCount } from '@aerogel/reactivity/internals/local-changes';
-import { computed, readonly } from 'vue';
+import { listenSyncSession, syncSessionState } from '@aerogel/reactivity/internals/sync';
+import { computed } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 
 export interface UseLocalChangesResult {
@@ -8,10 +8,10 @@ export interface UseLocalChangesResult {
 }
 
 export function useLocalChanges(): UseLocalChangesResult {
-    listenLocalChanges();
+    listenSyncSession();
 
     return {
-        count: readonly(localChangesCount),
-        dirty: computed(() => localChangesCount.value > 0),
+        count: computed(() => syncSessionState.localChangesCount),
+        dirty: computed(() => syncSessionState.localChangesCount > 0),
     };
 }

@@ -25,8 +25,13 @@ describe('Solid plugin', () => {
     });
 
     it('Initializes models and engine', async () => {
+        // Arrange
+        const app = createApp({});
+
+        await bootServices(app, { $errors: Errors });
+
         // Act
-        await solid().install(createApp({}), {});
+        await solid().install(app, {});
 
         // Assert
         expect(requireBootedModel('User')).toEqual(User);

@@ -80,3 +80,9 @@ export async function loadTrackedModels(modelClass: ModelConstructor): Promise<v
 export function trackModels(modelClass: ModelConstructor, options: TrackOptions = {}): void {
     getTrackedModelsData(modelClass, { depth: options.depth });
 }
+
+declare module 'soukai-bis' {
+    export interface SyncModelDeclarationOptions {
+        depth?: number;
+    }
+}

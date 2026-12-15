@@ -1,4 +1,5 @@
 import ServiceBootError from '@aerogel/core/errors/ServiceBootError';
+import { registerService } from '@aerogel/core/services/registry';
 import { defineServiceStore } from '@aerogel/core/services/store';
 import { appNamespace } from '@aerogel/core/utils/app';
 import type { Unref } from '@aerogel/core/utils/vue';
@@ -46,6 +47,7 @@ export default class Service<
 
     protected _name: string;
     private _booted: PromisedValue<void>;
+    private _launched = false;
     private _computedStateKeys: Set<keyof State>;
     private _watchers: StateWatchers<Service, State>;
     private _store: Store<string, State, ComputedState, {}> | false;
@@ -80,8 +82,14 @@ export default class Service<
     }
 
     public launch(): Promise<void> {
+        if (this._launched) {
+            throw new ServiceBootError(this._name, new Error(`Service '${this._name}' has already been launched`));
+        }
+
         const booted = this._booted;
         const handleError = (error: unknown) => booted.reject(new ServiceBootError(this._name, error));
+
+        this._launched = true;
 
         try {
             this.frameworkBoot()
@@ -235,10 +243,21 @@ export default class Service<
     }
 
     protected async frameworkBoot(): Promise<void> {
+        registerService(this);
+
         this.restorePersistedState();
     }
 
     protected async boot(): Promise<void> {
+        // Placeholder for overrides, don't place any functionality here.
+    }
+
+    protected frameworkDestroy(): void {
+        this._launched = false;
+        this._booted.reset();
+    }
+
+    protected destroy(): void {
         // Placeholder for overrides, don't place any functionality here.
     }
 
