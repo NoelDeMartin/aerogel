@@ -1,17 +1,28 @@
 import { config } from '@aerogel/reactivity/internals/config';
-import { setIndexedDBSnapshotsEnabled, setModelsWorkerLoader } from '@aerogel/reactivity/lib/config';
+import { setErrorReporter, setIndexedDBSnapshotsEnabled, setModelsWorkerLoader } from '@aerogel/reactivity/lib/config';
 import type { ModelsWorker } from '@aerogel/reactivity/lib/config';
 import { getTrackedModels, loadTrackedModels, resetReactiveState } from '@aerogel/reactivity/lib/tracking';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
+import Task from '@aerogel/reactivity/testing/stubs/models/Task';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
-import { IndexedDBEngine, getModelSnapshotKey, setEngine } from 'soukai-bis';
+import { connectTestingSync } from '@aerogel/reactivity/testing/sync';
+import { invade, urlRoute } from '@noeldemartin/utils';
+import {
+    DocumentNotFoundError,
+    IndexedDBEngine,
+    getModelSnapshotKey,
+    resetModelListeners,
+    setEngine,
+} from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 describe('Tracking snapshots', () => {
+    const defaultReportError = config.reportError;
     let engine: IndexedDBEngine;
 
     beforeEach(async () => {
         config.createModelsWorker = null;
+        setErrorReporter(defaultReportError);
         resetReactiveState();
 
         engine = new IndexedDBEngine();
@@ -104,6 +115,56 @@ describe('Tracking snapshots', () => {
         const stored = await engine.readSnapshots(getModelSnapshotKey(User), User.defaultContainerUrl);
 
         expect(stored.snapshots).toEqual({});
+    });
+
+    it('Skips snapshot writes when syncing documents with snapshots disabled', async () => {
+        // Arrange
+        setIndexedDBSnapshotsEnabled(false);
+
+        const session = await connectTestingSync([{ model: Task, registration: true }]);
+        const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
+
+        await loadTrackedModels(Task);
+        resetModelListeners();
+
+        await (await Task.find(task.requireUrl()))?.update({ name: 'Draft (synced)' });
+
+        const writeSnapshots = vi.spyOn(engine, 'writeSnapshots');
+        const invadedSession = invade(session, ['emit']);
+
+        // Act
+        await invadedSession.emit('onDocumentUpdated', urlRoute(task.requireUrl()));
+        await invadedSession.emit('onSyncCompleted', { cancelled: false, error: null });
+
+        // Assert
+        expect(writeSnapshots).not.toHaveBeenCalled();
+        expect(getTrackedModels(Task).map(({ name }) => name)).toEqual(['Draft (synced)']);
+
+        const stored = await engine.readSnapshots(getModelSnapshotKey(Task), session.requireRemoteContainerUrl(Task));
+
+        expect(stored.snapshots).toEqual({});
+    });
+
+    it('Reports missing documents on initial snapshot load', async () => {
+        // Arrange
+        const reportError = vi.fn();
+        const missingUrl = `${User.defaultContainerUrl}missing`;
+
+        setErrorReporter(reportError);
+        vi.spyOn(engine, 'readSnapshots').mockResolvedValue({
+            snapshots: {},
+            missingDocumentUrls: [missingUrl],
+        });
+
+        // Act
+        await loadTrackedModels(User);
+
+        // Assert
+        const [error] = reportError.mock.calls[0] ?? [];
+
+        expect(reportError).toHaveBeenCalledOnce();
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).cause).toBeInstanceOf(DocumentNotFoundError);
     });
 
     it('Delegates to the models worker with snapshots enabled when many documents are missing', async () => {

@@ -30,3 +30,7 @@ export function setModelsWorkerLoader(createWorker: () => ModelsWorker): void {
 export function setIndexedDBSnapshotsEnabled(enabled: boolean): void {
     config.indexedDBSnapshotsEnabled = enabled;
 }
+
+export function setSyncRefreshInterval(milliseconds: number): void {
+    config.syncRefreshInterval = milliseconds;
+}
