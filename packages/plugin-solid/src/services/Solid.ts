@@ -521,6 +521,7 @@ export class SolidService extends Service {
 
         await this.restorePreviousSession();
         await this.startupReconnect();
+        await this.startupAutoLogin();
     }
 
     protected async findTypeIndexesForRegistration(
@@ -770,6 +771,28 @@ export class SolidService extends Service {
         }
 
         await this.reconnect({ force: this.forcingReconnect() });
+    }
+
+    private async startupAutoLogin(): Promise<void> {
+        if (this.hasLoggedIn()) {
+            return;
+        }
+
+        const loginUrl = getLocationQueryParameter('loginWith');
+
+        if (!loginUrl) {
+            return;
+        }
+
+        await this.login(loginUrl, {
+            onError: (error) => {
+                if (App.isMounted()) {
+                    void Errors.report(error);
+                } else {
+                    void App.mounted.then(() => Errors.report(error));
+                }
+            },
+        });
     }
 
     private getAutoReconnectParam(): boolean | null {

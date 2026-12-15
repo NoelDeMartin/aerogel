@@ -1,7 +1,10 @@
-import { App, Events, UI } from '@aerogel/core';
+import { App, Errors, Events, UI } from '@aerogel/core';
+import { registerAuthenticator } from '@aerogel/plugin-solid/auth';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
+import FakeAuthenticator from '@aerogel/plugin-solid/auth/authenticators/FakeAuthenticator';
 import { SolidDocumentPermissions, fetchLoginUserProfile } from '@noeldemartin/solid-utils';
 import type { SolidUserProfile, ShallowSolidUserProfile, CompleteSolidUserProfile } from '@noeldemartin/solid-utils';
+import { PromisedValue } from '@noeldemartin/utils';
 import { Container, SolidEngine, TypeIndex } from 'soukai-bis';
 import type { ModelWithUrl } from 'soukai-bis';
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
@@ -42,9 +45,17 @@ describe('Solid', () => {
 
     beforeEach(() => {
         solid = new SolidService();
-        solid.setState({ profiles: {}, staleProfiles: [], previousSession: null, session: null });
+        solid.setState({
+            profiles: {},
+            staleProfiles: [],
+            previousSession: null,
+            session: null,
+            preferredAuthenticator: null,
+            loginStartupError: null,
+        });
 
         vi.mocked(fetchLoginUserProfile).mockReset();
+        history.replaceState(null, '', '/');
     });
 
     it('refetches cached shallow profiles for full reads', async () => {
@@ -274,6 +285,86 @@ describe('Solid', () => {
         } else {
             expect(updatePublicPermissions).not.toHaveBeenCalled();
         }
+    });
+
+    it('auto-logs in on boot when loginWith query parameter is present', async () => {
+        // Arrange
+        const login = vi.spyOn(solid, 'login').mockResolvedValue(true);
+
+        Errors.booted.resolve();
+        history.replaceState(null, '', '/?loginWith=https://alice.example&authenticator=inrupt');
+
+        // Act
+        await solid.launch();
+
+        // Assert
+        expect(solid.preferredAuthenticator).toBe('inrupt');
+        expect(login).toHaveBeenCalledWith('https://alice.example', expect.objectContaining({ onError: expect.any(Function) })); // prettier-ignore
+    });
+
+    it('does not auto-log in on boot when loginWith query parameter is absent or empty', async () => {
+        // Arrange
+        const login = vi.spyOn(solid, 'login').mockResolvedValue(true);
+
+        Errors.booted.resolve();
+        history.replaceState(null, '', '/?loginWith=');
+
+        // Act
+        await solid.launch();
+
+        // Assert
+        expect(login).not.toHaveBeenCalled();
+    });
+
+    it('does not auto-log in on boot when a previous session exists', async () => {
+        // Arrange
+        const authenticator = new FakeAuthenticator();
+        const login = vi.spyOn(solid, 'login').mockResolvedValue(true);
+
+        registerAuthenticator('default', authenticator);
+        Errors.booted.resolve();
+        history.replaceState(null, '', '/?loginWith=https://alice.example');
+        solid.setState({
+            autoReconnect: false,
+            previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'default', error: null },
+        });
+
+        // Act
+        await solid.launch();
+
+        // Assert
+        expect(login).not.toHaveBeenCalled();
+    });
+
+    it('reports auto-login errors after app mount', async () => {
+        // Arrange
+        const error = new Error('Login failed');
+        const report = vi.spyOn(Errors.requireInstance(), 'report').mockResolvedValue();
+        const mounted = new PromisedValue<void>();
+        const authenticator = new FakeAuthenticator();
+
+        vi.spyOn(authenticator, 'login').mockRejectedValue(error);
+        vi.mocked(fetchLoginUserProfile).mockResolvedValue(shallowProfile);
+        vi.spyOn(App.requireInstance(), 'isMounted').mockReturnValue(false);
+        vi.spyOn(App.requireInstance(), 'mounted', 'get').mockReturnValue(mounted);
+
+        registerAuthenticator('default', authenticator);
+        Errors.booted.resolve();
+        history.replaceState(null, '', '/?loginWith=https://alice.example');
+
+        // Act
+        await solid.launch();
+
+        // Assert
+        expect(solid.loginStartupError).toBeNull();
+        expect(report).not.toHaveBeenCalled();
+
+        // Act - Mount
+        mounted.resolve();
+        await mounted;
+
+        // Assert - Mount
+        expect(report).toHaveBeenCalledWith(error);
     });
 
     function setupRegisteredModels() {
