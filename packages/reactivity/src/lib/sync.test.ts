@@ -1,6 +1,5 @@
-import { config } from '@aerogel/reactivity/internals/config';
 import { getTrackedModelsData, getTrackedUrls } from '@aerogel/reactivity/internals/tracking';
-import { setErrorReporter, setSyncRefreshInterval } from '@aerogel/reactivity/lib/config';
+import { setReactivityConfig } from '@aerogel/reactivity/lib/config';
 import { loadTrackedModels, resetReactiveState } from '@aerogel/reactivity/lib/tracking';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
 import Chapter from '@aerogel/reactivity/testing/stubs/models/Chapter';
@@ -22,13 +21,8 @@ import type { SyncSession } from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 describe('Sync', () => {
-    const defaultSyncRefreshInterval = config.syncRefreshInterval;
-    const defaultReportError = config.reportError;
-
     beforeEach(() => {
         resetReactiveState();
-        setSyncRefreshInterval(defaultSyncRefreshInterval);
-        setErrorReporter(defaultReportError);
     });
 
     it('Discovers models in synced containers', async () => {
@@ -110,7 +104,7 @@ describe('Sync', () => {
         const session = await connectTestingSync([{ model: Task, registration: true }]);
         const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
 
-        setSyncRefreshInterval(10);
+        setReactivityConfig({ syncRefreshInterval: 10 });
 
         await loadTrackedModels(Task);
 
@@ -135,7 +129,7 @@ describe('Sync', () => {
         const first = await new Task({ name: 'First' }).save({ containerUrl });
         const second = await new Task({ name: 'Second' }).save({ containerUrl });
 
-        setSyncRefreshInterval(10);
+        setReactivityConfig({ syncRefreshInterval: 10 });
 
         await loadTrackedModels(Task);
 
@@ -386,7 +380,7 @@ describe('Sync', () => {
         const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
         const documentUrl = urlRoute(task.requireUrl());
 
-        setErrorReporter(reportError);
+        setReactivityConfig({ reportError });
         await loadTrackedModels(Task);
 
         vi.spyOn(requireEngine(), 'readDocument').mockRejectedValueOnce(new Error('Storage error'));
@@ -479,7 +473,7 @@ describe('Sync', () => {
         ]);
         const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
 
-        setErrorReporter(reportError);
+        setReactivityConfig({ reportError });
         await loadTrackedModels(Post);
         await loadTrackedModels(Task);
 

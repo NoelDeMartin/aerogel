@@ -1,5 +1,4 @@
-import { config } from '@aerogel/reactivity/internals/config';
-import { setErrorReporter, setIndexedDBSnapshotsEnabled, setModelsWorkerLoader } from '@aerogel/reactivity/lib/config';
+import { setReactivityConfig } from '@aerogel/reactivity/lib/config';
 import type { ModelsWorker } from '@aerogel/reactivity/lib/config';
 import { getTrackedModels, loadTrackedModels, resetReactiveState } from '@aerogel/reactivity/lib/tracking';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
@@ -17,19 +16,15 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 describe('Tracking snapshots', () => {
-    const defaultReportError = config.reportError;
     let engine: IndexedDBEngine;
 
     beforeEach(async () => {
-        config.createModelsWorker = null;
-        setErrorReporter(defaultReportError);
         resetReactiveState();
 
         engine = new IndexedDBEngine();
 
         await engine.clear();
         setEngine(engine);
-        setIndexedDBSnapshotsEnabled(true);
     });
 
     it('Writes snapshots on cold load and hydrates them on subsequent loads', async () => {
@@ -98,7 +93,7 @@ describe('Tracking snapshots', () => {
 
         resetReactiveState();
         writeSnapshots.mockClear();
-        setIndexedDBSnapshotsEnabled(false);
+        setReactivityConfig({ indexedDBSnapshotsEnabled: false });
 
         const clearSnapshots = vi.spyOn(engine, 'clearSnapshots');
         const readSnapshots = vi.spyOn(engine, 'readSnapshots');
@@ -119,7 +114,7 @@ describe('Tracking snapshots', () => {
 
     it('Skips snapshot writes when syncing documents with snapshots disabled', async () => {
         // Arrange
-        setIndexedDBSnapshotsEnabled(false);
+        setReactivityConfig({ indexedDBSnapshotsEnabled: false });
 
         const session = await connectTestingSync([{ model: Task, registration: true }]);
         const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
@@ -150,7 +145,7 @@ describe('Tracking snapshots', () => {
         const reportError = vi.fn();
         const missingUrl = `${User.defaultContainerUrl}missing`;
 
-        setErrorReporter(reportError);
+        setReactivityConfig({ reportError });
         vi.spyOn(engine, 'readSnapshots').mockResolvedValue({
             snapshots: {},
             missingDocumentUrls: [missingUrl],
@@ -181,7 +176,7 @@ describe('Tracking snapshots', () => {
         };
 
         vi.stubGlobal('Worker', class {});
-        setModelsWorkerLoader(() => worker);
+        setReactivityConfig({ createModelsWorker: () => worker });
         vi.spyOn(engine, 'readSnapshots').mockResolvedValue({ snapshots: {}, missingDocumentUrls });
         vi.spyOn(engine, 'countDocuments').mockResolvedValue(missingDocumentUrls.length);
 

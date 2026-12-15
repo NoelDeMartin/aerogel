@@ -23,13 +23,7 @@ import SolidFake from '@aerogel/plugin-solid/services/Solid.fake';
 import { DEFAULT_STATE } from '@aerogel/plugin-solid/services/Solid.state';
 import { setupSoukai } from '@aerogel/plugin-solid/utils/soukai';
 import ModelsWorker from '@aerogel/plugin-solid/workers/ModelsWorker';
-import {
-    clearTrackedModels,
-    resetReactiveState,
-    setComputedModelsCache,
-    setErrorReporter,
-    setModelsWorkerLoader,
-} from '@aerogel/reactivity';
+import { clearTrackedModels, resetReactiveState, setReactivityConfig } from '@aerogel/reactivity';
 import type { SolidUserProfile, SolidStore } from '@noeldemartin/solid-utils';
 import { ComputedAttributesCache, InMemoryEngine, IndexedDBEngine } from 'soukai-bis';
 import appModels from 'virtual:aerogel-models';
@@ -68,9 +62,11 @@ export default function solid(options: Options = {}): Plugin {
             const engine = globalThis.__aerogelStorybook__ ? new InMemoryEngine() : new IndexedDBEngine();
 
             setupSoukai({ engine, namespace: appNamespace(), models: appModels });
-            setErrorReporter((error) => Errors.report(error));
-            setComputedModelsCache(Cache);
-            setModelsWorkerLoader(() => new ModelsWorker(appNamespace()));
+            setReactivityConfig({
+                reportError: (error) => Errors.report(error),
+                computedModelsCache: Cache,
+                createModelsWorker: () => new ModelsWorker(appNamespace()),
+            });
 
             globalThis.__aerogelStorybook__ && resetReactiveState();
 

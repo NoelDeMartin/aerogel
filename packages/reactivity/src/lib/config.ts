@@ -15,22 +15,18 @@ export interface ModelsWorker {
     terminate(): void;
 }
 
-export function setErrorReporter(reportError: (error: unknown) => unknown): void {
-    config.reportError = reportError;
+export interface ReactivityConfig {
+    reportError: (error: unknown) => unknown;
+    computedModelsCache: ComputedModelsCache | null;
+    createModelsWorker: (() => ModelsWorker) | null;
+    indexedDBSnapshotsEnabled: boolean;
+    syncRefreshInterval: number;
 }
 
-export function setComputedModelsCache(cache: ComputedModelsCache): void {
-    config.computedModelsCache = cache;
+export function getReactivityConfig(): Readonly<ReactivityConfig> {
+    return { ...config };
 }
 
-export function setModelsWorkerLoader(createWorker: () => ModelsWorker): void {
-    config.createModelsWorker = createWorker;
-}
-
-export function setIndexedDBSnapshotsEnabled(enabled: boolean): void {
-    config.indexedDBSnapshotsEnabled = enabled;
-}
-
-export function setSyncRefreshInterval(milliseconds: number): void {
-    config.syncRefreshInterval = milliseconds;
+export function setReactivityConfig(options: Partial<ReactivityConfig>): void {
+    Object.assign(config, Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)));
 }

@@ -126,10 +126,21 @@ const { count: localChangesCount } = useLocalChanges();
 
 ## Configuration
 
-There are a couple of optional settings that you can configure when your application starts:
+You can read or update the reactivity configuration with `getReactivityConfig()` and `setReactivityConfig(options)` (which accepts partial options):
 
-- `setErrorReporter`: By default, errors that happen in the background (such as reading collections) are logged in the console. You can use this function to report them somewhere else.
-- `setComputedModelsCache`: Configures the cache used by the `cacheKey` option of `computedModels`. It's an object with async `get(key)` and `set(key, value)` methods, so you could implement it using IndexedDB or `localStorage`.
-- `setModelsWorkerLoader`: When using the `IndexedDBEngine`, large collections (more than 100 documents) can be read in a [Web Worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) to avoid blocking the UI. This function receives a factory that returns an object implementing the `ModelsWorker` interface.
-- `setIndexedDBSnapshotsEnabled`: When using the `IndexedDBEngine`, collections store a snapshot of their models next to each document, so that they can be loaded much faster next time without reading the documents (in exchange for using more storage). This is enabled by default, and disabling it removes existing snapshots.
-- `setSyncRefreshInterval`: Tracked collections are refreshed while a synchronization is running, as soon as it updates their documents. To avoid refreshing them once per document, updates are batched and applied every 100 milliseconds by default. Use this function to change that interval, in milliseconds. Any remaining updates are applied when the synchronization finishes.
+```ts
+import { setReactivityConfig } from '@aerogel/reactivity';
+
+setReactivityConfig({
+    reportError: (error) => myErrorReporter.report(error),
+    syncRefreshInterval: 200,
+});
+```
+
+Available options:
+
+- `reportError`: By default, errors that happen in the background (such as reading collections) are logged in the console. You can use this option to report them somewhere else.
+- `computedModelsCache`: Configures the cache used by the `cacheKey` option of `computedModels`. It's an object with async `get(key)` and `set(key, value)` methods, so you could implement it using IndexedDB or `localStorage`.
+- `createModelsWorker`: When using the `IndexedDBEngine`, large collections (more than 100 documents) can be read in a [Web Worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) to avoid blocking the UI. This option receives a factory that returns an object implementing the `ModelsWorker` interface.
+- `indexedDBSnapshotsEnabled`: When using the `IndexedDBEngine`, collections store a snapshot of their models next to each document, so that they can be loaded much faster next time without reading the documents (in exchange for using more storage). This is enabled by default, and disabling it removes existing snapshots.
+- `syncRefreshInterval`: Tracked collections are refreshed while a synchronization is running, as soon as it updates their documents. To avoid refreshing them once per document, updates are batched and applied every 100 milliseconds by default. Use this option to change that interval, in milliseconds. Any remaining updates are applied when the synchronization finishes.

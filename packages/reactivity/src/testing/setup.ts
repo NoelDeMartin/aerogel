@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { setComputedModelsCache } from '@aerogel/reactivity/lib/config';
+import { getReactivityConfig, setReactivityConfig } from '@aerogel/reactivity/lib/config';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
 import Chapter from '@aerogel/reactivity/testing/stubs/models/Chapter';
 import Item from '@aerogel/reactivity/testing/stubs/models/Item';
@@ -19,13 +19,16 @@ import {
 } from 'soukai-bis';
 import { beforeEach, vi } from 'vite-plus/test';
 
-setComputedModelsCache(TestingComputedModelsCache);
+setReactivityConfig({ computedModelsCache: TestingComputedModelsCache });
+
+const defaultConfig = getReactivityConfig();
 
 beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     resetModelListeners();
+    setReactivityConfig(defaultConfig);
     bootCoreModels({ reset: true });
     bootModels({ Book, Chapter, Item, Post, Shelf, Task, User }, { reset: true });
     setEngine(new InMemoryEngine());
