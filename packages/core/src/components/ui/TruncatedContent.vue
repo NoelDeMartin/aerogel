@@ -1,7 +1,7 @@
 <template>
     <div>
-        <div ref="contentRef" :class="renderedContentClasses" :style="collapsedStyle" @scroll="onContentScroll">
-            <div ref="innerRef">
+        <div ref="$contentRef" :class="renderedContentClasses" :style="collapsedStyle" @scroll="onContentScroll">
+            <div ref="$innerRef">
                 <slot />
             </div>
         </div>
@@ -26,7 +26,7 @@
 <script setup lang="ts">
 import { translateWithDefault } from '@aerogel/core/lang';
 import { classes } from '@aerogel/core/utils';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { CSSProperties, HTMLAttributes } from 'vue';
 import IconCheveronRight from '~icons/zondicons/cheveron-right';
 
@@ -55,8 +55,8 @@ const {
 const expanded = defineModel<boolean>('expanded', { default: false });
 const isOverflowing = ref(false);
 const hasMeasuredCollapsed = ref(false);
-const contentRef = ref<HTMLElement | null>(null);
-const innerRef = ref<HTMLElement | null>(null);
+const $content = useTemplateRef('$contentRef');
+const $inner = useTemplateRef('$innerRef');
 
 const resolvedShowMoreLabel = computed(() => showMoreLabel ?? translateWithDefault('ui.showMore', 'Show more'));
 const resolvedShowLessLabel = computed(() => showLessLabel ?? translateWithDefault('ui.showLess', 'Show less'));
@@ -117,8 +117,8 @@ function toggle() {
 }
 
 function measureOverflow() {
-    const el = contentRef.value;
-    const inner = innerRef.value;
+    const el = $content.value;
+    const inner = $inner.value;
 
     if (!el || !inner) {
         isOverflowing.value = false;
@@ -152,7 +152,7 @@ function onContentScroll(event: Event) {
     el.scrollTop = 0;
 
     nextTick(() => {
-        if (!contentRef.value) {
+        if (!$content.value) {
             return;
         }
 
@@ -165,7 +165,7 @@ function onContentScroll(event: Event) {
 }
 
 function onSelectionChange() {
-    const el = contentRef.value;
+    const el = $content.value;
 
     if (!el || expanded.value || !isOverflowing.value) {
         return;
@@ -193,7 +193,7 @@ function onSelectionChange() {
     expanded.value = true;
 
     nextTick(() => {
-        if (!contentRef.value) {
+        if (!$content.value) {
             return;
         }
 
@@ -217,12 +217,12 @@ onMounted(() => {
     if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(measureOverflow);
 
-        if (contentRef.value) {
-            resizeObserver.observe(contentRef.value);
+        if ($content.value) {
+            resizeObserver.observe($content.value);
         }
 
-        if (innerRef.value) {
-            resizeObserver.observe(innerRef.value);
+        if ($inner.value) {
+            resizeObserver.observe($inner.value);
         }
     }
 

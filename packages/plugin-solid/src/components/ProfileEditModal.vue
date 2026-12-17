@@ -37,7 +37,7 @@
                         </Button>
                     </div>
                 </div>
-                <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFileSelected" />
+                <input ref="$fileInputRef" type="file" accept="image/*" class="hidden" @change="onFileSelected" />
             </div>
             <Input
                 name="name"
@@ -70,7 +70,7 @@ import SolidAvatar from './SolidAvatar.vue';
 
 const { user } = defineProps<{ user: SolidUserProfile }>();
 const { close } = useModal();
-const $fileInput = useTemplateRef('fileInput');
+const $fileInput = useTemplateRef('$fileInputRef');
 const { loading: saving, run: save } = useLoading({ min: 0 });
 const avatar = ref<File | null | undefined>(undefined);
 const previewUrl = ref<string | null>(null);
