@@ -46,7 +46,14 @@ import {
     setEngine,
     setRemoteEngine,
 } from 'soukai-bis';
-import type { ContainerConstructor, Model, ModelConstructor, ModelWithUrl, TypeIndexRegistration } from 'soukai-bis';
+import type {
+    ContainerConstructor,
+    Model,
+    ModelConstructor,
+    ModelWithUrl,
+    SolidEngineConfig,
+    TypeIndexRegistration,
+} from 'soukai-bis';
 
 import Service, { DEFAULT_STATE } from './Solid.state';
 
@@ -100,6 +107,9 @@ export interface FindRegisteredContainersOptions<
 }
 
 export class SolidService extends Service {
+    public rateLimitsRetries: SolidEngineConfig['rateLimitsRetries'];
+    public rateLimitsMaxDelays: SolidEngineConfig['rateLimitsMaxDelays'];
+
     private _engine?: SolidEngine;
 
     public isLoggedIn(): this is {
@@ -125,6 +135,8 @@ export class SolidService extends Service {
     public requireEngine(): SolidEngine {
         return (this._engine ??= new SolidEngine({
             fetch: (...args: [RequestInfo]) => this.fetch(...args),
+            rateLimitsRetries: this.rateLimitsRetries,
+            rateLimitsMaxDelays: this.rateLimitsMaxDelays,
         }));
     }
 
@@ -737,7 +749,10 @@ export class SolidService extends Service {
     }
 
     private prepareEngines(): void {
-        const publicEngine = new SolidEngine();
+        const publicEngine = new SolidEngine({
+            rateLimitsRetries: this.rateLimitsRetries,
+            rateLimitsMaxDelays: this.rateLimitsMaxDelays,
+        });
 
         setRemoteEngine(publicEngine);
     }

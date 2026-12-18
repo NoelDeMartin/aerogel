@@ -25,7 +25,7 @@ import { setupSoukai } from '@aerogel/plugin-solid/utils/soukai';
 import ModelsWorker from '@aerogel/plugin-solid/workers/ModelsWorker';
 import { clearTrackedModels, resetReactiveState, setReactivityConfig } from '@aerogel/reactivity';
 import type { SolidUserProfile, SolidStore } from '@noeldemartin/solid-utils';
-import { ComputedAttributesCache, InMemoryEngine, IndexedDBEngine } from 'soukai-bis';
+import { ComputedAttributesCache, InMemoryEngine, IndexedDBEngine, type SolidEngineConfig } from 'soukai-bis';
 import appModels from 'virtual:aerogel-models';
 
 import { testingRuntime } from './testing';
@@ -47,7 +47,7 @@ export * from './services';
 export * from './testing';
 export * from './utils';
 
-export interface Options {
+export interface Options extends Pick<SolidEngineConfig, 'rateLimitsRetries' | 'rateLimitsMaxDelays'> {
     autoReconnect?: boolean;
     authenticators?: Record<string, Authenticator>;
     defaultAuthenticator?: AuthenticatorName | (() => AuthenticatorName);
@@ -96,6 +96,9 @@ export default function solid(options: Options = {}): Plugin {
                     options.onUserProfileLoaded?.(user, store);
                 });
             }
+
+            Solid.rateLimitsRetries = options.rateLimitsRetries;
+            Solid.rateLimitsMaxDelays = options.rateLimitsMaxDelays;
 
             Events.on('purge-storage', () => engine instanceof IndexedDBEngine && engine.clear());
             Events.on('purge-storage', () => clearTrackedModels());
