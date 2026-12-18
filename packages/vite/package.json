@@ -47,7 +47,8 @@
         "@noeldemartin/scripts": "catalog:",
         "@types/node": "catalog:",
         "memfs": "^4.80.0",
-        "publint": "catalog:"
+        "publint": "catalog:",
+        "vite": "catalog:"
     },
     "peerDependencies": {
         "vite": "*"
