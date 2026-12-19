@@ -61,13 +61,15 @@ export class BrowserService extends Service {
             return;
         }
 
+        const listener = () => this.setState({ supportsHover: media.matches });
         const media = globalThis.matchMedia(HOVER_MEDIA_QUERY);
 
-        media.addEventListener('change', () => this.setState({ supportsHover: media.matches }));
+        media.addEventListener('change', listener);
+        this.onDestroy(() => media.removeEventListener('change', listener));
     }
 
     private async watchWakeLock(): Promise<void> {
-        document.addEventListener('visibilitychange', () => {
+        const listener = () => {
             if (this.screenLockCount === 0) {
                 return;
             }
@@ -82,7 +84,10 @@ export class BrowserService extends Service {
 
                     break;
             }
-        });
+        };
+
+        document.addEventListener('visibilitychange', listener);
+        this.onDestroy(() => document.removeEventListener('visibilitychange', listener));
     }
 
     private acquireWakeLock(): void {

@@ -94,7 +94,6 @@ export class LocalFirstService extends Service {
     public maxExternalErrors?: number;
     private syncStartedAt: number | null = null;
     private setupScreenLockAcquired = false;
-    private stopListeningSync: (() => void) | null = null;
 
     public async setup(options: SetupOptions = {}): Promise<void> {
         this.setupDismissed = false;
@@ -205,11 +204,6 @@ export class LocalFirstService extends Service {
         Events.once('application-mounted', () => this.onApplicationMounted());
     }
 
-    protected override destroy(): void {
-        this.stopListeningSync?.();
-        this.stopListeningSync = null;
-    }
-
     protected async resolveConflict(conflict: SyncConflict): Promise<SyncConflictResolution> {
         const result = await this.conflictHandler?.(conflict);
 
@@ -316,13 +310,16 @@ export class LocalFirstService extends Service {
 
         this.localChangesCount = Sync.localChangesCount;
         this.syncSetupStatus = Sync.setupStatus;
-        this.stopListeningSync = Sync.listeners.add({
+
+        const stopListeningSync = Sync.listeners.add({
             onUpdated: ({ localChangesCount }) => {
                 if (localChangesCount !== undefined) {
                     this.localChangesCount = localChangesCount;
                 }
             },
         });
+
+        this.onDestroy(stopListeningSync);
     }
 
     protected async beforeLogout(): Promise<void> {

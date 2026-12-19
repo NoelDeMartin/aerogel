@@ -1,46 +1,35 @@
 import { PromisedValue } from '@noeldemartin/utils';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { BrowserService } from './Browser';
+import { HOVER_MEDIA_QUERY } from './Browser.state';
+import { destroyServices } from './registry';
+import { resetPiniaStore } from './store';
 
 describe('Browser', () => {
     let browser: BrowserService;
-    let release: ReturnType<typeof vi.fn<() => Promise<void>>>;
-    let request: ReturnType<typeof vi.fn<() => Promise<{ release(): Promise<void> }>>>;
+    let hoverMedia: EventTarget & { matches: boolean };
     let visibilityState: DocumentVisibilityState;
-    const hoverMedia = Object.assign(new EventTarget(), { matches: false });
+    let release: ReturnType<typeof vi.fn<() => Promise<void>>>;
+    let request: ReturnType<typeof vi.fn<(kind: string) => Promise<{ release(): Promise<void> }>>>;
 
-    beforeAll(async () => {
-        vi.stubGlobal('matchMedia', (query: string) => (query === '(hover: hover)' ? hoverMedia : null));
-
-        Object.defineProperty(navigator, 'wakeLock', {
-            configurable: true,
-            value: { request: vi.fn() },
-        });
-
-        browser = new BrowserService();
-
-        await browser.launch();
-    });
-
-    afterAll(() => {
-        vi.unstubAllGlobals();
-    });
-
-    beforeEach(() => {
+    beforeEach(async () => {
+        hoverMedia = Object.assign(new EventTarget(), { matches: false });
         visibilityState = 'visible';
         release = vi.fn(async () => {});
         request = vi.fn(async () => ({ release }));
 
+        vi.stubGlobal('matchMedia', (query: string) => (query === HOVER_MEDIA_QUERY ? hoverMedia : null));
+        vi.stubGlobal('navigator', { userAgent: navigator.userAgent, wakeLock: { request } });
         vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibilityState);
-        Object.defineProperty(navigator, 'wakeLock', {
-            configurable: true,
-            value: { request },
-        });
+
+        resetPiniaStore();
+        browser = new BrowserService();
+        await browser.launch();
     });
 
-    it('detects hover support and follows media query changes', () => {
-        // Assert
+    it('updates hover support when the media query changes', () => {
+        // Arrange
         expect(browser.supportsHover).toBe(false);
 
         // Act
@@ -49,151 +38,104 @@ describe('Browser', () => {
 
         // Assert
         expect(browser.supportsHover).toBe(true);
+    });
+
+    it('stops responding to hover events after teardown', async () => {
+        // Arrange
+        await destroyServices();
 
         // Act
-        hoverMedia.matches = false;
+        hoverMedia.matches = true;
         hoverMedia.dispatchEvent(new Event('change'));
 
         // Assert
         expect(browser.supportsHover).toBe(false);
     });
 
-    it('acquires and releases screen wake lock around an operation', async () => {
+    it('holds a screen wake lock during an operation and returns its result', async () => {
         // Act
-        const result = await browser.withScreenLock(async () => {
-            await Promise.resolve();
-
-            expect(request).toHaveBeenCalledTimes(1);
-            expect(request).toHaveBeenCalledWith('screen');
+        const result = await browser.withScreenLock(() => {
+            expect(request).toHaveBeenCalledExactlyOnceWith('screen');
             expect(release).not.toHaveBeenCalled();
 
             return 'done';
         });
 
-        await Promise.resolve();
-
         // Assert
         expect(result).toBe('done');
-        expect(release).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
     });
 
-    it('releases screen wake lock when an operation throws', async () => {
+    it('releases the screen wake lock when an operation rejects', async () => {
+        // Arrange
+        const error = new Error('operation failed');
+
         // Act & Assert
-        await expect(
-            browser.withScreenLock(async () => {
-                await Promise.resolve();
-
-                throw new Error('boom');
-            }),
-        ).rejects.toThrow('boom');
-
-        await Promise.resolve();
-
-        expect(request).toHaveBeenCalledTimes(1);
-        expect(release).toHaveBeenCalledTimes(1);
+        await expect(browser.withScreenLock(() => Promise.reject(error))).rejects.toBe(error);
+        await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
     });
 
-    it('keeps the screen wake lock active for nested and overlapping calls until all finish', async () => {
+    it('shares one screen wake lock across nested and overlapping operations', async () => {
         // Arrange
-        const first = new PromisedValue<void>();
-        const second = new PromisedValue<void>();
+        const finishFirst = new PromisedValue<void>();
+        const finishSecond = new PromisedValue<void>();
+        const first = browser.withScreenLock(() => browser.withScreenLock(() => finishFirst));
+        const second = browser.withScreenLock(() => finishSecond);
 
-        // Act - Start nested and overlapping locks
-        const firstLock = browser.withScreenLock(async () => {
-            await browser.withScreenLock(async () => {
-                await Promise.resolve();
-            });
+        // Act - Finish the first operation
+        finishFirst.resolve();
+        await first;
 
-            await first;
-        });
-        const secondLock = browser.withScreenLock(() => second);
-        await Promise.resolve();
-
-        // Assert
+        // Assert - The second operation still holds the lock
         expect(request).toHaveBeenCalledTimes(1);
         expect(release).not.toHaveBeenCalled();
 
-        // Act - Finish first lock
-        first.resolve();
-        await firstLock;
-        await Promise.resolve();
+        // Act - Finish the second operation
+        finishSecond.resolve();
+        await second;
 
-        // Assert - Still locked
-        expect(release).not.toHaveBeenCalled();
-
-        // Act - Finish second lock
-        second.resolve();
-        await secondLock;
-        await Promise.resolve();
-
-        // Assert - Released
-        expect(release).toHaveBeenCalledTimes(1);
+        // Assert - Both operations have finished
+        await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
     });
 
-    it('releases and re-acquires the wake lock on visibility changes while locked', async () => {
+    it('releases and reacquires the screen wake lock as visibility changes', async () => {
         // Arrange
-        const done = new PromisedValue<void>();
-        const lock = browser.withScreenLock(() => done);
-        await Promise.resolve();
+        browser.acquireScreenLock();
 
-        // Act - Hide document
-        visibilityState = 'hidden';
-        document.dispatchEvent(new Event('visibilitychange'));
-        await Promise.resolve();
+        // Act - Hide the document
+        changeVisibility('hidden');
 
-        // Assert
-        expect(release).toHaveBeenCalledTimes(1);
+        // Assert - The lock is released
+        await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
 
-        // Act - Show document again
-        visibilityState = 'visible';
-        document.dispatchEvent(new Event('visibilitychange'));
-        await Promise.resolve();
+        // Act - Show the document
+        changeVisibility('visible');
 
-        // Assert
+        // Assert - The lock is reacquired
         expect(request).toHaveBeenCalledTimes(2);
 
-        // Act - Finish operation
-        done.resolve();
-        await lock;
-        await Promise.resolve();
+        // Act - Release the screen lock
+        browser.releaseScreenLock();
 
-        // Assert
-        expect(release).toHaveBeenCalledTimes(2);
+        // Assert - The reacquired lock is released
+        await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(2));
     });
 
-    it('acquires and releases screen wake locks directly and ignores extra releases', async () => {
+    it('can acquire a screen wake lock after an extra release', async () => {
+        // Arrange
+        browser.releaseScreenLock();
+
         // Act
         browser.acquireScreenLock();
-        browser.acquireScreenLock();
-        await Promise.resolve();
+        browser.releaseScreenLock();
 
         // Assert
-        expect(request).toHaveBeenCalledTimes(1);
-
-        // Act
-        browser.releaseScreenLock();
-        await Promise.resolve();
-
-        // Assert
-        expect(release).not.toHaveBeenCalled();
-
-        // Act
-        browser.releaseScreenLock();
-        browser.releaseScreenLock();
-        await Promise.resolve();
-
-        // Assert
-        expect(release).toHaveBeenCalledTimes(1);
-
-        // Act - Subsequent acquire still works after extra release
-        browser.acquireScreenLock();
-        await Promise.resolve();
-
-        // Assert
-        expect(request).toHaveBeenCalledTimes(2);
-
-        // Cleanup
-        browser.releaseScreenLock();
-        await Promise.resolve();
+        expect(request).toHaveBeenCalledExactlyOnceWith('screen');
+        await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
     });
+
+    function changeVisibility(state: DocumentVisibilityState): void {
+        visibilityState = state;
+        document.dispatchEvent(new Event('visibilitychange'));
+    }
 });

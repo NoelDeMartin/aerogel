@@ -12,6 +12,7 @@ import {
     isEmpty,
     objectDeepClone,
     objectOnly,
+    silenced,
 } from '@noeldemartin/utils';
 import type { Constructor, Nullable } from '@noeldemartin/utils';
 import type { Store } from 'pinia';
@@ -51,6 +52,7 @@ export default class Service<
     private _computedStateKeys: Set<keyof State>;
     private _watchers: StateWatchers<Service, State>;
     private _store: Store<string, State, ComputedState, {}> | false;
+    private _cleanups: (() => unknown)[] = [];
 
     constructor() {
         super();
@@ -252,9 +254,13 @@ export default class Service<
         // Placeholder for overrides, don't place any functionality here.
     }
 
-    protected frameworkDestroy(): void {
-        this._launched = false;
+    protected async frameworkDestroy(): Promise<void> {
+        await Promise.all(this._cleanups.map((cleanup) => silenced(async () => cleanup())()));
+
         this._booted.reset();
+
+        this._launched = false;
+        this._cleanups = [];
     }
 
     protected destroy(): void {
@@ -282,5 +288,9 @@ export default class Service<
         }
 
         return this._store;
+    }
+
+    protected onDestroy(cleanup: () => unknown): void {
+        this._cleanups.push(cleanup);
     }
 }

@@ -10,12 +10,13 @@ export function registerService(service: Service<any, any, any>): void {
     services.add(service);
 }
 
-export function destroyServices(): void {
+export async function destroyServices(): Promise<void> {
     for (const service of services) {
         const invaded = invade(service, ['frameworkDestroy', 'destroy']);
 
         invaded.destroy();
-        invaded.frameworkDestroy();
+
+        await invaded.frameworkDestroy();
     }
 
     services.clear();

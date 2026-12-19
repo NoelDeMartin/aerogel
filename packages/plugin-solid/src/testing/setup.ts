@@ -28,13 +28,13 @@ beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.restoreAllMocks();
     Events.reset();
-    destroyServices();
     resetModelListeners();
     bootCoreModels({ reset: true });
     bootModels({ Gallery, User }, { reset: true });
     setEngine(new InMemoryEngine());
     setRemoteEngine(null);
 
+    await destroyServices();
     await Cache.clear();
     await NetworkCache.clear();
 });

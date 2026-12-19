@@ -9,18 +9,18 @@ vi.mock('dompurify', async () => {
     return { default: { sanitize: (html: string) => html } };
 });
 
-beforeEach(() => {
+beforeEach(async () => {
     Events.reset();
     FakeLocalStorage.reset();
     FakeLocalStorage.patchGlobal();
-
-    destroyServices();
 
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.stubGlobal('caches', new FakeCacheStorage());
 
     document.body.innerHTML = '';
+
+    await destroyServices();
 });
 
 enableAutoUnmount(afterEach);

@@ -37,7 +37,6 @@ beforeEach(async () => {
     Sync.reset();
     FakeServer.reset();
     FakeLocalStorage.reset();
-    destroyServices();
     resetPiniaStore();
     resetModelListeners();
     resetReactiveState();
@@ -46,5 +45,6 @@ beforeEach(async () => {
     setEngine(new InMemoryEngine());
     setRemoteEngine(new SolidEngine({ fetch: FakeServer.fetch }));
 
+    await destroyServices();
     await NetworkCache.clear();
 });

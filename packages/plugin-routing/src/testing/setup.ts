@@ -23,13 +23,14 @@ vi.mock('@aerogel/core', async () => {
     return original;
 });
 
-beforeEach(() => {
+beforeEach(async () => {
     Events.reset();
-    destroyServices();
     resetModelListeners();
     resetReactiveState();
     bootCoreModels({ reset: true });
     bootModels({ Book, Chapter, Post }, { reset: true });
     setEngine(new InMemoryEngine());
     setRemoteEngine(null);
+
+    await destroyServices();
 });

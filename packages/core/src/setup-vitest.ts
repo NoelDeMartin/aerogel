@@ -6,7 +6,7 @@ import { beforeEach, vi } from 'vite-plus/test';
 
 FakeLocalStorage.patchGlobal();
 
-beforeEach(() => {
+beforeEach(async () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 
@@ -14,6 +14,7 @@ beforeEach(() => {
     FakeLocalStorage.reset();
     FakeLocalStorage.patchGlobal();
 
-    destroyServices();
+    await destroyServices();
+
     resetServiceStores();
 });
