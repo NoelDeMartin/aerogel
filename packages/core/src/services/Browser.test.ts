@@ -20,7 +20,7 @@ describe('Browser', () => {
         request = vi.fn(async () => ({ release }));
 
         vi.stubGlobal('matchMedia', (query: string) => (query === HOVER_MEDIA_QUERY ? hoverMedia : null));
-        vi.stubGlobal('navigator', { userAgent: navigator.userAgent, wakeLock: { request } });
+        vi.stubGlobal('navigator', { userAgent: navigator.userAgent, onLine: true, wakeLock: { request } });
         vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibilityState);
 
         resetPiniaStore();
@@ -40,16 +40,35 @@ describe('Browser', () => {
         expect(browser.supportsHover).toBe(true);
     });
 
-    it('stops responding to hover events after teardown', async () => {
+    it('starts online and follows offline and online events', () => {
+        // Arrange
+        expect(browser.online).toBe(true);
+
+        // Act - Disconnect
+        globalThis.dispatchEvent(new Event('offline'));
+
+        // Assert - Disconnected
+        expect(browser.online).toBe(false);
+
+        // Act - Reconnect
+        globalThis.dispatchEvent(new Event('online'));
+
+        // Assert - Reconnected
+        expect(browser.online).toBe(true);
+    });
+
+    it('stops responding to hover and network events after teardown', async () => {
         // Arrange
         await destroyServices();
 
         // Act
         hoverMedia.matches = true;
         hoverMedia.dispatchEvent(new Event('change'));
+        globalThis.dispatchEvent(new Event('offline'));
 
         // Assert
         expect(browser.supportsHover).toBe(false);
+        expect(browser.online).toBe(true);
     });
 
     it('holds a screen wake lock during an operation and returns its result', async () => {

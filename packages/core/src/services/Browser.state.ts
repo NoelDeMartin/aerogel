@@ -7,6 +7,7 @@ export const HOVER_MEDIA_QUERY = '(hover: hover)';
 export default defineServiceState({
     name: 'browser',
     initialState: () => ({
+        online: false,
         supportsHover: globalThis.matchMedia?.(HOVER_MEDIA_QUERY).matches ?? true,
         supportsWakeLocking: hasNavigator && 'wakeLock' in navigator,
     }),
