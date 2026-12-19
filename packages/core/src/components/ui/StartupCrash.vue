@@ -1,6 +1,6 @@
 <template>
-    <div class="grid grow place-items-center">
-        <div class="flex flex-col items-center p-8">
+    <div class="grid grow grid-cols-1 place-items-center">
+        <div class="flex w-full max-w-xl flex-col items-center p-8">
             <slot name="icon">
                 <IconExclamationSolid class="size-20 text-red-600" />
             </slot>
@@ -36,6 +36,11 @@
                     {{ $td('startupCrash.debug', 'Toggle debugging') }}
                 </Button>
             </div>
+            <component
+                v-if="$ui.hasComponent('startup-crash-footer')"
+                :is="$ui.resolveComponent('startup-crash-footer')"
+                class="mt-4 max-w-full"
+            />
         </div>
     </div>
 </template>

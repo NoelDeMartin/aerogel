@@ -1,17 +1,26 @@
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
+import LocalFirstFake from '@aerogel/plugin-local-first/services/LocalFirst.fake';
 import {
     accountStoryArgTypes,
     accountStoryArgs,
     useAccountState,
     type AccountStoryArgs,
 } from '@aerogel/plugin-local-first/testing/storybook';
+import { SolidFake } from '@aerogel/plugin-solid';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
-import { SyncSetupStatuses, SyncStatuses } from 'soukai-bis';
+import { SyncJob, SyncSetupStatuses, SyncStatuses } from 'soukai-bis';
+import { onUnmounted, watch } from 'vue';
 
 import SyncSetup from './SyncSetup.vue';
 
-type StoryArgs = AccountStoryArgs & { customIcon: boolean };
+type StoryArgs = AccountStoryArgs & { customIcon: boolean; showProgress: boolean };
 type Story = StoryObj<typeof meta>;
+
+class StorySyncJob extends SyncJob {
+    public override get progress(): number {
+        return 0.6;
+    }
+}
 
 const meta: Meta<StoryArgs> = {
     title: 'Local First/SyncSetup',
@@ -24,6 +33,7 @@ const meta: Meta<StoryArgs> = {
             control: 'boolean',
             description: 'Replace the default icon using the `icon` slot, reading `$localFirst.setupStatus`.',
         },
+        showProgress: { control: 'boolean', description: 'Show the progress of a sync job during setup.' },
     },
     args: {
         ...accountStoryArgs,
@@ -31,10 +41,21 @@ const meta: Meta<StoryArgs> = {
         syncStatus: SyncStatuses.Online,
         syncReady: false,
         customIcon: false,
+        showProgress: false,
     },
     render: (args) => ({
         setup() {
             useAccountState(args);
+            watch(
+                () => args.showProgress,
+                (showProgress) => {
+                    LocalFirstFake.syncJob = showProgress
+                        ? new StorySyncJob({ userProfile: SolidFake.fakeProfile(args.userName), applicationModels: [] })
+                        : null;
+                },
+                { immediate: true },
+            );
+            onUnmounted(() => (LocalFirstFake.syncJob = null));
 
             return () => (
                 <div class="flex min-h-screen flex-col">
@@ -63,12 +84,24 @@ const ongoing = { setupOngoing: true, syncReady: true };
 
 export const SetupPending: Story = {};
 
+export const LongAccountName: Story = {
+    args: { userName: 'Alexandria Montgomery Fitzgerald with a very long Solid account name' },
+};
+
+export const UnnamedAccount: Story = {
+    args: { userName: '' },
+};
+
 export const SetupDismissed: Story = {
     args: { setupDismissed: true },
 };
 
 export const Syncing: Story = {
     args: { ...ongoing, syncStatus: SyncStatuses.Syncing, setupStatus: SyncSetupStatuses.Syncing },
+};
+
+export const SyncingWithProgress: Story = {
+    args: { ...Syncing.args, showProgress: true },
 };
 
 export const Pausing: Story = {

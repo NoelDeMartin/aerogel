@@ -49,6 +49,7 @@ export interface UIComponents {
     'prompt-modal': UIComponent<PromptModalProps, PromptModalExpose, PromptModalEmits>;
     'router-link': UIComponent;
     'startup-crash': UIComponent;
+    'startup-crash-footer': UIComponent;
     'sync-setup': UIComponent;
     toast: UIComponent<ToastProps, ToastExpose>;
 }

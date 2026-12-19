@@ -1,5 +1,8 @@
 <template>
-    <div v-if="$localFirst.setupOngoing || $localFirst.setupPending" class="grid grow place-items-center p-8">
+    <div
+        v-if="$localFirst.setupOngoing || $localFirst.setupPending"
+        class="grid grow grid-cols-1 place-items-center p-8"
+    >
         <div class="flex w-full max-w-md flex-col items-center gap-4 text-center">
             <slot name="icon" :ongoing="$localFirst.setupOngoing">
                 <IconCloudUpload class="text-primary-600 size-16" />
@@ -81,22 +84,22 @@
                     </span>
                 </Button>
             </template>
-            <Button
-                v-if="pausedStatuses.includes(status)"
-                variant="ghost"
-                size="small"
-                class="mt-4"
-                @click="$solid.logout()"
+            <div
+                v-if="$solid.user || showLogout"
+                class="mt-2 flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1"
             >
-                <IconLogout class="size-4" />
-                <span>
-                    {{
-                        $localFirst.ready
-                            ? $td('localFirst.logOut', 'Log out')
-                            : $td('localFirst.disconnect', 'Disconnect')
-                    }}
-                </span>
-            </Button>
+                <SolidAccountIdentity />
+                <Button v-if="showLogout" variant="ghost" size="small" @click="$solid.logout()">
+                    <IconLogout class="size-4" />
+                    <span>
+                        {{
+                            $localFirst.ready
+                                ? $td('localFirst.logOut', 'Log out')
+                                : $td('localFirst.disconnect', 'Disconnect')
+                        }}
+                    </span>
+                </Button>
+            </div>
         </div>
     </div>
     <slot v-else />
@@ -106,6 +109,7 @@
 import { Button, Markdown, ProgressBar } from '@aerogel/core';
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
 import type { LocalFirstSetupStatus } from '@aerogel/plugin-local-first/services/LocalFirst';
+import { SolidAccountIdentity } from '@aerogel/plugin-solid';
 import { computed } from 'vue';
 import IconCloudUpload from '~icons/ic/sharp-cloud-upload';
 import IconLogout from '~icons/material-symbols/logout-rounded';
@@ -124,4 +128,5 @@ defineSlots<{
 
 const error = computed(() => LocalFirst.setupError);
 const status = computed(() => LocalFirst.setupStatus);
+const showLogout = computed(() => pausedStatuses.includes(status.value));
 </script>

@@ -181,6 +181,9 @@ localFirst:
         restore: Restore
 
 solid:
+    account:
+        signedInAsLabel: Signed in as
+        disconnected: '(disconnected)'
     loginOngoing: Logging in...
     logIn:
         submit: Log in

@@ -7,7 +7,7 @@
                     class="text-[length:36cqw] font-semibold tracking-wider text-gray-500 dark:text-gray-400"
                     aria-hidden="true"
                 >
-                    {{ userInitials }}
+                    <span class="inline-block">{{ userInitials }}</span>
                 </span>
                 <IconAnonymous v-else class="size-3/5 text-gray-500 dark:text-gray-400" />
             </template>

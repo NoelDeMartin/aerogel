@@ -2,6 +2,7 @@ import {
     Cache,
     Errors,
     Events,
+    UI,
     appNamespace,
     bootServices,
     registerErrorHandler,
@@ -16,6 +17,7 @@ import {
 } from '@aerogel/plugin-solid/auth';
 import type { AuthenticatorName } from '@aerogel/plugin-solid/auth';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
+import SolidStartupCrashFooter from '@aerogel/plugin-solid/components/SolidStartupCrashFooter.vue';
 import { AuthenticationFailedError } from '@aerogel/plugin-solid/errors';
 import { services } from '@aerogel/plugin-solid/services';
 import Solid from '@aerogel/plugin-solid/services/Solid';
@@ -95,6 +97,10 @@ export default function solid(options: Options = {}): Plugin {
                 Events.on('solid:user-profile-loaded', ([user, store]) => {
                     options.onUserProfileLoaded?.(user, store);
                 });
+            }
+
+            if (!UI.hasComponent('startup-crash-footer')) {
+                UI.registerComponent('startup-crash-footer', SolidStartupCrashFooter);
             }
 
             Solid.rateLimitsRetries = options.rateLimitsRetries;
