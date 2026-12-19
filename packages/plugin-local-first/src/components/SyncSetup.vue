@@ -63,13 +63,8 @@
                     lang-key="localFirst.setup.ongoing.info"
                     lang-default="This may take a while, the application will be available once it's done."
                 />
-                <ProgressBar
-                    v-if="$localFirst.syncJob"
-                    :job="$localFirst.syncJob"
-                    filled-class="bg-green-500"
-                    class="max-w-xs"
-                />
-                <IconRefresh v-else class="size-6 animate-spin text-green-500" />
+                <ProgressBar v-if="$localFirst.syncJob" :job="$localFirst.syncJob" class="max-w-xs" />
+                <IconRefresh v-else class="text-primary-500 size-6 animate-spin" />
                 <Button
                     variant="secondary"
                     size="small"
