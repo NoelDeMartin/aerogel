@@ -1,4 +1,4 @@
-import { AppLayout, Events, bootstrapApplication, resetPiniaStore } from '@aerogel/core';
+import { AppLayout, Events, bootstrapApplication, destroyServices, resetPiniaStore } from '@aerogel/core';
 import type { AerogelApp } from '@aerogel/core';
 import { FakeSolidEngine } from '@aerogel/plugin-solid';
 import { setup as setupStorybook } from '@storybook/vue3-vite';
@@ -48,10 +48,13 @@ export const preview: Pick<Preview, 'decorators' | 'globalTypes' | 'initialGloba
 
 export function setup(aerogelInstance: AerogelApp): void {
     setupStorybook(async (vueInstance) => {
+        Events.reset();
+
         resetPiniaStore();
         bootCoreModels({ reset: true });
         setRemoteEngine(new FakeSolidEngine());
 
+        await destroyServices();
         await bootstrapApplication(vueInstance, aerogelInstance.options);
         await Events.emit('application-mounted');
     });
