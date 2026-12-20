@@ -1,12 +1,9 @@
 import { computedModel } from '@aerogel/reactivity/composables/computedModel';
-import { resetReactiveState } from '@aerogel/reactivity/lib/tracking';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vite-plus/test';
 import { nextTick, toRaw, watchEffect } from 'vue';
 
 describe('computedModel', () => {
-    beforeEach(() => resetReactiveState());
-
     it('Computes model instances', async () => {
         // Arrange
         let aliceUpdated = 0;

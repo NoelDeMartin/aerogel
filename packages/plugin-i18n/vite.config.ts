@@ -34,4 +34,7 @@ export default defineConfig({
             '@aerogel/plugin-i18n': fileURLToPath(new URL('./src/', import.meta.url)),
         },
     },
+    test: {
+        setupFiles: ['@aerogel/core/setup-vitest'],
+    },
 });

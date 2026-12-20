@@ -15,7 +15,10 @@
         "!src/**/*.stories.tsx"
     ],
     "type": "module",
-    "sideEffects": false,
+    "sideEffects": [
+        "./dist/setup-vitest.js",
+        "./src/setup-vitest.ts"
+    ],
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",

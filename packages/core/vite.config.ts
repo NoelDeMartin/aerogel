@@ -37,6 +37,16 @@ export default defineConfig({
     },
     test: {
         environment: 'happy-dom',
+        environmentOptions: {
+            happyDOM: {
+                settings: {
+                    navigation: {
+                        disableMainFrameNavigation: true,
+                        disableChildPageNavigation: true,
+                    },
+                },
+            },
+        },
         setupFiles: ['./src/testing/setup.ts'],
     },
 });

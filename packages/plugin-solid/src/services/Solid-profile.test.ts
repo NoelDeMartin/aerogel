@@ -28,14 +28,11 @@ describe('Solid profile', () => {
     let solid: SolidService;
 
     beforeEach(() => {
-        FakeServer.reset();
         vi.spyOn(globalThis, 'fetch').mockImplementation((...args) => FakeServer.fetch(...args));
 
         solid = new SolidService();
         solid.setState({
             session: { user: makeProfile(), loginUrl: webId, authenticator: new FakeAuthenticator() },
-            previousSession: null,
-            profiles: {},
         });
         setRemoteEngine(solid.requireEngine());
         vi.spyOn(solid, 'refreshUserProfile').mockResolvedValue(undefined);

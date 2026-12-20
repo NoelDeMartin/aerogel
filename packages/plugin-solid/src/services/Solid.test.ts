@@ -49,16 +49,7 @@ describe('Solid', () => {
 
     beforeEach(() => {
         solid = new SolidService();
-        solid.setState({
-            profiles: {},
-            staleProfiles: [],
-            previousSession: null,
-            session: null,
-            preferredAuthenticator: null,
-            loginStartupError: null,
-        });
 
-        vi.mocked(fetchLoginUserProfile).mockReset();
         history.replaceState(null, '', '/');
     });
 

@@ -15,7 +15,10 @@
         "!src/**/*.stories.tsx"
     ],
     "type": "module",
-    "sideEffects": false,
+    "sideEffects": [
+        "./dist/setup-vitest.js",
+        "./src/setup-vitest.ts"
+    ],
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
@@ -42,6 +45,7 @@
         "dompurify": "^3.2.4",
         "eruda": "^3.4.1",
         "eruda-indexeddb": "^0.1.1",
+        "fake-indexeddb": "catalog:",
         "marked": "^15.0.7",
         "pinia": "^2.1.6",
         "reka-ui": "^2.12.0",
@@ -54,7 +58,6 @@
         "@arethetypeswrong/cli": "catalog:",
         "@noeldemartin/scripts": "catalog:",
         "@vue/test-utils": "catalog:",
-        "fake-indexeddb": "catalog:",
         "happy-dom": "^20.10.1",
         "publint": "catalog:",
         "vitest": "catalog:",

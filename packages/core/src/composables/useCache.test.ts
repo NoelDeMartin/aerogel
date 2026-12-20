@@ -1,19 +1,12 @@
-import 'fake-indexeddb/auto';
 import Cache from '@aerogel/core/services/Cache';
 import { HOUR_MILLISECONDS, after } from '@noeldemartin/utils';
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 import { effectScope } from 'vue';
 import type { Ref } from 'vue';
 
 import { useCache } from './useCache';
 
 describe('useCache', () => {
-    beforeEach(async () => {
-        vi.useRealTimers();
-
-        await Cache.clear();
-    });
-
     it('reads cached values', async () => {
         // Arrange
         await Cache.set('foo', 'bar');

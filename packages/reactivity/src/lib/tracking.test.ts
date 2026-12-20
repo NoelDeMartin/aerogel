@@ -7,18 +7,15 @@ import {
     loadTrackedModels,
     loadTrackedSingletonModel,
     refreshTrackedModels,
-    resetReactiveState,
     trackModels,
 } from '@aerogel/reactivity/lib/tracking';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
 import { bootTestingSync } from '@aerogel/reactivity/testing/sync';
 import TestingComputedModelsCache from '@aerogel/reactivity/testing/TestingComputedModelsCache';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 
 describe('Tracking helpers', () => {
-    beforeEach(resetReactiveState);
-
     it('Loads tracked models on demand', async () => {
         // Arrange
         await User.create({ name: 'Alice', age: 23 });

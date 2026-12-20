@@ -1,6 +1,6 @@
 import { getTrackedModelsData, getTrackedUrls } from '@aerogel/reactivity/internals/tracking';
 import { setReactivityConfig } from '@aerogel/reactivity/lib/config';
-import { loadTrackedModels, resetReactiveState, trackModels } from '@aerogel/reactivity/lib/tracking';
+import { loadTrackedModels, trackModels } from '@aerogel/reactivity/lib/tracking';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
 import Chapter from '@aerogel/reactivity/testing/stubs/models/Chapter';
 import Item from '@aerogel/reactivity/testing/stubs/models/Item';
@@ -19,13 +19,9 @@ import {
     stopTrackingLocalChanges,
 } from 'soukai-bis';
 import type { SyncSession } from 'soukai-bis';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 
 describe('Sync', () => {
-    beforeEach(() => {
-        resetReactiveState();
-    });
-
     it('Discovers models in synced containers', async () => {
         // Act
         const session = await connectTestingSync([{ model: Post, registration: true }]);

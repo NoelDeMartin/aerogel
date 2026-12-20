@@ -1,7 +1,7 @@
 import ServiceBootError from '@aerogel/core/errors/ServiceBootError';
 import { translateWithDefault } from '@aerogel/core/lang/utils';
-import { Events } from '@aerogel/core/services';
 import App from '@aerogel/core/services/App';
+import Events from '@aerogel/core/services/Events';
 import UI from '@aerogel/core/ui/UI';
 import { JSError, facade, isDevelopment, isObject, isTesting, objectWithoutEmpty, toString } from '@noeldemartin/utils';
 import type Eruda from 'eruda';

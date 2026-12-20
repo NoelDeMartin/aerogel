@@ -1,3 +1,4 @@
+import '@noeldemartin/testing/setup-vitest';
 import File from '@aerogel/cli/lib/File';
 import FileMock from '@aerogel/cli/lib/File.mock';
 import Log from '@aerogel/cli/lib/Log';

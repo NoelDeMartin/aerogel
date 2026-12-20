@@ -1,16 +1,9 @@
-import 'fake-indexeddb/auto';
 import { HOUR_MILLISECONDS, PromisedValue, after } from '@noeldemartin/utils';
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import Cache from './Cache';
 
 describe('Cache', () => {
-    beforeEach(async () => {
-        vi.useRealTimers();
-
-        await Cache.clear();
-    });
-
     it('returns undefined when key is missing', async () => {
         // Act
         const value = await Cache.get<string>('missing');

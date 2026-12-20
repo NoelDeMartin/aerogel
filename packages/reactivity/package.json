@@ -14,7 +14,10 @@
         "!src/**/*.test.ts"
     ],
     "type": "module",
-    "sideEffects": false,
+    "sideEffects": [
+        "./dist/setup-vitest.js",
+        "./src/setup-vitest.ts"
+    ],
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
@@ -41,11 +44,19 @@
         "zod": "catalog:"
     },
     "peerDependencies": {
+        "@noeldemartin/testing": "*",
+        "fake-indexeddb": ">=6.0.0",
         "soukai-bis": "*",
         "vite-plus": "catalog:",
         "vue": "catalog:"
     },
     "peerDependenciesMeta": {
+        "@noeldemartin/testing": {
+            "optional": true
+        },
+        "fake-indexeddb": {
+            "optional": true
+        },
         "vite-plus": {
             "optional": true
         }

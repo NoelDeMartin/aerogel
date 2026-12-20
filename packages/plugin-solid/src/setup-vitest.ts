@@ -1,18 +1,18 @@
-import 'soukai-bis/patch-zod';
-import 'fake-indexeddb/auto';
+import 'soukai-bis/setup-vitest';
+import '@aerogel/core/setup-vitest';
 import { bootModels, setupAsyncContext } from '@aerogel/plugin-solid/utils/soukai';
-import { ComputedAttributesCache, InMemoryEngine, setEngine } from 'soukai-bis';
+import type { ModelsGlob } from '@aerogel/plugin-solid/utils/soukai';
 import { beforeAll, beforeEach } from 'vite-plus/test';
 
-beforeAll(async () => {
-    const { default: appModels } = await import('virtual:aerogel-models');
+let appModels: ModelsGlob;
 
-    setupAsyncContext();
-    bootModels(appModels);
+beforeAll(async () => {
+    const module = await import('virtual:aerogel-models');
+
+    appModels = module.default;
 });
 
-beforeEach(async () => {
-    setEngine(new InMemoryEngine());
-
-    await ComputedAttributesCache.clear();
+beforeEach(() => {
+    setupAsyncContext();
+    bootModels(appModels);
 });

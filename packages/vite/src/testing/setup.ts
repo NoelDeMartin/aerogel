@@ -1,3 +1,4 @@
+import '@noeldemartin/testing/setup-vitest';
 import { vi } from 'vite-plus/test';
 
 vi.mock('fs', async () => {

@@ -1,17 +1,15 @@
 import { computedModels } from '@aerogel/reactivity/composables/computedModels';
 import { useModels } from '@aerogel/reactivity/composables/useModels';
-import { getTrackedModels, loadTrackedModels, resetReactiveState, trackModels } from '@aerogel/reactivity/lib/tracking';
+import { getTrackedModels, loadTrackedModels, trackModels } from '@aerogel/reactivity/lib/tracking';
 import Post from '@aerogel/reactivity/testing/stubs/models/Post';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
 import TestingComputedModelsCache from '@aerogel/reactivity/testing/TestingComputedModelsCache';
 import { after, arrayGroupBy } from '@noeldemartin/utils';
 import type { SerializedModel } from 'soukai-bis';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { effectScope, nextTick, ref, toRaw, watchEffect } from 'vue';
 
 describe('computedModels', () => {
-    beforeEach(() => resetReactiveState());
-
     it('Computes model collections', async () => {
         // Arrange
         let reactiveAlice: User | undefined;

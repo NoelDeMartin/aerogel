@@ -19,8 +19,6 @@ describe('Tracking snapshots', () => {
     let engine: IndexedDBEngine;
 
     beforeEach(async () => {
-        resetReactiveState();
-
         engine = new IndexedDBEngine();
 
         await engine.clear();

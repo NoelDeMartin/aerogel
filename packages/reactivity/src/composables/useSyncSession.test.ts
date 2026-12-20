@@ -1,15 +1,12 @@
 import { useSyncSession } from '@aerogel/reactivity/composables/useSyncSession';
-import { resetReactiveState } from '@aerogel/reactivity/lib/tracking';
 import Post from '@aerogel/reactivity/testing/stubs/models/Post';
 import { bootTestingSync, connectTestingSync } from '@aerogel/reactivity/testing/sync';
 import { invade } from '@noeldemartin/utils';
 import { Sync, SyncStatuses } from 'soukai-bis';
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vite-plus/test';
 import { watchEffect } from 'vue';
 
 describe('useSyncSession', () => {
-    beforeEach(() => resetReactiveState());
-
     it('Follows sync sessions', async () => {
         // Arrange
         const session = useSyncSession();

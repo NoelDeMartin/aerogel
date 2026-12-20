@@ -1,17 +1,15 @@
 import { useModels } from '@aerogel/reactivity/composables/useModels';
 import { getTrackedModelsData } from '@aerogel/reactivity/internals/tracking';
-import { getTrackedModels, refreshTrackedModels, resetReactiveState } from '@aerogel/reactivity/lib/tracking';
+import { getTrackedModels, refreshTrackedModels } from '@aerogel/reactivity/lib/tracking';
 import Item from '@aerogel/reactivity/testing/stubs/models/Item';
 import Shelf from '@aerogel/reactivity/testing/stubs/models/Shelf';
 import Task from '@aerogel/reactivity/testing/stubs/models/Task';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
 import { after } from '@noeldemartin/utils';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick, ref, toRaw, watchEffect } from 'vue';
 
 describe('useModels', () => {
-    beforeEach(() => resetReactiveState());
-
     it('Loads model collections on demand', async () => {
         // Arrange
         await User.create({ name: 'Alice', age: 23 });
