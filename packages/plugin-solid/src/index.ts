@@ -66,7 +66,12 @@ export default function solid(options: Options = {}): Plugin {
             setupSoukai({ engine, namespace: appNamespace(), models: appModels });
             setReactivityConfig({
                 reportError: (error) => Errors.report(error),
-                computedModelsCache: Cache,
+                computedModelsCache: {
+                    get: (key) => Cache.get(key),
+                    set: (key, value) => Cache.set(key, value),
+                    onDeleted: (listener) => Cache.listeners.add({ onDeleted: listener }),
+                    onCleared: (listener) => Cache.listeners.add({ onCleared: listener }),
+                },
                 createModelsWorker: () => new ModelsWorker(appNamespace()),
             });
 
@@ -109,6 +114,7 @@ export default function solid(options: Options = {}): Plugin {
             Events.on('purge-storage', () => engine instanceof IndexedDBEngine && engine.clear());
             Events.on('purge-storage', () => clearTrackedModels());
             Events.on('clear-cache', () => engine.purgeMetadata());
+            Events.on('clear-cache', () => engine instanceof IndexedDBEngine && engine.clearSnapshots());
             Events.on('clear-cache', () => ComputedAttributesCache.clear());
             Events.on('clear-cache', () => Solid.setState({ profiles: {}, staleProfiles: [] }));
             Events.on('clear-cache', () => Solid.clearTypeIndexesCache());

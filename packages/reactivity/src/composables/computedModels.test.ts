@@ -7,7 +7,7 @@ import TestingComputedModelsCache from '@aerogel/reactivity/testing/TestingCompu
 import { after, arrayGroupBy } from '@noeldemartin/utils';
 import type { SerializedModel } from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { nextTick, ref, toRaw, watchEffect } from 'vue';
+import { effectScope, nextTick, ref, toRaw, watchEffect } from 'vue';
 
 describe('computedModels', () => {
     beforeEach(() => resetReactiveState());
@@ -280,5 +280,72 @@ describe('computedModels', () => {
 
         // Assert
         expect(toRaw(users.value?.[0])).toBe(getTrackedModels(User)[0]);
+    });
+
+    it('Clears in-memory cached values and pending writes when cache is cleared', async () => {
+        // Arrange - Restore cached value
+        await TestingComputedModelsCache.set('users', { count: 0 });
+
+        const ready = ref(false);
+        const { models: users } = useModels(User);
+        const stats = computedModels(User, () => (ready.value ? { count: users.value.length } : null), {
+            cacheKey: 'users',
+        });
+
+        await vi.waitFor(() => expect(stats.value).toEqual({ count: 0 }));
+
+        // Arrange - Schedule debounced save
+        await User.create({ name: 'Alice', age: 23 });
+        ready.value = true;
+        await vi.waitFor(() => expect(stats.value).toEqual({ count: 1 }));
+
+        ready.value = false;
+        await nextTick();
+
+        // Act
+        await TestingComputedModelsCache.clear();
+        await after(600);
+
+        // Assert
+        expect(stats.value).toBeNull();
+        expect(await TestingComputedModelsCache.get('users')).toBeUndefined();
+    });
+
+    it('Clears in-memory cached value only when its key is deleted', async () => {
+        // Arrange
+        await TestingComputedModelsCache.set('users', { count: 1 });
+        await TestingComputedModelsCache.set('other', { count: 2 });
+
+        const usersStats = computedModels(User, () => null as { count: number } | null, { cacheKey: 'users' });
+        const otherStats = computedModels(User, () => null as { count: number } | null, { cacheKey: 'other' });
+
+        await vi.waitFor(() => expect(usersStats.value).toEqual({ count: 1 }));
+        await vi.waitFor(() => expect(otherStats.value).toEqual({ count: 2 }));
+
+        // Act
+        await TestingComputedModelsCache.delete('users');
+
+        // Assert
+        expect(usersStats.value).toBeNull();
+        expect(otherStats.value).toEqual({ count: 2 });
+    });
+
+    it('Stops listening to cache clear after scope dispose', async () => {
+        // Arrange
+        await TestingComputedModelsCache.set('users', { count: 1 });
+
+        const scope = effectScope();
+        const stats = scope.run(() =>
+            computedModels(User, () => null as { count: number } | null, { cacheKey: 'users' }),
+        )!;
+
+        await vi.waitFor(() => expect(stats.value).toEqual({ count: 1 }));
+
+        // Act
+        scope.stop();
+        await TestingComputedModelsCache.clear();
+
+        // Assert
+        expect(stats.value).toEqual({ count: 1 });
     });
 });

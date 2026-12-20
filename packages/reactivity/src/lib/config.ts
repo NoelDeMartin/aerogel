@@ -4,6 +4,8 @@ import type { LoadAllOptions, Model, ModelConstructor, ModelWithUrl } from 'souk
 export interface ComputedModelsCache {
     get(key: string): Promise<unknown>;
     set(key: string, value: unknown): Promise<unknown>;
+    onDeleted(listener: (key: string) => unknown): () => void;
+    onCleared(listener: () => unknown): () => void;
 }
 
 export interface ModelsWorker {

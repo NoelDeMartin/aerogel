@@ -192,8 +192,6 @@ function reactiveComputedModels<T>(
     if (options.cacheKey) {
         const cache = config.computedModelsCache ?? fail<ComputedModelsCache>('Computed models cache is missing');
 
-        void restoreCachedValue<T>(cache, options.cacheKey).then((value) => value && (cachedValue.value ??= value));
-
         watchCachedValue(cache, options.cacheKey, reactiveModels, shallowModels, cachedValue);
     }
 
@@ -253,18 +251,15 @@ function serializeCachedValue(value: unknown): unknown {
     return mapNestedValues(value, isModel, (model) => ({ [SERIALIZED_MODEL_KEY]: toRaw(model).serialize() }));
 }
 
-function watchCachedValue(
+function watchCachedValue<T>(
     cache: ComputedModelsCache,
     key: string,
-    reactiveModels: ComputedRef<unknown>,
-    shallowModels: ComputedRef<unknown>,
-    cachedValue: Ref<{ value: unknown } | null>,
+    reactiveModels: ComputedRef<T>,
+    shallowModels: ComputedRef<T>,
+    cachedValue: Ref<{ value: T } | null>,
 ): void {
-    const stopListeners = onTrackedModelsCleared(() => {
-        saveValue.cancel();
+    let cleared = false;
 
-        cachedValue.value = null;
-    });
     const saveValue = debounce(async (value: unknown) => {
         try {
             await cache.set(key, serializeCachedValue(value));
@@ -272,6 +267,27 @@ function watchCachedValue(
             reportDevelopmentError(error, `Failed caching value '${key}'`);
         }
     }, 500);
+
+    const clearCachedValue = () => {
+        cleared = true;
+        saveValue.cancel();
+
+        cachedValue.value = null;
+    };
+
+    void restoreCachedValue<T>(cache, key).then((value) => {
+        if (cleared || !value) {
+            return;
+        }
+
+        cachedValue.value ??= value;
+    });
+
+    const stopListeners = [
+        onTrackedModelsCleared(clearCachedValue),
+        cache.onCleared(clearCachedValue),
+        cache.onDeleted((deletedKey) => deletedKey === key && clearCachedValue()),
+    ];
 
     watch(reactiveModels, (value) => {
         if (isNullable(shallowModels.value)) {
@@ -283,7 +299,7 @@ function watchCachedValue(
         saveValue(value);
     });
 
-    getCurrentScope() && onScopeDispose(stopListeners);
+    getCurrentScope() && onScopeDispose(() => stopListeners.forEach((stop) => stop()));
 }
 
 function toReactiveModels<T>(value: T, options: ComputedModelsOptions = {}): T {
