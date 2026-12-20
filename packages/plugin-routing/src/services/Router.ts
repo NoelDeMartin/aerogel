@@ -1,10 +1,10 @@
 import { App, Events, computedAsync } from '@aerogel/core';
 import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
-import { computedRouteParams } from '@aerogel/plugin-routing/utils/internal';
+import { computedRouteParams, isNotFoundRoute } from '@aerogel/plugin-routing/utils/internal';
 import { bindingNotFound } from '@aerogel/plugin-routing/utils/routes';
 import { resolveModelBinding } from '@aerogel/plugin-routing/utils/soukai';
 import { computedModel } from '@aerogel/reactivity';
-import { PromisedValue, Storage, facade, objectOnly, once, toError } from '@noeldemartin/utils';
+import { PromisedValue, Storage, facade, objectOnly, once, toError, urlParse, urlRoot } from '@noeldemartin/utils';
 import { isModelClass } from 'soukai-bis';
 import type { ModelConstructor } from 'soukai-bis';
 import { computed, ref, shallowRef, unref, watch } from 'vue';
@@ -13,6 +13,7 @@ import type {
     RouteLocationNormalized,
     RouteLocationNormalizedLoaded,
     RouteLocationRaw,
+    RouteLocationResolved,
     RouteParamValue,
     RouteParams,
     Router,
@@ -67,6 +68,27 @@ export class RouterService extends Service {
 
         router.beforeEach(once(() => this.handleStatic404Redirect()));
         router.beforeEach((to) => this.onEnterRoute(to));
+    }
+
+    public resolveAppRoute(url: string): RouteLocationResolved | null {
+        const router = this.router.value;
+
+        if (!router || typeof document === 'undefined' || urlRoot(url) !== document.location.origin) {
+            return null;
+        }
+
+        const { path = '', query, fragment } = urlParse(url) ?? {};
+        const base = router.options.history.base;
+
+        if (path !== base && !path.startsWith(`${base}/`)) {
+            return null;
+        }
+
+        const routePath = path.slice(base.length) || '/';
+        const destination = `${routePath}${query ? `?${query}` : ''}${fragment ? `#${fragment}` : ''}`;
+        const route = router.resolve(destination);
+
+        return route.matched.length === 0 || isNotFoundRoute(route) ? null : route;
     }
 
     protected override async boot(): Promise<void> {
