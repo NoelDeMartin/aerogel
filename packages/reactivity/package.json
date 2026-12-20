@@ -37,6 +37,7 @@
     },
     "devDependencies": {
         "@arethetypeswrong/core": "catalog:",
+        "@noeldemartin/testing": "catalog:",
         "fake-indexeddb": "catalog:",
         "publint": "catalog:",
         "soukai-bis": "catalog:",

@@ -40,6 +40,7 @@
         "@aerogel/vite": "workspace:*",
         "@arethetypeswrong/cli": "catalog:",
         "@noeldemartin/scripts": "catalog:",
+        "@noeldemartin/testing": "catalog:",
         "@storybook/vue3-vite": "catalog:",
         "@types/node": "catalog:",
         "fake-indexeddb": "catalog:",

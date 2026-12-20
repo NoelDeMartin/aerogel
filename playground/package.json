@@ -41,6 +41,7 @@
         "@aerogel/playwright": "workspace:*",
         "@aerogel/vite": "workspace:*",
         "@noeldemartin/scripts": "catalog:",
+        "@noeldemartin/testing": "catalog:",
         "@playwright/test": "^1.60.0",
         "@solid/community-server": "^7.1.3",
         "@types/node": "catalog:",

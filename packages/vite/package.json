@@ -45,6 +45,7 @@
     "devDependencies": {
         "@arethetypeswrong/core": "catalog:",
         "@noeldemartin/scripts": "catalog:",
+        "@noeldemartin/testing": "catalog:",
         "@types/node": "catalog:",
         "memfs": "^4.80.0",
         "publint": "catalog:",

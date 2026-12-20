@@ -30,6 +30,7 @@
         "@aerogel/cli": "workspace:*",
         "@aerogel/vite": "workspace:*",
         "@noeldemartin/scripts": "catalog:",
+        "@noeldemartin/testing": "catalog:",
         "@storybook/addon-docs": "catalog:",
         "@storybook/vue3-vite": "catalog:",
         "@types/node": "catalog:",

@@ -34,6 +34,7 @@
         "@aerogel/plugin-solid": "workspace:*",
         "@arethetypeswrong/core": "catalog:",
         "@noeldemartin/scripts": "catalog:",
+        "@noeldemartin/testing": "catalog:",
         "@playwright/test": "^1.60.0",
         "@rdfjs/types": "catalog:",
         "@types/node": "catalog:",
