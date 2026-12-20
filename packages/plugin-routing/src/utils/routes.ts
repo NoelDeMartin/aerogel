@@ -3,6 +3,7 @@ import NotFound from '@aerogel/plugin-routing/pages/NotFound.vue';
 import Router from '@aerogel/plugin-routing/services/Router';
 import type { RouteBindings } from '@aerogel/plugin-routing/services/Router';
 import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
+import { isNotFoundRoute } from '@aerogel/plugin-routing/utils/internal';
 import { memo } from '@noeldemartin/utils';
 import { computed, defineComponent, h, watchEffect } from 'vue';
 import type { Component, ConcreteComponent } from 'vue';
@@ -113,7 +114,7 @@ export function defineRouteBindings(bindings: RouteBindings): RouteBindings {
 export function defineRoutes(routes: AerogelRoute[]): RouteRecordRaw[] {
     const aerogelRoutes = routes.map(defineRoute);
 
-    if (!aerogelRoutes.some((route) => route.name === 'not-found' || route.name === '404')) {
+    if (!aerogelRoutes.some(isNotFoundRoute)) {
         aerogelRoutes.push(
             defineRoute({
                 name: 'not-found',

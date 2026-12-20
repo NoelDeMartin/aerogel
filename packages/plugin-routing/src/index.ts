@@ -1,11 +1,13 @@
-import { UI, bootServices, setMarkdownRouter } from '@aerogel/core';
+import { AutoLinking, UI, bootServices, setMarkdownRouter } from '@aerogel/core';
 import type { Plugin } from '@aerogel/core';
+import { urlParse, urlRoot } from '@noeldemartin/utils';
 import Aerogel from 'virtual:aerogel';
 import { RouterLink, createRouter, createWebHistory } from 'vue-router';
 import type { RouteRecordRaw } from 'vue-router';
 
 import Router from './services/Router';
 import type { RouteBindings } from './services/Router';
+import { isNotFoundRoute } from './utils/internal';
 
 const services = { $router: Router };
 
@@ -33,10 +35,8 @@ export default function routing(options: Options = {}): Plugin {
                 ...modules.map((module) => module.bindings),
                 options.bindings,
             );
-            const router = createRouter({
-                routes,
-                history: createWebHistory(options.basePath ?? Aerogel.basePath),
-            });
+            const history = createWebHistory(options.basePath ?? Aerogel.basePath);
+            const router = createRouter({ routes, history });
 
             if (!UI.hasComponent('router-link')) {
                 UI.registerComponent('router-link', RouterLink);
@@ -51,6 +51,28 @@ export default function routing(options: Options = {}): Plugin {
                 async visit(route) {
                     await router.push({ name: route });
                 },
+            });
+
+            AutoLinking.registerResolver('default', (url) => {
+                if (urlRoot(url) !== document.location.origin) {
+                    return null;
+                }
+
+                const { path = '', query, fragment } = urlParse(url) ?? {};
+
+                if (path !== history.base && !path.startsWith(`${history.base}/`)) {
+                    return null;
+                }
+
+                const routePath = path.slice(history.base.length) || '/';
+                const destination = `${routePath}${query ? `?${query}` : ''}${fragment ? `#${fragment}` : ''}`;
+                const route = router.resolve(destination);
+
+                if (route.matched.length === 0 || isNotFoundRoute(route)) {
+                    return null;
+                }
+
+                return () => router.push(destination);
             });
 
             await bootServices(app, services);

@@ -34,3 +34,7 @@ export function computedRouteParams(
         };
     }) as ComputedRef<Record<string, unknown>>;
 }
+
+export function isNotFoundRoute(route: { name?: unknown }): boolean {
+    return route.name === 'not-found' || route.name === '404';
+}

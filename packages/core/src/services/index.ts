@@ -6,6 +6,7 @@ import type { App as AppInstance } from 'vue';
 
 import App from './App';
 import AppFake from './App.fake';
+import AutoLinking from './AutoLinking';
 import Browser from './Browser';
 import Cache from './Cache';
 import Events from './Events';
@@ -18,6 +19,7 @@ import { getPiniaStore } from './store';
 
 export * from './App';
 export * from './App.fake';
+export * from './AutoLinking';
 export * from './Browser';
 export * from './Cache';
 export * from './Events';
@@ -28,10 +30,11 @@ export * from './Service';
 export * from './store';
 export * from './utils';
 
-export { App, AppFake, Browser, Cache, Events, Keyboard, NetworkCache, Storage, Service };
+export { App, AppFake, AutoLinking, Browser, Cache, Events, Keyboard, NetworkCache, Storage, Service };
 
 const defaultServices = {
     $app: App,
+    $autoLinking: AutoLinking,
     $browser: Browser,
     $cache: Cache,
     $events: Events,
