@@ -51,23 +51,16 @@ export class EventsService extends Service {
     }
 
     public on<Event extends EventWithoutPayload>(event: Event, listener: () => unknown): () => void;
-    public on<Event extends EventWithoutPayload>(event: Event, priority: EventListenerPriority, listener: () => unknown): () => void; // prettier-ignore
     public on<Event extends EventWithoutPayload>(event: Event, options: Partial<EventListenerOptions>, listener: () => unknown): () => void; // prettier-ignore
     public on<Event extends EventWithPayload>(event: Event, listener: EventListener<EventsPayload[Event]>): () => void; // prettier-ignore
-    public on<Event extends EventWithPayload>(event: Event, priority: EventListenerPriority, listener: EventListener<EventsPayload[Event]>): () => void; // prettier-ignore
     public on<Event extends EventWithPayload>(event: Event, options: Partial<EventListenerOptions>, listener: EventListener<EventsPayload[Event]>): () => void; // prettier-ignore
 
     public on(
         event: string,
-        optionsOrListener: Partial<EventListenerOptions> | EventListenerPriority | EventListener,
+        optionsOrListener: Partial<EventListenerOptions> | EventListener,
         listener?: EventListener,
     ): () => void {
-        const options =
-            typeof optionsOrListener === 'function'
-                ? {}
-                : typeof optionsOrListener === 'number'
-                  ? { priority: optionsOrListener }
-                  : optionsOrListener;
+        const options = typeof optionsOrListener === 'function' ? {} : optionsOrListener;
         const handler = typeof optionsOrListener === 'function' ? optionsOrListener : (listener as EventListener);
 
         this.registerListener(event, options, handler);
