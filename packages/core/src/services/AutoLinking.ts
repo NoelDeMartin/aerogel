@@ -15,6 +15,7 @@ export class AutoLinkingService extends Service {
         const resolverNames = typeof resolvers === 'string' ? [resolvers] : resolvers;
         const matchingResolvers = objectEntries(this.resolvers)
             .filter(([name]) => !resolverNames || resolverNames.includes(String(name)))
+            .sort(([a], [b]) => Number(a === 'default') - Number(b === 'default'))
             .map(([, resolver]) => resolver);
 
         for (const resolver of matchingResolvers) {

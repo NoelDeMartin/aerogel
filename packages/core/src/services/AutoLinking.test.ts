@@ -5,6 +5,32 @@ import { AutoLinkingService } from './AutoLinking';
 describe('AutoLinking', () => {
     const url = 'https://example.com/list';
 
+    it('tries app resolvers before an earlier fallback and uses the fallback on a miss', () => {
+        // Arrange
+        const autoLinking = new AutoLinkingService();
+        const appHandler = vi.fn();
+        const fallbackHandler = vi.fn();
+        const fallback = vi.fn(() => fallbackHandler);
+        const otherUrl = 'https://example.com/other';
+
+        autoLinking.registerResolver('default', fallback);
+        autoLinking.registerResolver('lists', (link) => (link === url ? appHandler : null));
+
+        // Act
+        const appMatch = autoLinking.captureLink(url);
+        const fallbacksAfterAppMatch = fallback.mock.calls.length;
+        const fallbackMatch = autoLinking.captureLink(otherUrl);
+        const explicitDefault = autoLinking.captureLink(url, 'default');
+        const listsOnlyMiss = autoLinking.captureLink(otherUrl, 'lists');
+
+        // Assert
+        expect(appMatch).toBe(appHandler);
+        expect(fallbacksAfterAppMatch).toBe(0);
+        expect(fallbackMatch).toBe(fallbackHandler);
+        expect(explicitDefault).toBe(fallbackHandler);
+        expect(listsOnlyMiss).toBeNull();
+    });
+
     it('skips missing handlers and returns the first matching handler', () => {
         // Arrange
         const autoLinking = new AutoLinkingService();
