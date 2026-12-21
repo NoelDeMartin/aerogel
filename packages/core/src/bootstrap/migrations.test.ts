@@ -208,6 +208,11 @@ describe('Migrations', () => {
         expect(skippedLoader).not.toHaveBeenCalled();
         expect(beforeBootLoader).toHaveBeenCalledOnce();
         expect(afterBootLoader).toHaveBeenCalledOnce();
-        expect(executed).toEqual(['lazy:pre-install', 'inline:pre-install', 'lazy:post-install', 'inline:post-install']);
+        expect(executed).toEqual([
+            'lazy:pre-install',
+            'inline:pre-install',
+            'lazy:post-install',
+            'inline:post-install',
+        ]);
     });
 });
