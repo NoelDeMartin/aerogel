@@ -1,7 +1,8 @@
-import { HOUR_MILLISECONDS, PromisedValue, after } from '@noeldemartin/utils';
+import { DAY_MILLISECONDS, HOUR_MILLISECONDS, PromisedValue, WEEK_MILLISECONDS, after } from '@noeldemartin/utils';
 import { describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import Cache from './Cache';
+import Events from './Events';
 
 describe('Cache', () => {
     it('returns undefined when key is missing', async () => {
@@ -239,6 +240,87 @@ describe('Cache', () => {
         // Assert
         expect(await getPromise).toEqual('stale-result');
         expect(await Cache.get('foo')).toBeUndefined();
+    });
+
+    it('stores expiration dates for values with maxAge', async () => {
+        // Arrange
+        useFakeDate();
+
+        // Act
+        await Cache.get('fresh', { refresh: () => 'value', maxAge: HOUR_MILLISECONDS });
+        await Cache.get('swr', { refresh: () => 'value', maxAge: HOUR_MILLISECONDS, staleWhileRevalidate: true });
+        await Cache.get('forever', { refresh: () => 'value' });
+        await Cache.set('manual', 'value', { maxAge: DAY_MILLISECONDS });
+
+        // Assert
+        const now = Date.now();
+
+        expect((await Cache.getEntry('fresh'))?.expiresAt).toEqual(new Date(now + HOUR_MILLISECONDS));
+        expect((await Cache.getEntry('swr'))?.expiresAt).toEqual(new Date(now + HOUR_MILLISECONDS + WEEK_MILLISECONDS));
+        expect((await Cache.getEntry('forever'))?.expiresAt).toBeUndefined();
+        expect((await Cache.getEntry('manual'))?.expiresAt).toEqual(new Date(now + DAY_MILLISECONDS));
+    });
+
+    it('prunes expired entries', async () => {
+        // Arrange
+        useFakeDate();
+
+        const listener = vi.fn();
+
+        Events.on('prune-cache', listener);
+
+        await Cache.set('expired', 'value', { maxAge: HOUR_MILLISECONDS });
+        await Cache.set('fresh', 'value', { maxAge: DAY_MILLISECONDS });
+        await Cache.set('forever', 'value');
+
+        vi.advanceTimersByTime(HOUR_MILLISECONDS);
+
+        // Act
+        await Cache.prune();
+
+        // Assert
+        expect(await Cache.get('expired')).toBeUndefined();
+        expect(await Cache.get('fresh')).toEqual('value');
+        expect(await Cache.get('forever')).toEqual('value');
+        expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it('prunes at most once a day', async () => {
+        // Arrange
+        useFakeDate();
+
+        const listener = vi.fn();
+
+        Events.on('prune-cache', listener);
+
+        // Act
+        const results = [await Cache.pruneIfNeeded(), await Cache.pruneIfNeeded()];
+
+        vi.advanceTimersByTime(DAY_MILLISECONDS);
+
+        results.push(await Cache.pruneIfNeeded());
+
+        // Assert
+        expect(results).toEqual([true, false, true]);
+        expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not notify listeners about the prune marker', async () => {
+        // Arrange
+        const onUpdated = vi.fn();
+        const onDeleted = vi.fn();
+
+        useFakeDate();
+        Cache.listeners.add({ onUpdated, onDeleted });
+
+        // Act
+        await Cache.pruneIfNeeded();
+        vi.advanceTimersByTime(DAY_MILLISECONDS);
+        await Cache.pruneIfNeeded();
+
+        // Assert
+        expect(onUpdated).not.toHaveBeenCalled();
+        expect(onDeleted).not.toHaveBeenCalled();
     });
 
     function useFakeDate(): void {

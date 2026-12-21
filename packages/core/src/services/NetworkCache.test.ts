@@ -1,3 +1,4 @@
+import { DAY_MILLISECONDS } from '@noeldemartin/utils';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import Events from './Events';
@@ -88,5 +89,32 @@ describe('NetworkCache', () => {
 
         // Assert
         expect(await networkCache.get(url)).toBeNull();
+    });
+
+    it('prunes old responses', async () => {
+        // Arrange
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+
+        const oldUrl = 'https://alice.example/old.png';
+        const recentUrl = 'https://alice.example/recent.png';
+        const legacyUrl = 'https://alice.example/legacy.png';
+
+        await networkCache.store(oldUrl, new Response('old'));
+
+        const [cacheName] = await caches.keys();
+
+        vi.advanceTimersByTime(20 * DAY_MILLISECONDS);
+        await networkCache.store(recentUrl, new Response('recent'));
+        await (await caches.open(cacheName ?? '')).put(legacyUrl, new Response('legacy'));
+        vi.advanceTimersByTime(10 * DAY_MILLISECONDS);
+
+        // Act
+        await Events.emit('prune-cache');
+
+        // Assert
+        expect(await networkCache.get(oldUrl)).toBeNull();
+        expect(await networkCache.get(legacyUrl)).toBeNull();
+        expect(await (await networkCache.get(recentUrl))?.text()).toEqual('recent');
     });
 });

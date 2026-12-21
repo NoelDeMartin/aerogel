@@ -1,5 +1,6 @@
 import {
     App,
+    Cache,
     Errors,
     Events,
     NetworkCache,
@@ -32,6 +33,8 @@ import type { ProfileUpdates } from '@aerogel/plugin-solid/utils/profile';
 import { SolidDocumentPermissions, fetchLoginUserProfile } from '@noeldemartin/solid-utils';
 import type { CompleteSolidUserProfile, Fetch, SolidStore, SolidUserProfile } from '@noeldemartin/solid-utils';
 import {
+    DAY_MILLISECONDS,
+    WEEK_MILLISECONDS,
     after,
     arrayFilter,
     arrayUnique,
@@ -74,6 +77,9 @@ import type {
 } from 'soukai-bis';
 
 import Service, { DEFAULT_STATE } from './Solid.state';
+
+const PROFILE_MAX_AGE = DAY_MILLISECONDS;
+const PROFILE_RETENTION = WEEK_MILLISECONDS;
 
 type RestoreOutcome =
     | { kind: 'none' }
@@ -217,34 +223,24 @@ export class SolidService extends Service {
     public async getUserProfile(url: string, options?: UserProfileOptions): Promise<SolidUserProfile | null>;
 
     public async getUserProfile(url: string, options: UserProfileOptions = {}): Promise<SolidUserProfile | null> {
-        let profileStore: SolidStore | null = null;
         const shallow = options.shallow ?? false;
         const authenticatedFetch = options.fetch ?? this.authenticator?.getAuthenticatedFetch();
         const markStale = options.markStale ?? !authenticatedFetch;
-        const cachedProfile = this.profiles[url];
+        const memoryProfile = this.profiles[url];
+        const cached = memoryProfile ? { profile: memoryProfile, stale: false } : await this.readCachedProfile(url);
+        const cachedProfile = cached.profile && (shallow || !cached.profile.shallow) ? cached.profile : null;
         const userProfile =
-            (cachedProfile && (shallow || !cachedProfile.shallow) ? cachedProfile : null) ??
-            (await tap(
-                await fetchLoginUserProfile(url, {
-                    fetch: authenticatedFetch ?? this.fetch,
-                    required: options.required ?? false,
-                    shallow,
-                    onLoaded(store) {
-                        profileStore = store;
-                    },
-                }),
-                async (profile) => {
-                    if (!profile) {
-                        return;
-                    }
+            cachedProfile && !cached.stale
+                ? cachedProfile
+                : await this.fetchUserProfileOrFallback(
+                      url,
+                      { fetch: authenticatedFetch ?? this.fetch, required: options.required ?? false, shallow },
+                      cachedProfile,
+                  );
 
-                    if (profileStore) {
-                        await Events.emit('solid:user-profile-loaded', [profile, profileStore]);
-                    }
-
-                    this.rememberProfile(profile);
-                },
-            ));
+        if (userProfile && userProfile === cachedProfile && !memoryProfile) {
+            this.setState({ profiles: { ...this.profiles, [url]: userProfile } });
+        }
 
         if (userProfile && markStale) {
             this.setState({ staleProfiles: arrayUnique(this.staleProfiles.concat([userProfile.webId])) });
@@ -261,6 +257,16 @@ export class SolidService extends Service {
             },
             staleProfiles: arrayWithout(this.staleProfiles, profile.webId),
         });
+
+        this.cacheProfile(profile);
+    }
+
+    public async forgetProfile(webId: string): Promise<void> {
+        this.setState({ profiles: objectWithout(this.profiles, [webId]) });
+
+        await Cache.delete(this.profileCacheKey(webId)).catch((error) =>
+            Errors.reportDevelopmentError(error, `Could not delete '${webId}' profile from cache`),
+        );
     }
 
     public async refreshUserProfile(): Promise<void> {
@@ -268,7 +274,7 @@ export class SolidService extends Service {
             return;
         }
 
-        this.setState({ profiles: objectWithout(this.profiles, [this.user.webId]) });
+        await this.forgetProfile(this.user.webId);
         this.clearTypeIndexesCache();
 
         const user = await this.requireUserProfile(this.user.webId);
@@ -1142,6 +1148,10 @@ export class SolidService extends Service {
         return getAuthenticator(name) ?? getAuthenticator('default') ?? null;
     }
 
+    private profileCacheKey(webId: string): string {
+        return `solid:profile:${webId}`;
+    }
+
     private typeIndexesCacheKey(webId: string, visibility: TypeIndexRegistration): string {
         return `${webId}-${visibility}TypeIndexes`;
     }
@@ -1177,6 +1187,65 @@ export class SolidService extends Service {
 
             this.rememberProfile(user);
         });
+    }
+
+    private async fetchUserProfile(
+        url: string,
+        options: { fetch: Fetch; required: boolean; shallow: boolean },
+    ): Promise<SolidUserProfile | null> {
+        let profileStore: SolidStore | null = null;
+        const profile = await fetchLoginUserProfile(url, {
+            ...options,
+            onLoaded(store) {
+                profileStore = store;
+            },
+        });
+
+        if (!profile) {
+            return null;
+        }
+
+        if (profileStore) {
+            await Events.emit('solid:user-profile-loaded', [profile, profileStore]);
+        }
+
+        this.rememberProfile(profile);
+
+        return profile;
+    }
+
+    private async fetchUserProfileOrFallback(
+        url: string,
+        options: { fetch: Fetch; required: boolean; shallow: boolean },
+        fallback: SolidUserProfile | null,
+    ): Promise<SolidUserProfile | null> {
+        try {
+            return (await this.fetchUserProfile(url, options)) ?? fallback;
+        } catch (error) {
+            if (!fallback) {
+                throw error;
+            }
+
+            Errors.reportDevelopmentError(error, `Could not refresh '${url}' profile, using cached profile`);
+
+            return fallback;
+        }
+    }
+
+    private async readCachedProfile(webId: string): Promise<{ profile?: SolidUserProfile; stale: boolean }> {
+        const entry = await silenced(Cache.getEntry<SolidUserProfile>(this.profileCacheKey(webId)));
+
+        if (!entry) {
+            return { stale: false };
+        }
+
+        return { profile: entry.value, stale: Cache.isStale(entry, PROFILE_MAX_AGE) };
+    }
+
+    private cacheProfile(profile: SolidUserProfile): void {
+        Cache.set(this.profileCacheKey(profile.webId), profile, { maxAge: PROFILE_RETENTION }).catch((error) =>
+            Errors.reportDevelopmentError(error, `Could not cache '${profile.webId}' profile`),
+        );
     }
 
     private async confirmLogout(force: boolean): Promise<[boolean, { wipeLocalData?: boolean }]> {

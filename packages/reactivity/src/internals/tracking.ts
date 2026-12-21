@@ -281,7 +281,15 @@ async function hydrateSnapshots<T extends Model>(
     const documentsModels = await Promise.all(
         Object.entries(snapshots).map(async ([documentUrl, documentSnapshots]) => {
             try {
-                return await Promise.all(documentSnapshots.map((snapshot) => modelClass.hydrate(snapshot)));
+                const models = await Promise.all(documentSnapshots.map((snapshot) => modelClass.hydrate(snapshot)));
+
+                if (models.some(hasUnloadedDocumentComputedAttributes)) {
+                    failedDocumentUrls.push(documentUrl);
+
+                    return [];
+                }
+
+                return models;
             } catch (error) {
                 reportDevelopmentError(error, `Failed hydrating ${modelClass.modelName} snapshot from ${documentUrl}`);
                 failedDocumentUrls.push(documentUrl);

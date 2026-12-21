@@ -28,7 +28,7 @@ export interface PendingSolidLogin {
 
 export default defineServiceState({
     name: 'solid',
-    persist: ['autoReconnect', 'dismissed', 'previousSession', 'pendingLogin', 'profiles', 'staleProfiles'],
+    persist: ['autoReconnect', 'dismissed', 'previousSession', 'pendingLogin', 'staleProfiles'],
     initialState: () => ({
         autoReconnect: DEFAULT_STATE.autoReconnect,
         dismissed: false,

@@ -1,4 +1,4 @@
-import { App, Errors, Events, UI } from '@aerogel/core';
+import { App, Cache, Errors, Events, UI, appNamespace } from '@aerogel/core';
 import { registerAuthenticator, registerAuthenticators } from '@aerogel/plugin-solid/auth';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
 import FakeAuthenticator from '@aerogel/plugin-solid/auth/authenticators/FakeAuthenticator';
@@ -6,7 +6,7 @@ import { clearResumeAttempt } from '@aerogel/plugin-solid/auth/session/resume';
 import { fullProfile, shallowProfile, webId } from '@aerogel/plugin-solid/services/testing/fixtures/profiles';
 import { SolidDocumentPermissions, fetchLoginUserProfile } from '@noeldemartin/solid-utils';
 import type { CompleteSolidUserProfile, SolidUserProfile } from '@noeldemartin/solid-utils';
-import { PromisedValue } from '@noeldemartin/utils';
+import { DAY_MILLISECONDS, PromisedValue, Storage, after } from '@noeldemartin/utils';
 import { Container, SolidEngine, TypeIndex } from 'soukai-bis';
 import type { ModelWithUrl } from 'soukai-bis';
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
@@ -84,6 +84,92 @@ describe('Solid', () => {
 
         // Assert
         expect(solid.staleProfiles).toEqual([webId]);
+    });
+
+    it('caches profiles', async () => {
+        // Arrange
+        vi.mocked(fetchLoginUserProfile).mockResolvedValue(shallowProfile);
+
+        // Act
+        await solid.getUserProfile(webId, { shallow: true });
+        await after();
+
+        // Assert
+        const cachedEntry = await Cache.getEntry<SolidUserProfile>(`solid:profile:${webId}`);
+
+        expect(cachedEntry?.value).toEqual(shallowProfile);
+        expect(cachedEntry?.expiresAt).toBeInstanceOf(Date);
+        expect(Storage.get<object>(`${appNamespace()}:solid`) ?? {}).not.toHaveProperty('profiles');
+    });
+
+    it('reads profiles from the cache', async () => {
+        // Arrange
+        await Cache.set(`solid:profile:${webId}`, fullProfile);
+
+        // Act
+        const profile = await solid.getUserProfile(webId);
+
+        // Assert
+        expect(profile).toEqual(fullProfile);
+        expect(solid.profiles[webId]).toEqual(fullProfile);
+        expect(fetchLoginUserProfile).not.toHaveBeenCalled();
+    });
+
+    it('refreshes stale profiles from the cache', async () => {
+        // Arrange
+        const updatedProfile = { ...fullProfile, name: 'Alicia' };
+
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.mocked(fetchLoginUserProfile).mockResolvedValue(updatedProfile);
+
+        await Cache.set(`solid:profile:${webId}`, fullProfile);
+        vi.advanceTimersByTime(DAY_MILLISECONDS);
+
+        // Act
+        const profile = await solid.getUserProfile(webId);
+
+        // Assert
+        expect(profile).toEqual(updatedProfile);
+        expect(solid.profiles[webId]).toEqual(updatedProfile);
+    });
+
+    it('uses stale profiles from the cache when they cannot be refreshed', async () => {
+        // Arrange
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.mocked(fetchLoginUserProfile).mockRejectedValue(new Error('Offline'));
+
+        await Cache.set(`solid:profile:${webId}`, fullProfile);
+        vi.advanceTimersByTime(DAY_MILLISECONDS);
+
+        // Act
+        const profile = await solid.requireUserProfile(webId);
+
+        // Assert
+        expect(profile).toEqual(fullProfile);
+        expect(solid.profiles[webId]).toEqual(fullProfile);
+    });
+
+    it('refreshes cached user profiles', async () => {
+        // Arrange
+        const updatedProfile = { ...fullProfile, name: 'Alicia' };
+
+        vi.mocked(fetchLoginUserProfile).mockResolvedValue(updatedProfile);
+
+        await Cache.set(`solid:profile:${webId}`, fullProfile);
+
+        solid.setState({
+            status: 'connected',
+            profiles: { [webId]: fullProfile },
+            session: { user: fullProfile, loginUrl: webId, authenticator: new FakeAuthenticator() },
+        });
+
+        // Act
+        await solid.refreshUserProfile();
+
+        // Assert
+        expect(fetchLoginUserProfile).toHaveBeenCalledTimes(1);
+        expect(solid.user).toEqual(updatedProfile);
+        expect(solid.profiles[webId]).toEqual(updatedProfile);
     });
 
     it('emits before-logout while logged in and forgets stored session', async () => {

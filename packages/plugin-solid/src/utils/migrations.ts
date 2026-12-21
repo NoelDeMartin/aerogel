@@ -1,5 +1,5 @@
 import { appNamespace } from '@aerogel/core';
-import { Storage } from '@noeldemartin/utils';
+import { Storage, objectWithout } from '@noeldemartin/utils';
 
 interface LegacyPreviousSession {
     profile?: {
@@ -9,6 +9,17 @@ interface LegacyPreviousSession {
     authenticator?: unknown;
     loginUrl?: unknown;
     error?: unknown;
+}
+
+export function migrateSolidProfilesStorage(): void {
+    const key = `${appNamespace()}:solid`;
+    const persisted = Storage.get<Record<string, unknown>>(key);
+
+    if (!persisted || typeof persisted !== 'object' || !('profiles' in persisted)) {
+        return;
+    }
+
+    Storage.set(key, objectWithout(persisted, ['profiles']));
 }
 
 export function migrateSolidPersistedState(): void {

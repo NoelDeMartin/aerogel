@@ -1,7 +1,10 @@
 import Events from '@aerogel/core/services/Events';
 import Service from '@aerogel/core/services/Service';
 import { appNamespace } from '@aerogel/core/utils/app';
-import { facade, silenced } from '@noeldemartin/utils';
+import { MONTH_MILLISECONDS, facade, silenced } from '@noeldemartin/utils';
+
+const CACHED_AT_HEADER = 'X-Aerogel-Cached-At';
+const MAX_AGE = MONTH_MILLISECONDS;
 
 export class NetworkCacheService extends Service {
     private cache?: Promise<Cache | null> = undefined;
@@ -23,7 +26,7 @@ export class NetworkCacheService extends Service {
             return;
         }
 
-        await silenced(cache.put(url, response));
+        await silenced(async () => cache.put(url, this.withCachedAtHeader(response)))();
     }
 
     public async replace(url: string, response: Response): Promise<void> {
@@ -39,7 +42,7 @@ export class NetworkCacheService extends Service {
             return;
         }
 
-        await silenced(cache.put(url, response));
+        await silenced(async () => cache.put(url, this.withCachedAtHeader(response)))();
     }
 
     public async delete(url: string): Promise<void> {
@@ -50,6 +53,30 @@ export class NetworkCacheService extends Service {
         }
 
         await silenced(cache.delete(url));
+    }
+
+    public async prune(): Promise<void> {
+        const cache = await this.open();
+        const requests = cache && (await silenced(cache.keys()));
+
+        if (!cache || !requests) {
+            return;
+        }
+
+        const now = Date.now();
+
+        await Promise.all(
+            requests.map(async (request) => {
+                const response = await silenced(cache.match(request));
+                const cachedAt = Number(response?.headers.get(CACHED_AT_HEADER) ?? NaN);
+
+                if (response && !isNaN(cachedAt) && now - cachedAt < MAX_AGE) {
+                    return;
+                }
+
+                await silenced(cache.delete(request));
+            }),
+        );
     }
 
     public async clear(): Promise<void> {
@@ -64,6 +91,7 @@ export class NetworkCacheService extends Service {
 
     protected override async boot(): Promise<void> {
         Events.on('clear-cache', () => this.clear());
+        Events.on('prune-cache', () => this.prune());
         Events.on('purge-storage', () => this.clear());
     }
 
@@ -77,6 +105,14 @@ export class NetworkCacheService extends Service {
         }
 
         return (this.cache ??= caches.open(this.getCacheName()).catch(() => null));
+    }
+
+    private withCachedAtHeader(response: Response): Response {
+        const headers = new Headers(response.headers);
+
+        headers.set(CACHED_AT_HEADER, Date.now().toString());
+
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
 }
 

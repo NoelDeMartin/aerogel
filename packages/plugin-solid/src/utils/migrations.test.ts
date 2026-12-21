@@ -1,9 +1,9 @@
 import { appNamespace } from '@aerogel/core';
-import { migrateSolidPersistedState } from '@aerogel/plugin-solid/utils/migrations';
+import { migrateSolidPersistedState, migrateSolidProfilesStorage } from '@aerogel/plugin-solid/utils/migrations';
 import { Storage } from '@noeldemartin/utils';
 import { describe, expect, it } from 'vite-plus/test';
 
-describe('migrateSolidPersistedState', () => {
+describe('Solid migrations', () => {
     const key = `${appNamespace()}:solid`;
     const fullProfile = {
         webId: 'https://alice.example/profile/card#me',
@@ -116,5 +116,20 @@ describe('migrateSolidPersistedState', () => {
         migrateSolidPersistedState();
 
         expect(Storage.has(key)).toBe(false);
+    });
+
+    it('removes persisted profiles', () => {
+        // Arrange
+        Storage.set(key, {
+            autoReconnect: true,
+            profiles: { [fullProfile.webId]: fullProfile },
+            staleProfiles: [],
+        });
+
+        // Act
+        migrateSolidProfilesStorage();
+
+        // Assert
+        expect(Storage.get(key)).toEqual({ autoReconnect: true, staleProfiles: [] });
     });
 });

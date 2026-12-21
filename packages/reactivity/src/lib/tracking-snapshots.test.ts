@@ -2,11 +2,15 @@ import { setReactivityConfig } from '@aerogel/reactivity/lib/config';
 import type { ModelsWorker } from '@aerogel/reactivity/lib/config';
 import { getTrackedModels, loadTrackedModels, resetReactiveState } from '@aerogel/reactivity/lib/tracking';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
+import Item from '@aerogel/reactivity/testing/stubs/models/Item';
+import Shelf from '@aerogel/reactivity/testing/stubs/models/Shelf';
 import Task from '@aerogel/reactivity/testing/stubs/models/Task';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
 import { connectTestingSync } from '@aerogel/reactivity/testing/sync';
-import { invade, urlRoute } from '@noeldemartin/utils';
+import { invade, objectWithout, urlParentDirectory, urlRoute } from '@noeldemartin/utils';
+import type { SerializedModel } from 'soukai-bis';
 import {
+    ComputedAttributesCache,
     DocumentNotFoundError,
     IndexedDBEngine,
     getModelSnapshotKey,
@@ -78,6 +82,45 @@ describe('Tracking snapshots', () => {
                 .map((user) => user.name)
                 .sort(),
         ).toEqual(['Alice', 'Bob']);
+    });
+
+    it('Loads documents when snapshot computed attributes are missing from the cache', async () => {
+        // Arrange
+        const shelf = await Shelf.create({ name: 'Books' });
+
+        await Item.create({ name: 'Dune', shelfUrl: shelf.url });
+
+        const writeSnapshots = vi.spyOn(engine, 'writeSnapshots');
+
+        await loadTrackedModels(Shelf);
+        await vi.waitFor(() => expect(writeSnapshots).toHaveBeenCalledTimes(1));
+
+        const snapshotKey = getModelSnapshotKey(Shelf);
+        const shelfDocumentUrl = shelf.requireDocumentUrl();
+        const { snapshots } = await engine.readSnapshots(snapshotKey, urlParentDirectory(shelfDocumentUrl) ?? '');
+        const snapshot = snapshots[shelfDocumentUrl] as SerializedModel[];
+
+        await engine.writeSnapshots(snapshotKey, [
+            {
+                document: await engine.readDocument(shelfDocumentUrl),
+                data: snapshot.map((model) => ({
+                    ...model,
+                    nodes: model.nodes.map((node) => objectWithout(node, ['computed'])),
+                })),
+            },
+        ]);
+        await ComputedAttributesCache.clear();
+
+        resetReactiveState();
+
+        const readDocument = vi.spyOn(engine, 'readDocument');
+
+        // Act
+        await loadTrackedModels(Shelf);
+
+        // Assert
+        expect(readDocument).toHaveBeenCalledWith(shelfDocumentUrl);
+        expect(getTrackedModels(Shelf)[0]?.itemCount.value).toEqual(1);
     });
 
     it('Clears existing snapshots once and skips snapshot reads/writes when disabled', async () => {
