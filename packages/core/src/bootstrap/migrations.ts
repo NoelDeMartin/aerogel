@@ -12,30 +12,110 @@ function compareMigrationFileNames(a: string, b: string): number {
     return aIsModule ? -1 : 1;
 }
 
+function isMigrationDefinition(value: unknown): value is UpgradeMigrationDefinition {
+    return (
+        typeof value === 'object' && value !== null && typeof (value as UpgradeMigrationDefinition).run === 'function'
+    );
+}
+
+function isLazyMigration(value: unknown): value is LazyUpgradeMigration {
+    return typeof value === 'object' && value !== null && typeof (value as LazyUpgradeMigration).load === 'function';
+}
+
+function normalizeMigration(migration: UpgradeMigration): UpgradeMigrationDefinition {
+    return typeof migration === 'function' ? { run: migration, phase: 'post-install' } : migration;
+}
+
+async function resolveMigration(
+    migration: UpgradeMigration | LazyUpgradeMigration,
+): Promise<UpgradeMigrationDefinition> {
+    return isLazyMigration(migration) ? migration.load() : normalizeMigration(migration);
+}
+
+async function loadMigrationModule(
+    fileName: string,
+    loader: () => Promise<unknown>,
+): Promise<UpgradeMigrationDefinition> {
+    const module = (await loader()) as { default?: unknown } | undefined;
+    const migration = module?.default;
+
+    if (typeof migration === 'function') {
+        return normalizeMigration(migration as UpgradeMigrationFunction);
+    }
+
+    if (isMigrationDefinition(migration)) {
+        return migration;
+    }
+
+    throw new Error(`Migration file '${fileName}' must export a migration as default`);
+}
+
+/**
+ * When a migration runs during bootstrap:
+ *
+ * - `pre-install`: after the core plugins and services (Storage, Cache, Events, etc.) have booted, but before the
+ *   application installs: app and module services, user plugins and `options.install()`. Use it to migrate persisted
+ *   state that those read when they boot.
+ * - `post-install`: once the whole application is installed, right before the `upgrade` event.
+ */
+export type UpgradeMigrationPhase = 'pre-install' | 'post-install';
+
 export interface UpgradeEvent {
     previousVersion: string;
     version: string;
 }
 
-export type UpgradeMigration = (event: UpgradeEvent) => unknown;
+export type UpgradeMigrationFunction = (event: UpgradeEvent) => unknown;
+
+export interface UpgradeMigrationOptions {
+    phase?: UpgradeMigrationPhase;
+}
+
+export interface UpgradeMigrationDefinition {
+    run: UpgradeMigrationFunction;
+    phase: UpgradeMigrationPhase;
+}
+
+export interface LazyUpgradeMigration {
+    load(): Promise<UpgradeMigrationDefinition>;
+}
+
+export type UpgradeMigration = UpgradeMigrationFunction | UpgradeMigrationDefinition;
 export type UpgradeMigrations = Record<string, UpgradeMigration>;
+export type ResolvableUpgradeMigrations = Record<string, UpgradeMigration | LazyUpgradeMigration>;
 export type UpgradeMigrationModules = Record<string, () => Promise<unknown>>;
 
 export interface RunMigrationsOptions extends CompareVersionsOptions {
+    phase?: UpgradeMigrationPhase;
     resumeFrom?: string | null;
     onVersionMigrated?: (version: string) => unknown;
 }
 
-export function defineMigration(migration: UpgradeMigration): UpgradeMigration {
-    return migration;
+/**
+ * Defines a migration that runs once the application is upgraded to (or past) the version it is registered with.
+ *
+ * Migrations must be idempotent: if a later migration fails, the upgrade is not completed and is retried on the next
+ * boot, so a migration that already ran may run again. This is especially likely with `pre-install` migrations, given
+ * that every `post-install` migration of the same upgrade runs after them.
+ *
+ * @param options.phase When the migration runs during bootstrap, `post-install` by default (see UpgradeMigrationPhase).
+ */
+export function defineMigration(
+    migration: UpgradeMigrationFunction,
+    options: UpgradeMigrationOptions = {},
+): UpgradeMigrationDefinition {
+    return {
+        run: migration,
+        phase: options.phase ?? 'post-install',
+    };
 }
 
 export function defineMigrations<T extends UpgradeMigrations>(migrations: T): T {
     return migrations;
 }
 
-export function resolveMigrationModules(modules: UpgradeMigrationModules): UpgradeMigrations[] {
-    const migrations: UpgradeMigrations[] = [];
+export function resolveMigrationModules(modules: UpgradeMigrationModules): ResolvableUpgradeMigrations[] {
+    const migrations: ResolvableUpgradeMigrations[] = [];
 
     for (const fileName of arraySorted(Object.keys(modules), compareMigrationFileNames)) {
         const version = stringMatch<2>(fileName, /.*\/migrations\/v?(.+)\.ts$/)?.[1];
@@ -45,16 +125,10 @@ export function resolveMigrationModules(modules: UpgradeMigrationModules): Upgra
             continue;
         }
 
+        let loadedMigration: Promise<UpgradeMigrationDefinition> | null = null;
+
         migrations.push({
-            [version]: async (event) => {
-                const loaded = (await loader()) as { default?: unknown } | undefined;
-
-                if (typeof loaded?.default !== 'function') {
-                    throw new Error(`Migration file '${fileName}' must export a migration function as default`);
-                }
-
-                await (loaded.default as UpgradeMigration)(event);
-            },
+            [version]: { load: () => (loadedMigration ??= loadMigrationModule(fileName, loader)) },
         });
     }
 
@@ -75,20 +149,30 @@ export function shouldRunMigration(
 
 export async function runMigrations(
     event: UpgradeEvent,
-    migrations: UpgradeMigrations | UpgradeMigrations[],
+    migrations: ResolvableUpgradeMigrations | ResolvableUpgradeMigrations[],
     options: RunMigrationsOptions = {},
 ): Promise<void> {
-    const { resumeFrom, onVersionMigrated, ...compareOptions } = options;
+    const { phase, resumeFrom, onVersionMigrated, ...compareOptions } = options;
     const entries = (Array.isArray(migrations) ? migrations : [migrations]).flatMap((map) => Object.entries(map));
-    const pending = entries
+    const pendingEntries = entries
         .filter(([targetVersion]) => shouldRunMigration(event, targetVersion, compareOptions))
         .filter(([targetVersion]) => !resumeFrom || compareVersions(targetVersion, resumeFrom, compareOptions) > 0)
         .sort(([a], [b]) => compareVersions(a, b, compareOptions));
 
-    for (const [index, [targetVersion, migration]] of pending.entries()) {
-        await migration(event);
+    const phaseMigrations: [string, UpgradeMigrationDefinition][] = [];
 
-        const nextVersion = pending[index + 1]?.[0];
+    for (const [targetVersion, migration] of pendingEntries) {
+        const definition = await resolveMigration(migration);
+
+        if (!phase || definition.phase === phase) {
+            phaseMigrations.push([targetVersion, definition]);
+        }
+    }
+
+    for (const [index, [targetVersion, migration]] of phaseMigrations.entries()) {
+        await migration.run(event);
+
+        const nextVersion = phaseMigrations[index + 1]?.[0];
 
         if (nextVersion === undefined || compareVersions(nextVersion, targetVersion, compareOptions) !== 0) {
             await onVersionMigrated?.(targetVersion);

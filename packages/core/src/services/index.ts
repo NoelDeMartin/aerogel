@@ -1,3 +1,4 @@
+import type { AerogelOptions } from '@aerogel/core/bootstrap/options';
 import { definePlugin } from '@aerogel/core/plugins';
 import type { AppSetting } from '@aerogel/core/utils/settings';
 import { isDevelopment, isTesting } from '@noeldemartin/utils';
@@ -71,18 +72,21 @@ export function registerFakeService<T extends object>(service: Facade<T>, fake: 
     service.setInstance(fake.reset());
 }
 
+export async function bootAppServices(app: AppInstance, options: AerogelOptions): Promise<void> {
+    const moduleServices = (options.modules ?? []).reduce(
+        (allServices, module) => Object.assign(allServices, module.services),
+        {} as Record<string, Service>,
+    );
+
+    await bootServices(app, {
+        ...moduleServices,
+        ...options.services,
+    });
+}
+
 export default definePlugin({
     async install(app, options) {
         const modules = options.modules ?? [];
-        const moduleServices = modules.reduce(
-            (allServices, module) => Object.assign(allServices, module.services),
-            {} as Record<string, Service>,
-        );
-        const services = {
-            ...defaultServices,
-            ...moduleServices,
-            ...options.services,
-        };
 
         app.use(getPiniaStore());
         settings.forEach((setting) => App.addSetting(setting));
@@ -93,7 +97,7 @@ export default definePlugin({
             App.setSettingsFullscreenOnMobile(options.settingsFullscreenOnMobile);
         }
 
-        await bootServices(app, services);
+        await bootServices(app, defaultServices);
     },
 });
 

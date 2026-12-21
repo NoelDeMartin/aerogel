@@ -8,7 +8,7 @@ export function definePlugin<T extends Plugin>(plugin: T): T {
     return plugin;
 }
 
-export async function installPlugins(plugins: Plugin[], ...args: Parameters<Plugin['install']>): Promise<void> {
+export function registerPlugins(plugins: Plugin[]): void {
     App.setState(
         'plugins',
         plugins.reduce(
@@ -22,7 +22,9 @@ export async function installPlugins(plugins: Plugin[], ...args: Parameters<Plug
             {} as Record<string, Plugin>,
         ),
     );
+}
 
+export async function installPlugins(plugins: Plugin[], ...args: Parameters<Plugin['install']>): Promise<void> {
     // oxlint-disable-next-line typescript/await-thenable
     await Promise.all(plugins.map((plugin) => plugin.install(...args)) ?? []);
 }

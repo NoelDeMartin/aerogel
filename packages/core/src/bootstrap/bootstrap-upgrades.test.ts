@@ -539,6 +539,129 @@ describe('Aerogel upgrades', () => {
         expect(versionedService.ran).toEqual(['1.1.0', '1.2.0']);
     });
 
+    it('Runs pre-install migrations before user plugins and app services hydrate', async () => {
+        // Arrange
+        const rootComponent = mock<Component>();
+        const timeline: string[] = [];
+        let serviceSawMigratedValue: unknown;
+        let pluginSawMigratedValue: unknown;
+
+        await bootstrap(rootComponent);
+        Storage.set('plugin:persisted', { legacyKey: 'old-value' });
+        await resetForReboot('1.2.0');
+
+        class AppStateService extends Service {
+            protected override async boot(): Promise<void> {
+                serviceSawMigratedValue = Storage.get('plugin:persisted');
+                timeline.push('service-boot');
+            }
+        }
+
+        const userPlugin = definePlugin({
+            name: 'custom-plugin',
+            install() {
+                pluginSawMigratedValue = Storage.get('plugin:persisted');
+                timeline.push('plugin-install');
+            },
+        });
+
+        virtualMigrations['/src/migrations/1.1.0.ts'] = async () => ({
+            default: defineMigration(
+                () => {
+                    const current = Storage.get<{ legacyKey?: string }>('plugin:persisted');
+
+                    if (current?.legacyKey) {
+                        Storage.set('plugin:persisted', { newKey: current.legacyKey });
+                    }
+
+                    timeline.push('pre-install:1.1.0');
+                },
+                { phase: 'pre-install' },
+            ),
+        });
+        virtualMigrations['/src/migrations/1.2.0.ts'] = async () => ({
+            default: defineMigration(() => {
+                timeline.push('post-install:1.2.0');
+            }),
+        });
+
+        // Act
+        await bootstrap(rootComponent, {
+            plugins: [userPlugin],
+            services: { $appState: facade(AppStateService) },
+            install() {
+                timeline.push('options-install');
+            },
+        });
+
+        // Assert
+        expect(serviceSawMigratedValue).toEqual({ newKey: 'old-value' });
+        expect(pluginSawMigratedValue).toEqual({ newKey: 'old-value' });
+        expect(timeline[0]).toBe('pre-install:1.1.0');
+        expect(timeline.slice(1, 3)).toEqual(expect.arrayContaining(['service-boot', 'plugin-install']));
+        expect(timeline.slice(3)).toEqual(['options-install', 'post-install:1.2.0']);
+        expect(App.lastVersion).toBe('1.2.0');
+        expect(App.plugin('custom-plugin')).toEqual(userPlugin);
+    });
+
+    it('Reports pre-install migration errors, skips post-install upgrades, and retries on next boot', async () => {
+        // Arrange
+        const rootComponent = mock<Component>();
+        const error = new Error('Pre-boot migration failed');
+        const report = vi.spyOn(Errors.requireInstance(), 'report').mockResolvedValue();
+        const afterBootMigration = vi.fn();
+        const upgradeListener = vi.fn();
+        const readyListener = vi.fn();
+        let failing = true;
+
+        const migrations = defineMigrations({
+            '1.1.0': defineMigration(
+                () => {
+                    if (failing) {
+                        throw error;
+                    }
+                },
+                { phase: 'pre-install' },
+            ),
+            '1.2.0': afterBootMigration,
+        });
+
+        await bootstrap(rootComponent);
+        await resetForReboot('1.2.0');
+
+        // Act - First boot (fails in pre-install)
+        await bootstrap(rootComponent, {
+            migrations,
+            install() {
+                Events.on('upgrade', upgradeListener);
+                Events.on('application-ready', readyListener);
+            },
+        });
+
+        // Assert - First boot
+        expect(report).toHaveBeenCalledOnce();
+        expect(report).toHaveBeenCalledWith(error);
+        expect(afterBootMigration).not.toHaveBeenCalled();
+        expect(upgradeListener).not.toHaveBeenCalled();
+        expect(readyListener).toHaveBeenCalledOnce();
+        expect(App.lastVersion).toBe('1.0.0');
+
+        // Act - Retry
+        failing = false;
+        await resetForReboot('1.2.0');
+        await bootstrap(rootComponent, {
+            migrations,
+            install() {
+                Events.on('upgrade', upgradeListener);
+            },
+        });
+
+        // Assert - Retry
+        expect(afterBootMigration).toHaveBeenCalledOnce();
+        expect(upgradeListener).toHaveBeenCalledOnce();
+        expect(App.lastVersion).toBe('1.2.0');
+    });
+
     function appStorageKey(): string {
         return `${appNamespace()}:app`;
     }

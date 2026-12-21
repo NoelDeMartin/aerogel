@@ -171,7 +171,43 @@ describe('Migrations', () => {
 
         // Act & Assert
         await expect(runMigrations({ previousVersion: '1.0.0', version: '1.1.0' }, migrations)).rejects.toThrow(
-            "Migration file '/src/migrations/1.1.0.ts' must export a migration function as default",
+            "Migration file '/src/migrations/1.1.0.ts' must export a migration as default",
         );
+    });
+
+    it('filters migrations by phase and loads lazy modules at most once across phases', async () => {
+        // Arrange
+        const executed: string[] = [];
+        const beforeBootLoader = vi.fn(async () => ({
+            default: defineMigration(() => executed.push('lazy:pre-install'), { phase: 'pre-install' }),
+        }));
+        const afterBootLoader = vi.fn(async () => ({
+            default: defineMigration(() => executed.push('lazy:post-install')),
+        }));
+        const skippedLoader = vi.fn(async () => ({
+            default: defineMigration(() => executed.push('lazy:skipped'), { phase: 'pre-install' }),
+        }));
+
+        const migrations = [
+            ...resolveMigrationModules({
+                '/src/migrations/1.1.0.ts': beforeBootLoader,
+                '/src/migrations/1.2.0.ts': afterBootLoader,
+                '/src/migrations/2.0.0.ts': skippedLoader,
+            }),
+            defineMigrations({
+                '1.1.0': defineMigration(() => executed.push('inline:pre-install'), { phase: 'pre-install' }),
+                '1.2.0': () => executed.push('inline:post-install'),
+            }),
+        ];
+
+        // Act
+        await runMigrations({ previousVersion: '1.0.0', version: '1.2.0' }, migrations, { phase: 'pre-install' });
+        await runMigrations({ previousVersion: '1.0.0', version: '1.2.0' }, migrations, { phase: 'post-install' });
+
+        // Assert
+        expect(skippedLoader).not.toHaveBeenCalled();
+        expect(beforeBootLoader).toHaveBeenCalledOnce();
+        expect(afterBootLoader).toHaveBeenCalledOnce();
+        expect(executed).toEqual(['lazy:pre-install', 'inline:pre-install', 'lazy:post-install', 'inline:post-install']);
     });
 });

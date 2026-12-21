@@ -1,12 +1,17 @@
 import { resolveMigrationModules, runMigrations } from '@aerogel/core/bootstrap/migrations';
-import type { UpgradeEvent, UpgradeMigrationModules, UpgradeMigrations } from '@aerogel/core/bootstrap/migrations';
+import type {
+    ResolvableUpgradeMigrations,
+    UpgradeEvent,
+    UpgradeMigrationModules,
+    UpgradeMigrations,
+} from '@aerogel/core/bootstrap/migrations';
 import type { AerogelOptions } from '@aerogel/core/bootstrap/options';
 import directives from '@aerogel/core/directives';
 import errors, { Errors } from '@aerogel/core/errors';
 import { queueStartupError } from '@aerogel/core/errors/internal';
 import lang from '@aerogel/core/lang';
-import { installPlugins } from '@aerogel/core/plugins';
-import services, { registerFakeService } from '@aerogel/core/services';
+import { installPlugins, registerPlugins } from '@aerogel/core/plugins';
+import services, { bootAppServices, registerFakeService } from '@aerogel/core/services';
 import App from '@aerogel/core/services/App';
 import AppFake from '@aerogel/core/services/App.fake';
 import Events from '@aerogel/core/services/Events';
@@ -18,7 +23,12 @@ import appMigrations from 'virtual:aerogel-migrations';
 import { createApp } from 'vue';
 import type { App as AppInstance, Component } from 'vue';
 
-function getMigrations(options: AerogelOptions): UpgradeMigrations[] {
+interface PendingUpgrade {
+    event: UpgradeEvent;
+    migrations: ResolvableUpgradeMigrations[];
+}
+
+function getMigrations(options: AerogelOptions): ResolvableUpgradeMigrations[] {
     const moduleFiles: UpgradeMigrationModules = {};
     const appFiles: UpgradeMigrationModules = {};
 
@@ -38,11 +48,11 @@ function getMigrations(options: AerogelOptions): UpgradeMigrations[] {
     ]);
 }
 
-async function runUpgrades(options: AerogelOptions): Promise<void> {
+async function prepareUpgrades(options: AerogelOptions): Promise<PendingUpgrade | null> {
     const version = App.version;
 
     if (!version || version === '?') {
-        return;
+        return null;
     }
 
     if (App.lastVersion === version) {
@@ -50,7 +60,7 @@ async function runUpgrades(options: AerogelOptions): Promise<void> {
             App.setState('migratedVersion', null);
         }
 
-        return;
+        return null;
     }
 
     try {
@@ -59,7 +69,7 @@ async function runUpgrades(options: AerogelOptions): Promise<void> {
         if (!previousVersion || previousVersion === version) {
             App.setState({ lastVersion: version, migratedVersion: null });
 
-            return;
+            return null;
         }
 
         if (App.lastVersion === null) {
@@ -67,14 +77,35 @@ async function runUpgrades(options: AerogelOptions): Promise<void> {
         }
 
         const event: UpgradeEvent = { previousVersion, version };
+        const migrations = getMigrations(options);
 
-        await runMigrations(event, getMigrations(options), {
+        await runMigrations(event, migrations, {
+            phase: 'pre-install',
+            resumeFrom: App.migratedVersion,
+        });
+
+        return { event, migrations };
+    } catch (error) {
+        await Errors.report(error);
+
+        return null;
+    }
+}
+
+async function finishUpgrades(upgrade: PendingUpgrade | null): Promise<void> {
+    if (!upgrade) {
+        return;
+    }
+
+    try {
+        await runMigrations(upgrade.event, upgrade.migrations, {
+            phase: 'post-install',
             resumeFrom: App.migratedVersion,
             onVersionMigrated: (migratedVersion) => App.setState('migratedVersion', migratedVersion),
         });
-        await Events.emit('upgrade', event);
+        await Events.emit('upgrade', upgrade.event);
 
-        App.setState({ lastVersion: version, migratedVersion: null });
+        App.setState({ lastVersion: upgrade.event.version, migratedVersion: null });
     } catch (error) {
         await Errors.report(error);
     }
@@ -86,16 +117,23 @@ export interface AerogelApp {
 }
 
 export async function bootstrapApplication(app: AppInstance, options: AerogelOptions = {}): Promise<void> {
-    const plugins = [testing, directives, errors, lang, services, ui, ...(options.plugins ?? [])];
+    const corePlugins = [testing, directives, errors, lang, services, ui];
+    const userPlugins = options.plugins ?? [];
 
     registerFakeService(App, AppFake);
     registerFakeService(Storage, { reset: () => new InMemoryStorageService() });
 
     App.instance = app;
 
-    await installPlugins(plugins, app, options);
+    registerPlugins([...corePlugins, ...userPlugins]);
+
+    await installPlugins(corePlugins, app, options);
+
+    const pendingUpgrade = await prepareUpgrades(options);
+
+    await Promise.all([bootAppServices(app, options), installPlugins(userPlugins, app, options)]);
     await options.install?.(app);
-    await runUpgrades(options);
+    await finishUpgrades(pendingUpgrade);
     await Events.emit('application-ready');
 }
 
