@@ -218,4 +218,48 @@ describe('Migrations', () => {
             'inline:post-install',
         ]);
     });
+
+    it('resolves labelled migration modules in alphabetical order for the same version', async () => {
+        // Arrange
+        const executed: string[] = [];
+        const settingsLoader = vi.fn(async () => ({ default: () => executed.push('1.1.0_settings') }));
+        const cacheLoader = vi.fn(async () => ({ default: () => executed.push('1.1.0_cache') }));
+        const preReleaseLoader = vi.fn(async () => ({ default: () => executed.push('1.1.0-beta.2_state') }));
+        const nextLoader = vi.fn(async () => ({ default: () => executed.push('next_cache') }));
+        const migrations = resolveMigrationModules({
+            '/src/migrations/v1.1.0_settings.ts': settingsLoader,
+            '/src/migrations/v1.1.0_cache.ts': cacheLoader,
+            '/src/migrations/1.1.0-beta.2_state.ts': preReleaseLoader,
+            '/src/migrations/next_cache.ts': nextLoader,
+        });
+
+        // Act
+        await runMigrations({ previousVersion: '1.0.0', version: '1.1.0' }, migrations);
+
+        // Assert
+        expect(nextLoader).not.toHaveBeenCalled();
+        expect(executed).toEqual(['1.1.0-beta.2_state', '1.1.0_cache', '1.1.0_settings']);
+    });
+
+    it('runs labelled migrations of the same version in their own phases', async () => {
+        // Arrange
+        const executed: string[] = [];
+        const migrations = resolveMigrationModules({
+            '/src/migrations/1.1.0_cache.ts': async () => ({ default: () => executed.push('cache') }),
+            '/src/migrations/1.1.0_state.ts': async () => ({
+                default: defineMigration({ phase: 'pre-install' }, () => executed.push('state')),
+            }),
+        });
+
+        // Act
+        await runMigrations({ previousVersion: '1.0.0', version: '1.1.0' }, migrations, { phase: 'pre-install' });
+
+        const executedBeforeInstall = [...executed];
+
+        await runMigrations({ previousVersion: '1.0.0', version: '1.1.0' }, migrations, { phase: 'post-install' });
+
+        // Assert
+        expect(executedBeforeInstall).toEqual(['state']);
+        expect(executed).toEqual(['state', 'cache']);
+    });
 });

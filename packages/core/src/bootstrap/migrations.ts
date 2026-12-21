@@ -139,7 +139,7 @@ export function resolveMigrationModules(modules: UpgradeMigrationModules): Resol
     const migrations: ResolvableUpgradeMigrations[] = [];
 
     for (const fileName of arraySorted(Object.keys(modules), compareMigrationFileNames)) {
-        const version = stringMatch<2>(fileName, /.*\/migrations\/v?(.+)\.ts$/)?.[1];
+        const version = stringMatch<2>(fileName, /.*\/migrations\/v?([^/_]+)(?:_[^/]+)?\.ts$/)?.[1];
         const loader = modules[fileName];
 
         if (!version || version === 'next' || !loader) {
