@@ -7,12 +7,14 @@ import type { App } from 'vue';
 
 export default defineServiceState({
     name: 'app',
-    persist: ['devMode'],
+    persist: ['devMode', 'lastVersion', 'migratedVersion'],
     initialState: () => ({
         plugins: {} as Record<string, Plugin>,
         instance: null as App | null,
         environment: getEnv() ?? 'development',
         version: Aerogel.version,
+        lastVersion: null as string | null,
+        migratedVersion: null as string | null,
         sourceUrl: Aerogel.sourceUrl,
         settings: [] as AppSetting[],
         settingsFullscreenOnMobile: false,

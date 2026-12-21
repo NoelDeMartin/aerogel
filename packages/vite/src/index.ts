@@ -24,6 +24,7 @@ import {
     resolveIconSource,
 } from '@aerogel/vite/lib/icons';
 import { loadLocales } from '@aerogel/vite/lib/lang';
+import { generateMigrationsVirtualModule } from '@aerogel/vite/lib/migrations';
 import type { AppInfo, Options, ThemeColors } from '@aerogel/vite/lib/options';
 import { loadPackageInfo } from '@aerogel/vite/lib/package-parser';
 import { buildPWAPlugin } from '@aerogel/vite/lib/pwa';
@@ -93,6 +94,7 @@ export default function Aerogel(options: Options = {}): Plugin[] {
         'virtual:aerogel-models': () => generateModelsVirtualModule(),
         'virtual:aerogel-models-worker': () => generateModelsWorkerVirtualModule(),
         'virtual:aerogel-messages': () => generateMessagesVirtualModule(),
+        'virtual:aerogel-migrations': () => generateMigrationsVirtualModule(),
         '/_virtual/soukai-bis/patch-zod': () => generatePatchZodVirtualModule(),
         '/_virtual/aerogel-setup-vitest': () => generateSetupVitestVirtualModule(app),
     };

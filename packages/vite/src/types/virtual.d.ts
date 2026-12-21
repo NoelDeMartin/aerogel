@@ -44,3 +44,9 @@ declare module 'virtual:aerogel-messages' {
 
     export default messages;
 }
+
+declare module 'virtual:aerogel-migrations' {
+    const migrations: Record<string, () => Promise<unknown>>;
+
+    export default migrations;
+}

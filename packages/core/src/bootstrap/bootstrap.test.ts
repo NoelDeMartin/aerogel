@@ -12,7 +12,7 @@ import { createApp } from 'vue';
 import type { Component } from 'vue';
 import { z } from 'zod';
 
-import { bootstrap } from './index';
+import { bootstrap } from './bootstrap';
 
 vi.mock('vue', async () => {
     const vue = (await vi.importActual('vue')) as object;
