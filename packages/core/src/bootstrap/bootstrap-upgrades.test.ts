@@ -566,18 +566,15 @@ describe('Aerogel upgrades', () => {
         });
 
         virtualMigrations['/src/migrations/1.1.0.ts'] = async () => ({
-            default: defineMigration(
-                () => {
-                    const current = Storage.get<{ legacyKey?: string }>('plugin:persisted');
+            default: defineMigration({ phase: 'pre-install' }, () => {
+                const current = Storage.get<{ legacyKey?: string }>('plugin:persisted');
 
-                    if (current?.legacyKey) {
-                        Storage.set('plugin:persisted', { newKey: current.legacyKey });
-                    }
+                if (current?.legacyKey) {
+                    Storage.set('plugin:persisted', { newKey: current.legacyKey });
+                }
 
-                    timeline.push('pre-install:1.1.0');
-                },
-                { phase: 'pre-install' },
-            ),
+                timeline.push('pre-install:1.1.0');
+            }),
         });
         virtualMigrations['/src/migrations/1.2.0.ts'] = async () => ({
             default: defineMigration(() => {
@@ -615,14 +612,11 @@ describe('Aerogel upgrades', () => {
         let failing = true;
 
         const migrations = defineMigrations({
-            '1.1.0': defineMigration(
-                () => {
-                    if (failing) {
-                        throw error;
-                    }
-                },
-                { phase: 'pre-install' },
-            ),
+            '1.1.0': defineMigration({ phase: 'pre-install' }, () => {
+                if (failing) {
+                    throw error;
+                }
+            }),
             '1.2.0': afterBootMigration,
         });
 

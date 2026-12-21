@@ -1,4 +1,4 @@
-import { arraySorted, compareVersions, stringMatch } from '@noeldemartin/utils';
+import { arraySorted, compareVersions, fail, stringMatch } from '@noeldemartin/utils';
 import type { CompareVersionsOptions } from '@noeldemartin/utils';
 
 function compareMigrationFileNames(a: string, b: string): number {
@@ -97,16 +97,37 @@ export interface RunMigrationsOptions extends CompareVersionsOptions {
  * Migrations must be idempotent: if a later migration fails, the upgrade is not completed and is retried on the next
  * boot, so a migration that already ran may run again. This is especially likely with `pre-install` migrations, given
  * that every `post-install` migration of the same upgrade runs after them.
+ */
+export function defineMigration(migration: UpgradeMigrationFunction): UpgradeMigrationDefinition;
+
+/**
+ * Defines a migration that runs once the application is upgraded to (or past) the version it is registered with.
+ *
+ * Migrations must be idempotent: if a later migration fails, the upgrade is not completed and is retried on the next
+ * boot, so a migration that already ran may run again. This is especially likely with `pre-install` migrations, given
+ * that every `post-install` migration of the same upgrade runs after them.
  *
  * @param options.phase When the migration runs during bootstrap, `post-install` by default (see UpgradeMigrationPhase).
  */
 export function defineMigration(
+    options: UpgradeMigrationOptions,
     migration: UpgradeMigrationFunction,
-    options: UpgradeMigrationOptions = {},
+): UpgradeMigrationDefinition;
+
+export function defineMigration(
+    migrationOrOptions: UpgradeMigrationFunction | UpgradeMigrationOptions,
+    migration?: UpgradeMigrationFunction,
 ): UpgradeMigrationDefinition {
+    if (typeof migrationOrOptions === 'function') {
+        return {
+            run: migrationOrOptions,
+            phase: 'post-install',
+        };
+    }
+
     return {
-        run: migration,
-        phase: options.phase ?? 'post-install',
+        run: migration ?? fail('Migration function is missing'),
+        phase: migrationOrOptions.phase ?? 'post-install',
     };
 }
 

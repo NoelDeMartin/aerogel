@@ -179,13 +179,13 @@ describe('Migrations', () => {
         // Arrange
         const executed: string[] = [];
         const beforeBootLoader = vi.fn(async () => ({
-            default: defineMigration(() => executed.push('lazy:pre-install'), { phase: 'pre-install' }),
+            default: defineMigration({ phase: 'pre-install' }, () => executed.push('lazy:pre-install')),
         }));
         const afterBootLoader = vi.fn(async () => ({
             default: defineMigration(() => executed.push('lazy:post-install')),
         }));
         const skippedLoader = vi.fn(async () => ({
-            default: defineMigration(() => executed.push('lazy:skipped'), { phase: 'pre-install' }),
+            default: defineMigration({ phase: 'pre-install' }, () => executed.push('lazy:skipped')),
         }));
 
         const migrations = [
@@ -195,7 +195,7 @@ describe('Migrations', () => {
                 '/src/migrations/2.0.0.ts': skippedLoader,
             }),
             defineMigrations({
-                '1.1.0': defineMigration(() => executed.push('inline:pre-install'), { phase: 'pre-install' }),
+                '1.1.0': defineMigration({ phase: 'pre-install' }, () => executed.push('inline:pre-install')),
                 '1.2.0': () => executed.push('inline:post-install'),
             }),
         ];
