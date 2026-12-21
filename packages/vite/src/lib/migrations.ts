@@ -4,6 +4,7 @@ export function generateMigrationsVirtualModule(): string {
         '/src/modules/*/migrations/*.ts',
         '!/src/**/migrations/*.test.ts',
         '!/src/**/migrations/index.ts',
+        '!/src/**/migrations/next.ts',
     ];
 
     return `export default import.meta.glob(${JSON.stringify(patterns)});`;

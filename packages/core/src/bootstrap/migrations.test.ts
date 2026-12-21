@@ -144,6 +144,7 @@ describe('Migrations', () => {
             default: defineMigration(() => executed.push('app:1.1.0-beta.2')),
         }));
         const vPrefixedLoader = vi.fn(async () => ({ default: defineMigration(() => executed.push('app:1.2.0')) }));
+        const nextLoader = vi.fn(async () => ({ default: defineMigration(() => executed.push('next')) }));
 
         const migrations = resolveMigrationModules({
             '/src/migrations/1.0.0.ts': skippedOldLoader,
@@ -152,6 +153,7 @@ describe('Migrations', () => {
             '/src/migrations/1.1.0-beta.2.ts': preReleaseLoader,
             '/src/migrations/v1.2.0.ts': vPrefixedLoader,
             '/src/migrations/2.0.0.ts': skippedFutureLoader,
+            '/src/migrations/next.ts': nextLoader,
         });
 
         // Act
@@ -160,6 +162,7 @@ describe('Migrations', () => {
         // Assert
         expect(skippedOldLoader).not.toHaveBeenCalled();
         expect(skippedFutureLoader).not.toHaveBeenCalled();
+        expect(nextLoader).not.toHaveBeenCalled();
         expect(executed).toEqual(['app:1.1.0-beta.2', 'module:1.1.0', 'app:1.1.0', 'app:1.2.0']);
     });
 

@@ -142,7 +142,7 @@ export function resolveMigrationModules(modules: UpgradeMigrationModules): Resol
         const version = stringMatch<2>(fileName, /.*\/migrations\/v?(.+)\.ts$/)?.[1];
         const loader = modules[fileName];
 
-        if (!version || !loader) {
+        if (!version || version === 'next' || !loader) {
             continue;
         }
 
