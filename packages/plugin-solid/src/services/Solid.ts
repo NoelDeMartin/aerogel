@@ -1,9 +1,28 @@
-import { App, Errors, Events, NetworkCache, Storage, UI, translateWithDefault } from '@aerogel/core';
+import {
+    App,
+    Errors,
+    Events,
+    NetworkCache,
+    Storage,
+    UI,
+    discardRedirectRoute,
+    rememberRedirectRoute,
+    translateWithDefault,
+} from '@aerogel/core';
 import type { ErrorSource } from '@aerogel/core';
 import { getAuthenticator } from '@aerogel/plugin-solid/auth';
 import type { AuthenticatorName } from '@aerogel/plugin-solid/auth';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
-import type { AuthenticatorBootOptions, AuthSession } from '@aerogel/plugin-solid/auth/Authenticator';
+import type { AuthSession, AuthenticatedIdentity } from '@aerogel/plugin-solid/auth/Authenticator';
+import { isRefusedByPod } from '@aerogel/plugin-solid/auth/session/podErrors';
+import {
+    classifyProviderError,
+    clearProviderParamsFromLocation,
+    getProviderError,
+    isReturningFromProvider,
+} from '@aerogel/plugin-solid/auth/session/redirect';
+import { clearResumeAttempt, markResumeAttempt, shouldResumeLogin } from '@aerogel/plugin-solid/auth/session/resume';
+import type { SolidDisconnectedReason, SolidSessionError, SolidSessionState } from '@aerogel/plugin-solid/auth/state';
 import ProfileEditModal from '@aerogel/plugin-solid/components/ProfileEditModal.vue';
 import { ContainerAlreadyInUse } from '@aerogel/plugin-solid/errors';
 import AuthenticationCancelledError from '@aerogel/plugin-solid/errors/AuthenticationCancelledError';
@@ -11,7 +30,7 @@ import { fileResponse } from '@aerogel/plugin-solid/utils/files';
 import { updateSolidProfile } from '@aerogel/plugin-solid/utils/profile';
 import type { ProfileUpdates } from '@aerogel/plugin-solid/utils/profile';
 import { SolidDocumentPermissions, fetchLoginUserProfile } from '@noeldemartin/solid-utils';
-import type { SolidUserProfile, Fetch, SolidStore, CompleteSolidUserProfile } from '@noeldemartin/solid-utils';
+import type { CompleteSolidUserProfile, Fetch, SolidStore, SolidUserProfile } from '@noeldemartin/solid-utils';
 import {
     after,
     arrayFilter,
@@ -24,21 +43,20 @@ import {
     hasLocationQueryParameter,
     isDevelopment,
     objectWithout,
-    objectWithoutEmpty,
     parseBoolean,
-    requireUrlParse,
     required,
     resetAsyncMemo,
     setAsyncMemo,
+    silenced,
     tap,
     urlRoot,
 } from '@noeldemartin/utils';
 import type { NullablePartial } from '@noeldemartin/utils';
 import {
     Container,
+    DocumentNotFoundError,
     SolidEngine,
     TypeIndex,
-    DocumentNotFoundError,
     getLocalEngine,
     getRemoteEngine,
     isLocalUrl,
@@ -57,12 +75,24 @@ import type {
 
 import Service, { DEFAULT_STATE } from './Solid.state';
 
+type RestoreOutcome =
+    | { kind: 'none' }
+    | { kind: 'unanswered'; loginUrl?: string }
+    | { kind: 'expired' }
+    | { kind: 'cancelled' }
+    | { kind: 'provider-error'; error: ErrorSource };
+
 export type LoginOptions = NullablePartial<{
     authenticator: AuthenticatorName;
     onError(error: ErrorSource): unknown;
     fallbackUrl: string;
     loading: boolean;
     skipProfile?: boolean;
+    clientId?: string;
+    tokenType?: 'DPoP' | 'Bearer';
+    askForCredentials?: boolean;
+    redirectUrl?: string;
+    preserveRedirectRoute?: boolean;
     extra?: Record<string, unknown>;
 }>;
 
@@ -89,6 +119,11 @@ export interface SolidFileEventPayload {
     url: string;
 }
 
+export interface AccountMismatchEventPayload {
+    webId: string;
+    expectedWebId: string;
+}
+
 export interface CreateContainerOptions {
     url: string;
     name?: string;
@@ -111,20 +146,32 @@ export class SolidService extends Service {
     public rateLimitsMaxDelays: SolidEngineConfig['rateLimitsMaxDelays'];
 
     private _engine?: SolidEngine;
+    private listenedAuthenticators = new WeakSet<Authenticator>();
+    private reconnectingPromise: Promise<void> | null = null;
+    private lastIdentity: {
+        authenticator: Authenticator;
+        identity: AuthenticatedIdentity;
+        loginUrl: string;
+    } | null = null;
 
     public isLoggedIn(): this is {
+        status: 'connected';
         session: AuthSession;
         user: CompleteSolidUserProfile;
         authenticator: Authenticator;
     } {
-        return !!this.session;
+        return this.status === 'connected' && !!this.session;
     }
 
-    public wasLoggedIn(): this is { user: SolidUserProfile } {
+    public authFailed(): boolean {
+        return this.status === 'disconnected' || (this.status === 'loggedOut' && this.sessionError !== null);
+    }
+
+    public wasLoggedIn(): this is { user: CompleteSolidUserProfile } {
         return !!this.previousSession;
     }
 
-    public hasLoggedIn(): this is { user: SolidUserProfile } {
+    public hasLoggedIn(): this is { user: CompleteSolidUserProfile } {
         return !!(this.session || this.previousSession);
     }
 
@@ -226,19 +273,13 @@ export class SolidService extends Service {
 
         const user = await this.requireUserProfile(this.user.webId);
 
-        this.setState({
+        this.transition({
+            status: 'connected',
+            user,
             session: {
                 ...this.session,
                 user,
             },
-            ...(this.previousSession?.profile?.webId === user.webId
-                ? {
-                      previousSession: {
-                          ...this.previousSession,
-                          profile: user,
-                      },
-                  }
-                : {}),
         });
     }
 
@@ -307,37 +348,53 @@ export class SolidService extends Service {
     }
 
     public async reconnect(options: ReconnectOptions = {}): Promise<void> {
+        if (this.reconnectingPromise) {
+            return this.reconnectingPromise;
+        }
+
         const { force, ...loginOptions } = options;
-        if (this.isLoggedIn() || !this.previousSession || (this.previousSession.error !== null && !force)) {
+
+        if (this.isLoggedIn() || !this.previousSession || (this.sessionError !== null && !force)) {
             return;
         }
 
-        await this.login(this.previousSession.loginUrl, {
-            authenticator: this.previousSession.authenticator,
-            ...loginOptions,
-            loading: loginOptions.loading ?? false,
+        this.reconnectingPromise = this.reconnectPreviousSession(loginOptions).finally(() => {
+            this.reconnectingPromise = null;
         });
+
+        return this.reconnectingPromise;
     }
 
     public async logout(force: boolean = false): Promise<void> {
         const [confirmLogout, options] = await this.confirmLogout(force);
 
-        if (!confirmLogout || !this.previousSession) {
+        if (!confirmLogout || (!this.isLoggedIn() && !this.previousSession && !this.pendingLogin)) {
             return;
         }
 
         await UI.loading(translateWithDefault('solid.logoutOngoing', 'Logging out...'), async () => {
             await Events.emit('auth:before-logout');
 
+            const isLive = this.isLoggedIn() || Boolean(this.lastIdentity);
+            const authenticator = this.resolveAuthenticatorForLogout();
+
+            this.lastIdentity = null;
+            clearResumeAttempt();
+            discardRedirectRoute();
+
             this.setState({
                 dismissed: false,
-                ignorePreviousSessionError: false,
-                loginStartupError: null,
-                previousSession: null,
                 ...DEFAULT_STATE,
             });
+            this.transition({ status: 'loggedOut', error: null }, { clearPersisted: true });
 
-            this.isLoggedIn() && (await this.authenticator.logout());
+            if (authenticator) {
+                if (isLive) {
+                    await authenticator.logout();
+                }
+
+                await authenticator.forgetStoredSession();
+            }
 
             if (options.wipeLocalData ?? true) {
                 await Storage.purge();
@@ -478,6 +535,67 @@ export class SolidService extends Service {
         return this.createContainer(options, 'public');
     }
 
+    protected transition(next: SolidSessionState, options?: { clearPersisted?: boolean }): void {
+        switch (next.status) {
+            case 'unknown':
+                this.setState({
+                    status: 'unknown',
+                    disconnectedReason: null,
+                    sessionError: null,
+                    session: null,
+                });
+                break;
+
+            case 'loggedOut':
+                this.setState({
+                    status: 'loggedOut',
+                    disconnectedReason: null,
+                    sessionError: next.error,
+                    session: null,
+                    ...(options?.clearPersisted ? { previousSession: null, pendingLogin: null } : {}),
+                });
+                break;
+
+            case 'connecting':
+                this.setState({
+                    status: 'connecting',
+                    disconnectedReason: null,
+                    sessionError: null,
+                    session: null,
+                });
+                break;
+
+            case 'connected':
+                clearResumeAttempt();
+                this.setState({
+                    status: 'connected',
+                    disconnectedReason: null,
+                    sessionError: null,
+                    session: next.session,
+                    previousSession: {
+                        profile: next.user,
+                        authenticator: next.session.authenticator.name,
+                        loginUrl: next.session.loginUrl,
+                    },
+                    pendingLogin: null,
+                });
+                break;
+
+            case 'disconnected':
+                this.setState({
+                    status: 'disconnected',
+                    disconnectedReason: next.reason,
+                    sessionError: next.error,
+                    session: null,
+                });
+                break;
+        }
+    }
+
+    protected isOnline(): boolean {
+        return typeof navigator === 'undefined' ? true : navigator.onLine;
+    }
+
     protected async createContainer(
         options: CreateContainerOptions,
         visibility: TypeIndexRegistration,
@@ -523,7 +641,9 @@ export class SolidService extends Service {
         if (hasLocationQueryParameter('refreshProfile')) {
             this.setState({
                 staleProfiles: arrayUnique(
-                    this.staleProfiles.concat(arrayFilter([this.session?.user.webId, this.previousSession?.loginUrl])),
+                    this.staleProfiles.concat(
+                        arrayFilter([this.session?.user.webId, this.previousSession?.profile.webId]),
+                    ),
                 ),
             });
         }
@@ -531,9 +651,11 @@ export class SolidService extends Service {
         this.prepareEngines();
         this.watchContainerFiles();
 
-        await this.restorePreviousSession();
-        await this.startupReconnect();
-        await this.startupAutoLogin();
+        await this.restoreSession();
+
+        if (this.status === 'loggedOut' && !this.previousSession && !this.authFailed()) {
+            await this.startupAutoLogin();
+        }
     }
 
     protected async findTypeIndexesForRegistration(
@@ -570,6 +692,454 @@ export class SolidService extends Service {
 
     protected async createPrivateTypeIndex(): Promise<ModelWithUrl<TypeIndex>> {
         return this.createTypeIndex('private');
+    }
+
+    protected async attemptLogin(loginUrl: string, options: LoginOptions): Promise<boolean> {
+        const authenticatorName = options.authenticator ?? this.preferredAuthenticator ?? 'default';
+        const handleLoginError =
+            options.onError ??
+            ((error: ErrorSource) => {
+                if (App.isMounted()) {
+                    void Errors.report(error);
+                }
+            });
+        const staleTimeout = setTimeout(() => (this.loginStale = true), 10000);
+        const previousState = this.sessionState;
+        const previousDismissed = this.dismissed;
+
+        this.loginOngoing = true;
+
+        if (!this.previousSession) {
+            this.transition({ status: 'connecting' });
+        }
+
+        try {
+            const profile = options.skipProfile
+                ? null
+                : await this.getUserProfile(loginUrl, { markStale: true, shallow: true });
+            const oidcIssuerUrl = profile?.oidcIssuerUrl ?? urlRoot(profile?.webId ?? loginUrl);
+            const authenticator = this.getListeningAuthenticator(authenticatorName);
+
+            this.setState({
+                dismissed: false,
+                pendingLogin: {
+                    authenticator: authenticator.name ?? authenticatorName,
+                    loginUrl,
+                    kind: 'login',
+                    ...(options.askForCredentials ? { askForCredentials: true } : {}),
+                },
+            });
+
+            rememberRedirectRoute(undefined, { overwrite: !options.preserveRedirectRoute });
+
+            await Events.emit('auth:before-login');
+
+            // This should redirect away from the app, so in most cases
+            // the rest of the code won't be reached.
+            await authenticator.login(oidcIssuerUrl, {
+                user: profile,
+                clientId: options.clientId ?? undefined,
+                tokenType: options.tokenType ?? undefined,
+                askForCredentials: options.askForCredentials ?? undefined,
+                redirectUrl: options.redirectUrl ?? undefined,
+                ...options.extra,
+            });
+
+            return true;
+        } catch (error) {
+            discardRedirectRoute();
+
+            this.setState({
+                pendingLogin: null,
+                dismissed: previousDismissed,
+            });
+
+            if (error instanceof AuthenticationCancelledError) {
+                this.transition(previousState);
+
+                return false;
+            }
+
+            if (options.fallbackUrl) {
+                this.transition(previousState);
+
+                return after().then(() => this.login(options.fallbackUrl ?? '', objectWithout(options, 'fallbackUrl')));
+            }
+
+            this.disconnectOrLogOut(previousState.status === 'disconnected' ? previousState.reason : 'login-required', {
+                kind: 'failed',
+                error,
+            });
+
+            handleLoginError(error);
+
+            return false;
+        } finally {
+            clearTimeout(staleTimeout);
+
+            this.setState({
+                loginOngoing: false,
+                loginStale: false,
+            });
+        }
+    }
+
+    private async reconnectPreviousSession(loginOptions: Omit<ReconnectOptions, 'force'>): Promise<void> {
+        const previousSession = this.previousSession;
+
+        if (!previousSession) {
+            return;
+        }
+
+        if (this.disconnectedReason === 'started-offline') {
+            if (this.isOnline()) {
+                await this.withLoginOngoing(() => this.restoreSession({ force: true, loginOptions }));
+            }
+
+            return;
+        }
+
+        const lastIdentity = this.lastIdentity;
+
+        if (
+            this.disconnectedReason === 'pod-unreachable' &&
+            lastIdentity &&
+            lastIdentity.identity.webId === previousSession.profile.webId &&
+            lastIdentity.authenticator.getAuthenticatedFetch()
+        ) {
+            discardRedirectRoute();
+
+            await this.withLoginOngoing(() =>
+                this.connectIdentity(lastIdentity.authenticator, lastIdentity.identity, lastIdentity.loginUrl),
+            );
+
+            return;
+        }
+
+        await this.login(previousSession.loginUrl, {
+            authenticator: previousSession.authenticator,
+            ...loginOptions,
+            askForCredentials:
+                this.disconnectedReason === 'account-mismatch' || (loginOptions.askForCredentials ?? undefined),
+            loading: loginOptions.loading ?? false,
+        });
+    }
+
+    private async withLoginOngoing(operation: () => Promise<void>): Promise<void> {
+        this.setState({ loginOngoing: true });
+
+        try {
+            await operation();
+        } finally {
+            this.setState({ loginOngoing: false });
+        }
+    }
+
+    private async restoreSession(
+        options: { force?: boolean; loginOptions?: Omit<ReconnectOptions, 'force'> } = {},
+    ): Promise<void> {
+        const currentUrl = globalThis.location.href;
+        const { force = false, loginOptions } = options;
+
+        if (isReturningFromProvider(currentUrl)) {
+            await this.completeProviderRedirect(currentUrl);
+
+            return;
+        }
+
+        if (this.pendingLogin) {
+            const { kind, loginUrl } = this.pendingLogin;
+
+            this.setState({ pendingLogin: null });
+            markResumeAttempt();
+            discardRedirectRoute();
+            await this.handleRestoreOutcome(kind === 'restore' ? { kind: 'none' } : { kind: 'unanswered', loginUrl });
+
+            return;
+        }
+
+        const authenticatorName = this.previousSession?.authenticator ?? this.preferredAuthenticator ?? 'default';
+        const authenticator = this.getListeningAuthenticator(authenticatorName);
+        const hasStoredSession = await authenticator.hasStoredSession();
+
+        if (!this.previousSession && !hasStoredSession) {
+            this.transition({ status: 'loggedOut', error: null });
+
+            return;
+        }
+
+        if (!this.isOnline()) {
+            if (this.previousSession) {
+                this.disconnectOrLogOut('started-offline', null);
+
+                return;
+            }
+
+            if (authenticator.capabilities.silentRestoreLeavesPage) {
+                this.transition({ status: 'loggedOut', error: null });
+
+                return;
+            }
+        }
+
+        if (!force && !this.reconnectOnStartup()) {
+            this.disconnectOrLogOut('login-required', null);
+
+            return;
+        }
+
+        if (!hasStoredSession) {
+            await this.handleRestoreOutcome({ kind: 'none' }, { force, loginOptions });
+
+            return;
+        }
+
+        const restoreLeavesPage = authenticator.capabilities.silentRestoreLeavesPage;
+
+        if (restoreLeavesPage) {
+            this.setState({
+                pendingLogin: {
+                    authenticator: authenticator.name ?? authenticatorName,
+                    loginUrl: this.previousSession?.loginUrl,
+                    kind: 'restore',
+                },
+            });
+
+            rememberRedirectRoute(undefined, { overwrite: true });
+        }
+
+        if (!this.previousSession) {
+            this.transition({ status: 'connecting' });
+        }
+
+        let identity: AuthenticatedIdentity | null = null;
+
+        try {
+            identity = await authenticator.restore();
+        } catch (error) {
+            await this.handleRestoreOutcome({ kind: 'provider-error', error });
+
+            return;
+        } finally {
+            if (restoreLeavesPage && this.getState('pendingLogin')?.kind === 'restore') {
+                this.setState({ pendingLogin: null });
+            }
+        }
+
+        if (!identity) {
+            await this.handleRestoreOutcome({ kind: 'none' }, { force, loginOptions });
+
+            return;
+        }
+
+        await this.connectIdentity(authenticator, identity, this.previousSession?.loginUrl ?? identity.webId);
+    }
+
+    private async completeProviderRedirect(url: string): Promise<void> {
+        const pendingLogin = this.pendingLogin;
+        const authenticator = this.getListeningAuthenticator(
+            pendingLogin?.authenticator ??
+                this.previousSession?.authenticator ??
+                this.preferredAuthenticator ??
+                'default',
+        );
+        const providerError = getProviderError(url);
+
+        this.setState({ pendingLogin: null });
+
+        if (providerError) {
+            await silenced(authenticator.dismissRedirect(url));
+
+            clearProviderParamsFromLocation();
+
+            await this.handleRestoreOutcome(classifyProviderError(providerError.code, providerError.description));
+
+            return;
+        }
+
+        try {
+            const identity = await authenticator.handleRedirect(url);
+
+            if (!identity) {
+                clearProviderParamsFromLocation();
+
+                await this.handleRestoreOutcome({ kind: 'none' });
+
+                return;
+            }
+
+            const loginUrl = pendingLogin?.loginUrl || this.previousSession?.loginUrl || identity.webId;
+
+            await this.connectIdentity(authenticator, identity, loginUrl);
+        } catch (error) {
+            clearProviderParamsFromLocation();
+
+            await this.handleRestoreOutcome({ kind: 'provider-error', error });
+        }
+    }
+
+    private async connectIdentity(
+        authenticator: Authenticator,
+        identity: AuthenticatedIdentity,
+        loginUrl: string,
+    ): Promise<void> {
+        if (this.previousSession && identity.webId !== this.previousSession.profile.webId) {
+            const expectedWebId = this.previousSession.profile.webId;
+
+            await authenticator.logout();
+            markResumeAttempt();
+
+            this.disconnectOrLogOut('account-mismatch', null);
+
+            await Events.emit('auth:account-mismatch', {
+                webId: identity.webId,
+                expectedWebId,
+            });
+
+            return;
+        }
+
+        let user: CompleteSolidUserProfile;
+
+        try {
+            user = await this.requireUserProfile(identity.webId, { fetch: identity.fetch });
+        } catch (error) {
+            const refused = isRefusedByPod(error);
+
+            this.lastIdentity = refused ? null : { authenticator, identity, loginUrl };
+            this.disconnectOrLogOut(refused ? 'login-required' : 'pod-unreachable', { kind: 'failed', error });
+
+            return;
+        }
+
+        this.lastIdentity = null;
+
+        const session: AuthSession = {
+            user,
+            loginUrl,
+            authenticator,
+        };
+
+        this.transition({
+            status: 'connected',
+            user,
+            session,
+        });
+
+        if (this.staleProfiles.includes(user.webId)) {
+            await this.refreshUserProfile();
+        }
+
+        if (!App.plugin('@aerogel/local-first')) {
+            setEngine(this.requireEngine());
+        }
+
+        setRemoteEngine(this.requireEngine());
+
+        await Events.emit('auth:login', this.session ?? session);
+    }
+
+    private async handleRestoreOutcome(
+        outcome: RestoreOutcome,
+        options: { force?: boolean; loginOptions?: Omit<ReconnectOptions, 'force'> } = {},
+    ): Promise<void> {
+        switch (outcome.kind) {
+            case 'expired':
+            case 'none':
+                this.disconnectOrLogOut('login-required', null);
+                await this.resumeLogin(options);
+                break;
+
+            case 'cancelled':
+                discardRedirectRoute();
+                this.previousSession && markResumeAttempt();
+                this.disconnectOrLogOut('login-required', null);
+                break;
+
+            case 'provider-error':
+                discardRedirectRoute();
+                this.previousSession && markResumeAttempt();
+                this.disconnectOrLogOut('provider-unreachable', { kind: 'failed', error: outcome.error });
+                break;
+
+            case 'unanswered':
+                this.disconnectOrLogOut('login-required', { kind: 'unanswered', loginUrl: outcome.loginUrl });
+                break;
+        }
+    }
+
+    private async resumeLogin(
+        options: { force?: boolean; loginOptions?: Omit<ReconnectOptions, 'force'> } = {},
+    ): Promise<void> {
+        if (!this.previousSession) {
+            return;
+        }
+
+        if (!options.force && (!shouldResumeLogin(this.isOnline()) || !this.reconnectOnStartup())) {
+            return;
+        }
+
+        markResumeAttempt();
+
+        if (options.force) {
+            this.setState({ loginOngoing: false });
+        }
+
+        await this.login(this.previousSession.loginUrl, {
+            authenticator: this.previousSession.authenticator,
+            ...options.loginOptions,
+            loading: options.loginOptions?.loading ?? false,
+            preserveRedirectRoute: !options.force,
+        });
+    }
+
+    private disconnectOrLogOut(reason: SolidDisconnectedReason, error: SolidSessionError | null): void {
+        if (!this.previousSession) {
+            this.transition({ status: 'loggedOut', error });
+
+            return;
+        }
+
+        this.transition({ status: 'disconnected', reason, user: this.previousSession.profile, error });
+    }
+
+    private getListeningAuthenticator(name: AuthenticatorName): Authenticator {
+        const authenticator = getAuthenticator(name) ?? getAuthenticator('default');
+
+        if (!authenticator) {
+            return fail(`Authenticator '${name}' not found`);
+        }
+
+        if (!this.listenedAuthenticators.has(authenticator)) {
+            this.listenedAuthenticators.add(authenticator);
+
+            authenticator.addListener({
+                onSessionEnded: () => {
+                    if (this.session?.authenticator !== authenticator) {
+                        return;
+                    }
+
+                    this.disconnectOrLogOut('login-required', null);
+                },
+                onAuthenticatedFetchReady: (fetch) => Events.emit('auth:fetch-ready', fetch),
+            });
+        }
+
+        return authenticator;
+    }
+
+    private resolveAuthenticatorForLogout(): Authenticator | null {
+        if (this.session?.authenticator) {
+            return this.session.authenticator;
+        }
+
+        const name =
+            this.previousSession?.authenticator ??
+            this.pendingLogin?.authenticator ??
+            this.preferredAuthenticator ??
+            'default';
+
+        return getAuthenticator(name) ?? getAuthenticator('default') ?? null;
     }
 
     private typeIndexesCacheKey(webId: string, visibility: TypeIndexRegistration): string {
@@ -676,78 +1246,6 @@ export class SolidService extends Service {
         };
     }
 
-    protected async attemptLogin(loginUrl: string, options: LoginOptions): Promise<boolean> {
-        const authenticatorName = options.authenticator ?? this.preferredAuthenticator ?? 'default';
-        const handleLoginError =
-            options.onError ??
-            ((error: ErrorSource) =>
-                App.isMounted() ? Errors.report(error) : this.setState({ loginStartupError: error }));
-        const staleTimeout = setTimeout(() => (this.loginStale = true), 10000);
-        const initialState = {
-            dismissed: this.dismissed,
-            ignorePreviousSessionError: this.ignorePreviousSessionError,
-            previousSession: this.previousSession,
-        };
-
-        this.loginOngoing = true;
-
-        try {
-            const profile = options.skipProfile
-                ? null
-                : await this.getUserProfile(loginUrl, { markStale: true, shallow: true });
-            const oidcIssuerUrl = profile?.oidcIssuerUrl ?? urlRoot(profile?.webId ?? loginUrl);
-            const authenticator = await this.bootAuthenticator(authenticatorName, { reconnect: false });
-            const { domain: loginDomain } = requireUrlParse(loginUrl);
-
-            this.setState({
-                dismissed: false,
-                ignorePreviousSessionError: true,
-                previousSession: objectWithoutEmpty({
-                    profile,
-                    loginUrl,
-                    authenticator: authenticatorName,
-                    error: translateWithDefault(
-                        'solid.stuckConnecting',
-                        "We didn't hear back from the identity provider at `{domain}`, maybe try reconnecting?",
-                        { domain: loginDomain },
-                    ),
-                }),
-            });
-
-            await Events.emit('auth:before-login');
-
-            // This should redirect away from the app, so in most cases
-            // the rest of the code won't be reached.
-            await authenticator.login(oidcIssuerUrl, {
-                user: profile,
-                ...options.extra,
-            });
-
-            return true;
-        } catch (error) {
-            this.setState(initialState);
-
-            if (error instanceof AuthenticationCancelledError) {
-                return false;
-            }
-
-            if (options.fallbackUrl) {
-                return after().then(() => this.login(options.fallbackUrl ?? '', objectWithout(options, 'fallbackUrl')));
-            }
-
-            handleLoginError(error);
-
-            return false;
-        } finally {
-            clearTimeout(staleTimeout);
-
-            this.setState({
-                loginOngoing: false,
-                loginStale: false,
-            });
-        }
-    }
-
     private prepareEngines(): void {
         const publicEngine = new SolidEngine({
             rateLimitsRetries: this.rateLimitsRetries,
@@ -770,22 +1268,6 @@ export class SolidService extends Service {
             await NetworkCache.delete(url);
             await Events.emit('solid:file-deleted', { url });
         });
-    }
-
-    private async restorePreviousSession(): Promise<void> {
-        if (!this.previousSession) {
-            return;
-        }
-
-        await this.bootAuthenticator(this.previousSession.authenticator, { reconnect: this.reconnectOnStartup() });
-    }
-
-    private async startupReconnect(): Promise<void> {
-        if (!this.reconnectOnStartup()) {
-            return;
-        }
-
-        await this.reconnect({ force: this.forcingReconnect() });
     }
 
     private async startupAutoLogin(): Promise<void> {
@@ -819,60 +1301,6 @@ export class SolidService extends Service {
     private reconnectOnStartup(): boolean {
         return this.getAutoReconnectParam() ?? this.autoReconnect;
     }
-
-    private forcingReconnect(): boolean {
-        return this.getAutoReconnectParam() === true;
-    }
-
-    private async bootAuthenticator(
-        name: AuthenticatorName,
-        options: AuthenticatorBootOptions,
-    ): Promise<Authenticator> {
-        const authenticator = getAuthenticator(name);
-
-        authenticator.addListener({
-            onSessionStarted: async (session) => {
-                this.setState({
-                    session,
-                    previousSession: {
-                        authenticator: authenticator.name,
-                        loginUrl: session.loginUrl,
-                        profile: session.user,
-                        error: null,
-                    },
-                });
-
-                if (this.staleProfiles.includes(session.user.webId)) {
-                    await this.refreshUserProfile();
-                }
-
-                if (!App.plugin('@aerogel/local-first')) {
-                    setEngine(this.requireEngine());
-                }
-
-                setRemoteEngine(this.requireEngine());
-
-                await Events.emit('auth:login', session);
-            },
-            onSessionFailed: async (loginUrl, error) => {
-                this.setState({
-                    session: null,
-                    previousSession: {
-                        profile: this.previousSession?.profile,
-                        authenticator: authenticator.name,
-                        loginUrl,
-                        error,
-                    },
-                });
-            },
-            onSessionEnded: () => this.setState({ session: null }),
-            onAuthenticatedFetchReady: (fetch) => Events.emit('auth:fetch-ready', fetch),
-        });
-
-        await authenticator.boot(options);
-
-        return authenticator;
-    }
 }
 
 export default facade(SolidService);
@@ -882,6 +1310,7 @@ declare module '@aerogel/core' {
         'auth:fetch-ready': Fetch;
         'auth:before-login': void;
         'auth:login': AuthSession;
+        'auth:account-mismatch': AccountMismatchEventPayload;
         'auth:before-logout': void;
         'auth:logout': void;
         'auth:after-logout': void;

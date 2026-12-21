@@ -1,5 +1,6 @@
 import type { AuthSession } from '@aerogel/plugin-solid/auth/Authenticator';
 import FakeAuthenticator from '@aerogel/plugin-solid/auth/authenticators/FakeAuthenticator';
+import type { SolidSessionState } from '@aerogel/plugin-solid/auth/state';
 import type { ProfileUpdates } from '@aerogel/plugin-solid/utils/profile';
 import type { CompleteSolidUserProfile } from '@noeldemartin/solid-utils';
 import { facade, stringToSlug } from '@noeldemartin/utils';
@@ -8,6 +9,12 @@ import { SolidService } from './Solid';
 
 export class FakeSolidService extends SolidService {
     private fakeAuthenticator = new FakeAuthenticator();
+
+    constructor() {
+        super();
+
+        this.fakeAuthenticator.name = 'inrupt';
+    }
 
     public fakeProfile(
         name = 'Alice Cooper',
@@ -34,6 +41,23 @@ export class FakeSolidService extends SolidService {
         return { user: profile, loginUrl: profile.webId, authenticator: this.fakeAuthenticator };
     }
 
+    public fakeState(next: SolidSessionState): void {
+        if (next.status === 'disconnected') {
+            this.setState({
+                previousSession: {
+                    profile: next.user,
+                    loginUrl: next.user.webId,
+                    authenticator: this.fakeAuthenticator.name,
+                },
+            });
+            this.transition(next);
+
+            return;
+        }
+
+        this.transition(next, { clearPersisted: next.status === 'loggedOut' });
+    }
+
     public override async updateProfile(updates: ProfileUpdates): Promise<void> {
         if (!this.isLoggedIn()) {
             return;
@@ -49,11 +73,10 @@ export class FakeSolidService extends SolidService {
                   : current.avatarUrl;
         const updatedUser: CompleteSolidUserProfile = { ...current, name, avatarUrl };
 
-        this.setState({
+        this.transition({
+            status: 'connected',
+            user: updatedUser,
             session: { ...this.session, user: updatedUser },
-            ...(this.previousSession?.profile?.webId === updatedUser.webId
-                ? { previousSession: { ...this.previousSession, profile: updatedUser } }
-                : {}),
         });
     }
 

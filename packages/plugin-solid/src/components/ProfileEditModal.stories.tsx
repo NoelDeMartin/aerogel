@@ -45,7 +45,7 @@ const meta: Meta<StoryArgs> = {
     beforeEach: ({ args }) => {
         const profile = profiles[args.variant];
 
-        SolidFake.setState({ session: SolidFake.fakeSession(profile), previousSession: null });
+        SolidFake.fakeState({ status: 'connected', user: profile, session: SolidFake.fakeSession(profile) });
     },
     render: (args) => <ModalStory component={ProfileEditModal} props={{ user: profiles[args.variant] }} />,
 };

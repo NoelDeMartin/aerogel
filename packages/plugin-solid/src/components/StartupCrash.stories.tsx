@@ -16,21 +16,30 @@ const meta: Meta<StoryArgs> = {
     args: { session: 'signed-out', userName: 'Alice Cooper' },
     render: (args) => ({
         setup() {
-            const { session, previousSession } = SolidFake;
+            const initialState = SolidFake.sessionState;
 
             watchEffect(() => {
                 const profile = SolidFake.fakeProfile(args.userName);
 
-                SolidFake.setState({
-                    session: args.session === 'signed-in' ? SolidFake.fakeSession(profile) : null,
-                    previousSession:
-                        args.session === 'signed-out'
-                            ? null
-                            : { profile, loginUrl: profile.webId, authenticator: 'inrupt', error: null },
-                });
+                if (args.session === 'signed-in') {
+                    SolidFake.fakeState({
+                        status: 'connected',
+                        user: profile,
+                        session: SolidFake.fakeSession(profile),
+                    });
+                } else if (args.session === 'disconnected') {
+                    SolidFake.fakeState({
+                        status: 'disconnected',
+                        reason: 'login-required',
+                        user: profile,
+                        error: null,
+                    });
+                } else {
+                    SolidFake.fakeState({ status: 'loggedOut', error: null });
+                }
             });
             onUnmounted(() => {
-                SolidFake.setState({ session, previousSession });
+                SolidFake.fakeState(initialState);
             });
 
             return () => (

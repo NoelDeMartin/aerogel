@@ -26,6 +26,22 @@
                 <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-green-500" />
                 <Markdown lang-key="localFirst.info.reconnecting" lang-default="Reconnecting..." />
             </div>
+            <div v-else-if="disconnectedNotice" class="mt-4 flex items-center gap-2">
+                <IconWarning
+                    class="mt-0.5 size-6 shrink-0 self-start"
+                    :class="disconnectedNotice.severity === 'error' ? 'text-red-500' : 'text-yellow-500'"
+                />
+                <div>
+                    <Markdown :text="disconnectedNotice.message" />
+                    <Link
+                        v-if="showSolidErrorDetails"
+                        class="text-sm text-red-700 opacity-50 hover:opacity-75 focus-visible:opacity-75 dark:text-red-400"
+                        @click="$errors.inspect(Solid.error)"
+                    >
+                        {{ $td('errors.viewDetails', 'View details') }}
+                    </Link>
+                </div>
+            </div>
             <div v-else-if="error" class="mt-4 flex items-center gap-2">
                 <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-red-500" />
                 <div>
@@ -175,7 +191,7 @@ import {
     useModal,
 } from '@aerogel/core';
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
-import { ProfileCard, Solid } from '@aerogel/plugin-solid';
+import { ProfileCard, Solid, getAuthenticator } from '@aerogel/plugin-solid';
 import { computed, ref } from 'vue';
 import IconPause from '~icons/ic/baseline-pause';
 import IconCloudUpload from '~icons/ic/sharp-cloud-upload';
@@ -191,6 +207,68 @@ const pollingText = translateWithDefault('localFirst.advanced.polling', 'Synchro
     minutes: '%%separator%%',
 }).split('%%separator%%');
 const error = computed(() => Solid.error ?? LocalFirst.syncError);
+const supportsPromptLogin = computed(() => {
+    const name = Solid.previousSession?.authenticator ?? 'default';
+
+    return getAuthenticator(name)?.capabilities.promptLogin ?? false;
+});
+const disconnectedNotice = computed((): { message: string; severity: 'warning' | 'error' } | null => {
+    if (Solid.status !== 'disconnected') {
+        return null;
+    }
+
+    switch (Solid.disconnectedReason) {
+        case 'account-mismatch':
+            return {
+                severity: 'error',
+                message: supportsPromptLogin.value
+                    ? translateWithDefault(
+                          'localFirst.info.accountMismatch',
+                          'Another account signed in at your identity provider. Reconnect to sign in with your account.',
+                      )
+                    : translateWithDefault(
+                          'localFirst.info.accountMismatchManualLogout',
+                          'Another account signed in at your identity provider. Log out at your identity provider first, then reconnect.',
+                      ),
+            };
+
+        case 'started-offline':
+            return {
+                severity: 'warning',
+                message: translateWithDefault(
+                    'localFirst.info.startedOffline',
+                    "You started offline. Reconnect once you're back online.",
+                ),
+            };
+
+        case 'pod-unreachable':
+            return {
+                severity: 'error',
+                message:
+                    typeof Solid.error === 'string'
+                        ? Solid.error
+                        : translateWithDefault(
+                              'localFirst.info.podUnreachable',
+                              "Your Solid POD couldn't be reached right now.",
+                          ),
+            };
+
+        case 'provider-unreachable':
+            return {
+                severity: 'error',
+                message:
+                    typeof Solid.error === 'string'
+                        ? Solid.error
+                        : translateWithDefault(
+                              'localFirst.info.providerUnreachable',
+                              "Your identity provider couldn't be reached right now.",
+                          ),
+            };
+
+        default:
+            return null;
+    }
+});
 const errorDescription = computed(() => {
     if (!error.value) {
         return;
@@ -202,6 +280,7 @@ const errorDescription = computed(() => {
 
     return translateWithDefault('localFirst.info.error', 'There has been an error connecting.');
 });
+const showSolidErrorDetails = computed(() => Boolean(Solid.error && typeof Solid.error !== 'string'));
 const showErrorDetails = computed(() => error.value && typeof error.value !== 'string');
 
 async function pauseSync() {

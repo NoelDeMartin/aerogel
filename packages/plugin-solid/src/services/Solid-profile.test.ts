@@ -32,6 +32,7 @@ describe('Solid profile', () => {
 
         solid = new SolidService();
         solid.setState({
+            status: 'connected',
             session: { user: makeProfile(), loginUrl: webId, authenticator: new FakeAuthenticator() },
         });
         setRemoteEngine(solid.requireEngine());
@@ -163,8 +164,10 @@ describe('Solid profile', () => {
     it('prompts to reconnect when disconnected', async () => {
         // Arrange
         solid.setState({
+            status: 'disconnected',
+            disconnectedReason: 'login-required',
             session: null,
-            previousSession: { profile: makeProfile(), loginUrl: webId, authenticator: 'uvdsl', error: null },
+            previousSession: { profile: makeProfile(), loginUrl: webId, authenticator: 'uvdsl' },
         });
 
         const confirmSpy = vi.spyOn(UI.requireInstance(), 'confirm').mockResolvedValue(true as never);

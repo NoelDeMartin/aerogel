@@ -39,7 +39,7 @@ import {
 } from '@aerogel/vite/lib/soukai';
 import { generateSetupVitestVirtualModule } from '@aerogel/vite/lib/testing';
 import { stripQuery } from '@aerogel/vite/lib/urls';
-import { after, arrayFilter, objectWithoutEmpty } from '@noeldemartin/utils';
+import { after, arrayFilter, objectWithoutEmpty, stringToSlug } from '@noeldemartin/utils';
 import TailwindCSS from '@tailwindcss/vite';
 import Vue from '@vitejs/plugin-vue';
 import VueJsx from '@vitejs/plugin-vue-jsx';
@@ -52,8 +52,10 @@ export type { Options, AppInfo, ClientIDDocument, ThemeColors };
 export * from './resolvers';
 
 export default function Aerogel(options: Options = {}): Plugin[] {
+    const name = options.name ?? 'App';
     const app: AppInfo = {
-        name: options.name ?? 'App',
+        name,
+        namespace: stringToSlug(name),
         root: resolve(process.cwd()),
         version: '?',
         sourceHash: getSourceHash(),
@@ -80,6 +82,7 @@ export default function Aerogel(options: Options = {}): Plugin[] {
         'virtual:aerogel'() {
             const virtual: VirtualAerogel = {
                 name: app.name,
+                namespace: app.namespace,
                 version: app.version,
                 sourceHash: app.sourceHash,
                 basePath: app.basePath,

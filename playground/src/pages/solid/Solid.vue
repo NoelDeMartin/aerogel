@@ -6,7 +6,7 @@
     <template v-if="!$solid.isLoggedIn()">
         <SolidLogin />
 
-        <div v-if="!$solid.ignorePreviousSessionError && $solid.previousSession?.error">
+        <div v-if="$solid.error">
             <Markdown lang-key="solid.loginError" />
         </div>
 

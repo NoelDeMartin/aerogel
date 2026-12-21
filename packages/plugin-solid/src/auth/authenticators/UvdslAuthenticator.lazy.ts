@@ -10,22 +10,50 @@ const REFRESH_RETRY_MS = 60_000;
 const REJECTED_REFRESH_ERROR = /HTTP error! Status: 40[01]\b|details missing from database/;
 
 export default class UvdslSession extends SessionCore {
+    private sessionDatabase: SessionIDB;
     private restoring?: Promise<void>;
     private refreshAt?: number;
     private refreshFailed = false;
     private refreshTimeout?: ReturnType<typeof setTimeout>;
 
     constructor(options: Pick<SessionOptions, 'onSessionStateChange'> = {}) {
+        const database = new SessionIDB(`${appNamespace()}-solid-oidc`);
+
         super(AerogelSolid.clientID && { client_id: AerogelSolid.clientID.client_id }, {
             ...options,
-            database: new SessionIDB(`${appNamespace()}-solid-oidc`),
+            database,
         });
+
+        this.sessionDatabase = database;
 
         document.addEventListener(
             'visibilitychange',
             () => document.visibilityState === 'visible' && this.refreshIfDue(),
         );
         window.addEventListener('online', () => this.refreshFailed && this.refresh());
+    }
+
+    public async hasStoredSession(): Promise<boolean> {
+        try {
+            await this.sessionDatabase.init();
+
+            const refreshToken = await this.sessionDatabase.getItem('refresh_token');
+
+            return refreshToken !== null && refreshToken !== undefined;
+        } catch {
+            return false;
+        }
+    }
+
+    public async forgetStoredSession(): Promise<void> {
+        this.cancelRefresh();
+
+        try {
+            await this.sessionDatabase.init();
+            await this.sessionDatabase.clear();
+        } catch {
+            // Ignore database cleanup failures when no store is available.
+        }
     }
 
     public override restore(): Promise<void> {
@@ -35,8 +63,14 @@ export default class UvdslSession extends SessionCore {
 
         const restoring = this.restoreWithLock()
             .catch(async (error) => {
-                if (this.isActive && REJECTED_REFRESH_ERROR.test(String(error))) {
-                    await this.logout();
+                if (REJECTED_REFRESH_ERROR.test(String(error))) {
+                    if (this.isActive) {
+                        await this.logout();
+                    } else {
+                        await this.forgetStoredSession();
+
+                        return;
+                    }
                 }
 
                 throw error;

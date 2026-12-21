@@ -96,6 +96,7 @@ account:
     open: Open account
     error: There has been an error connecting with your account.
     dirty: There are local changes that haven't been synchronized yet.
+    accountMismatch: Another account signed in at your identity provider.
 
 localFirst:
     pause: Pause synchronization
@@ -142,6 +143,11 @@ localFirst:
         reconnecting: Reconnecting...
         error: There has been an error connecting.
         disconnected: You are disconnected from your Solid account, all the changes you make will remain in your device.
+        accountMismatch: Another account signed in at your identity provider. Reconnect to sign in with your account.
+        accountMismatchManualLogout: Another account signed in at your identity provider. Log out at your identity provider first, then reconnect.
+        startedOffline: "You started offline. Reconnect once you're back online."
+        podUnreachable: "Your Solid POD couldn't be reached right now."
+        providerUnreachable: "Your identity provider couldn't be reached right now."
         setup: Your data is not backed up yet.
         changes: Everything is up to date. | There is one local change. | There are {n} local changes.
         offline: Everything is up to date, but you're currently offline.

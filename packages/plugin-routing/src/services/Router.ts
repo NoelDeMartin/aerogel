@@ -1,10 +1,11 @@
-import { App, Events, computedAsync } from '@aerogel/core';
+import { App, Events, Service, computedAsync, pullRedirectRoute, pullStatic404Redirect } from '@aerogel/core';
+import type { RedirectRoute } from '@aerogel/core';
 import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
 import { computedRouteParams, isNotFoundRoute } from '@aerogel/plugin-routing/utils/internal';
 import { bindingNotFound } from '@aerogel/plugin-routing/utils/routes';
 import { resolveModelBinding } from '@aerogel/plugin-routing/utils/soukai';
 import { computedModel } from '@aerogel/reactivity';
-import { PromisedValue, Storage, facade, objectOnly, once, toError, urlParse, urlRoot } from '@noeldemartin/utils';
+import { PromisedValue, facade, objectOnly, silenced, toError, urlParse, urlRoot } from '@noeldemartin/utils';
 import { isModelClass } from 'soukai-bis';
 import type { ModelConstructor } from 'soukai-bis';
 import { computed, ref, shallowRef, unref, watch } from 'vue';
@@ -12,14 +13,11 @@ import type { ComputedRef, Ref, WatchStopHandle } from 'vue';
 import type {
     RouteLocationNormalized,
     RouteLocationNormalizedLoaded,
-    RouteLocationRaw,
     RouteLocationResolved,
     RouteParamValue,
     RouteParams,
     Router,
 } from 'vue-router';
-
-import Service from './Router.state';
 
 export type LoadedRoute = Omit<RouteLocationNormalizedLoaded, 'params'> & {
     rawParams: RouteParams;
@@ -66,7 +64,11 @@ export class RouterService extends Service {
         this.router.value = router;
         this.bindings = options.bindings ?? {};
 
-        router.beforeEach(once(() => this.handleStatic404Redirect()));
+        const removeRedirectGuard = router.beforeEach(() => {
+            removeRedirectGuard();
+
+            return pullStatic404Redirect() ?? this.consumeRedirectRoute() ?? undefined;
+        });
         router.beforeEach((to) => this.onEnterRoute(to));
     }
 
@@ -92,8 +94,13 @@ export class RouterService extends Service {
     }
 
     protected override async boot(): Promise<void> {
-        Events.on('auth:before-login', () => this.storeFlashRoute());
-        Events.on('auth:login', () => this.restoreFlashRoute());
+        const solid = App.service('$solid');
+
+        if (solid) {
+            void silenced(solid.booted.then(() => this.restoreRedirectRoute()));
+        }
+
+        Events.on('auth:login', () => this.restoreRedirectRoute());
         Events.on('purge-storage', () => this.push({ name: 'home' }));
     }
 
@@ -155,30 +162,22 @@ export class RouterService extends Service {
         this.routesStopWatchers = objectOnly(this.routesStopWatchers, this.history);
     }
 
-    protected handleStatic404Redirect(): void {
-        const route = Storage.pull<RouteLocationRaw>('static-404-redirect');
+    protected restoreRedirectRoute(): void {
+        const route = this.consumeRedirectRoute();
 
-        route && void this.replace(route);
+        if (route) {
+            void App.whenReady(() => this.replace(route));
+        }
     }
 
-    protected storeFlashRoute(): void {
-        this.flashRoute = objectOnly(this.currentRoute.value as unknown as Record<string, unknown>, [
-            'path',
-            'query',
-            'hash',
-        ]) as RouteLocationRaw;
-    }
+    protected consumeRedirectRoute(): RedirectRoute | null {
+        const solid = App.service('$solid');
 
-    protected async restoreFlashRoute(): Promise<void> {
-        if (!this.flashRoute) {
-            return;
+        if (solid && (solid.authFailed() || solid.status === 'unknown' || solid.status === 'connecting')) {
+            return null;
         }
 
-        const flashRoute = this.flashRoute;
-
-        void App.whenReady(() => this.replace(flashRoute));
-
-        this.flashRoute = null;
+        return pullRedirectRoute();
     }
 
     protected async resolveBinding(

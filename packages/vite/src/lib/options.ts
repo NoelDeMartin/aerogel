@@ -31,6 +31,7 @@ export interface Options {
 export interface AppInfo {
     root: string;
     name: string;
+    namespace: string;
     version: string;
     basePath: string;
     cacheDir: string;

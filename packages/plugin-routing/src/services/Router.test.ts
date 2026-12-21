@@ -1,10 +1,10 @@
-import { App } from '@aerogel/core';
+import { App, Events, pullRedirectRoute, rememberRedirectRoute, static404RedirectKey } from '@aerogel/core';
 import Book from '@aerogel/plugin-routing/testing/stubs/models/Book';
 import Chapter from '@aerogel/plugin-routing/testing/stubs/models/Chapter';
 import Post from '@aerogel/plugin-routing/testing/stubs/models/Post';
 import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
 import { trackModels } from '@aerogel/reactivity';
-import { noop } from '@noeldemartin/utils';
+import { PromisedValue, Storage, noop } from '@noeldemartin/utils';
 import { InMemoryEngine, remote, setRemoteEngine } from 'soukai-bis';
 import type { SolidEngine } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
@@ -163,6 +163,115 @@ describe('Router', () => {
         expect((router.currentRoute.value?.params?.chapter as Chapter | undefined)?.url).toEqual(remoteChapter.url);
     });
 
+    it('restores remembered redirect route on initial navigation', async () => {
+        // Arrange
+        rememberRedirectRoute({ path: '/posts/hello', query: { tab: 'info' }, hash: '#top' });
+        const router = createTestRouter('/posts/:post', {});
+
+        // Act
+        await router.push('/');
+
+        // Assert
+        expect(router.currentRoute.value?.path).toBe('/posts/hello');
+        expect(router.currentRoute.value?.query).toEqual({ tab: 'info' });
+        expect(router.currentRoute.value?.hash).toBe('#top');
+        expect(pullRedirectRoute()).toBeNull();
+    });
+
+    it('does not consume remembered redirect route when auth failed', async () => {
+        // Arrange
+        rememberRedirectRoute({ path: '/posts/hello' });
+        vi.spyOn(App.requireInstance(), 'service').mockReturnValue({ authFailed: () => true } as never);
+        const router = createTestRouter('/posts/:post', {});
+
+        // Act
+        await router.push('/');
+
+        // Assert
+        expect(router.currentRoute.value?.path).toBe('/');
+        expect(pullRedirectRoute()).toEqual({ path: '/posts/hello' });
+    });
+
+    it('preserves provider return query params while Solid is booting and restores on auth:login', async () => {
+        // Arrange
+        rememberRedirectRoute({ path: '/posts/hello', query: { tab: 'info' }, hash: '#top' });
+        const solidStub = {
+            status: 'unknown',
+            booted: new PromisedValue<void>(),
+            authFailed: () => false,
+        };
+        vi.spyOn(App.requireInstance(), 'service').mockReturnValue(solidStub as never);
+
+        const router = createTestRouter('/posts/:post', {});
+
+        await router.launch();
+
+        // Act - Initial navigation while Solid is still booting (unknown)
+        await router.push('/?code=123&state=abc');
+
+        // Assert - Query params and stored route are preserved for Solid's redirect handler
+        expect(router.currentRoute.value?.path).toBe('/');
+        expect(router.currentRoute.value?.query).toEqual({ code: '123', state: 'abc' });
+
+        // Act - Solid finishes connecting and emits auth:login
+        solidStub.status = 'connected';
+        await Events.emit('auth:login', {} as never);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        // Assert - Router now consumes and restores the remembered redirect route
+        expect(router.currentRoute.value?.path).toBe('/posts/hello');
+        expect(router.currentRoute.value?.query).toEqual({ tab: 'info' });
+        expect(router.currentRoute.value?.hash).toBe('#top');
+        expect(pullRedirectRoute()).toBeNull();
+    });
+
+    it('follows static-404 deep link even when auth failed', async () => {
+        // Arrange
+        Storage.set(static404RedirectKey(), { path: '/posts/hello', query: { tab: 'info' }, hash: '#top' });
+        vi.spyOn(App.requireInstance(), 'service').mockReturnValue({
+            status: 'disconnected',
+            booted: PromisedValue.from(Promise.resolve()),
+            authFailed: () => true,
+        } as never);
+        const router = createTestRouter('/posts/:post', {});
+
+        // Act
+        await router.push('/');
+
+        // Assert
+        expect(router.currentRoute.value?.path).toBe('/posts/hello');
+        expect(router.currentRoute.value?.query).toEqual({ tab: 'info' });
+        expect(router.currentRoute.value?.hash).toBe('#top');
+    });
+
+    it('overwrites stale redirect route when reconnecting from another page', async () => {
+        // Arrange - Auth previously failed with a stored route
+        rememberRedirectRoute({ path: '/posts/old' });
+        const solidStub = {
+            status: 'disconnected',
+            booted: PromisedValue.from(Promise.resolve()),
+            authFailed: () => true,
+        };
+        vi.spyOn(App.requireInstance(), 'service').mockReturnValue(solidStub as never);
+
+        const router = createTestRouter('/posts/:post', {});
+
+        await router.launch();
+        await router.push('/');
+
+        // Act - User navigates to another page and initiates reconnect (overwriting stored route)
+        rememberRedirectRoute({ path: '/posts/current' });
+
+        solidStub.status = 'connected';
+        solidStub.authFailed = () => false;
+        await Events.emit('auth:login', {} as never);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        // Assert
+        expect(router.currentRoute.value?.path).toBe('/posts/current');
+        expect(pullRedirectRoute()).toBeNull();
+    });
+
     function createTestRouter(path: string, bindings: RouteBindings): RouterService {
         const router = new RouterService();
 
@@ -170,7 +279,10 @@ describe('Router', () => {
         router.use(
             createRouter({
                 history: createMemoryHistory(),
-                routes: [{ path, component: { render: noop } }],
+                routes: [
+                    { path: '/', component: { render: noop } },
+                    { path, component: { render: noop } },
+                ],
             }),
             { bindings },
         );

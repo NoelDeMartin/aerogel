@@ -1,9 +1,13 @@
 import { persistent } from '@aerogel/core';
 import Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
-import type { AuthSession, AuthenticatorLoginOptions } from '@aerogel/plugin-solid/auth/Authenticator';
+import type {
+    AuthenticatedIdentity,
+    AuthenticatorCapabilities,
+    AuthenticatorLoginOptions,
+} from '@aerogel/plugin-solid/auth/Authenticator';
 import AuthenticationFailedError from '@aerogel/plugin-solid/errors/AuthenticationFailedError';
-import Solid from '@aerogel/plugin-solid/services/Solid';
-import { after, required } from '@noeldemartin/utils';
+import type { Fetch } from '@noeldemartin/solid-utils';
+import { after } from '@noeldemartin/utils';
 import type { UnwrapNestedRefs } from 'vue';
 
 interface Data {
@@ -12,6 +16,12 @@ interface Data {
 }
 
 export default class LegacyAuthenticator extends Authenticator {
+    public readonly capabilities: AuthenticatorCapabilities = {
+        silentRestoreLeavesPage: false,
+        promptLogin: false,
+        staticClient: false,
+    };
+
     private store: UnwrapNestedRefs<Data>;
 
     constructor() {
@@ -20,7 +30,7 @@ export default class LegacyAuthenticator extends Authenticator {
         this.store = persistent('legacy-authenticator', {});
     }
 
-    public async login(loginUrl: string, { user }: AuthenticatorLoginOptions = {}): Promise<AuthSession> {
+    public async login(loginUrl: string, { user }: AuthenticatorLoginOptions = {}): Promise<void> {
         const { SolidAuthClient } = await import('./LegacyAuthenticator.lazy');
 
         this.store.webId = user?.webId;
@@ -48,31 +58,41 @@ export default class LegacyAuthenticator extends Authenticator {
         delete this.store.loginUrl;
 
         await SolidAuthClient.logout();
-        await this.endSession();
+
+        this.clearAuthenticatedFetch();
     }
 
-    protected async restoreSession(): Promise<void> {
+    public async handleRedirect(_: string): Promise<AuthenticatedIdentity | null> {
+        return this.restore();
+    }
+
+    public async restore(): Promise<AuthenticatedIdentity | null> {
         if (!this.store.loginUrl) {
-            return;
+            return null;
         }
 
         const { SolidAuthClient } = await import('./LegacyAuthenticator.lazy');
-
         const session = await SolidAuthClient.currentSession();
-        const loginUrl = required(this.store.loginUrl);
+        const webId = session?.webId ?? this.store.webId;
 
-        await this.initAuthenticatedFetch((input: RequestInfo, options?: object) => {
-            return SolidAuthClient.fetch(input, options);
-        });
-
-        try {
-            const user = await Solid.requireUserProfile(required(session?.webId ?? this.store.webId), {
-                fetch: this.requireAuthenticatedFetch(),
-            });
-
-            await this.startSession({ user, loginUrl });
-        } catch (error) {
-            await this.failSession(loginUrl, error);
+        if (!webId) {
+            return null;
         }
+
+        const fetch: Fetch = (input: RequestInfo, options?: RequestInit) =>
+            SolidAuthClient.fetch(input, options as object | undefined);
+
+        await this.initAuthenticatedFetch(fetch);
+
+        return { webId, fetch };
+    }
+
+    public async hasStoredSession(): Promise<boolean> {
+        return Boolean(this.store.loginUrl);
+    }
+
+    public override async forgetStoredSession(): Promise<void> {
+        delete this.store.webId;
+        delete this.store.loginUrl;
     }
 }

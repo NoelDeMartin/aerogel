@@ -1,9 +1,11 @@
 import { App, Errors, Events, UI } from '@aerogel/core';
-import { registerAuthenticator } from '@aerogel/plugin-solid/auth';
+import { registerAuthenticator, registerAuthenticators } from '@aerogel/plugin-solid/auth';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
 import FakeAuthenticator from '@aerogel/plugin-solid/auth/authenticators/FakeAuthenticator';
+import { clearResumeAttempt } from '@aerogel/plugin-solid/auth/session/resume';
+import { fullProfile, shallowProfile, webId } from '@aerogel/plugin-solid/services/testing/fixtures/profiles';
 import { SolidDocumentPermissions, fetchLoginUserProfile } from '@noeldemartin/solid-utils';
-import type { SolidUserProfile, ShallowSolidUserProfile, CompleteSolidUserProfile } from '@noeldemartin/solid-utils';
+import type { CompleteSolidUserProfile, SolidUserProfile } from '@noeldemartin/solid-utils';
 import { PromisedValue } from '@noeldemartin/utils';
 import { Container, SolidEngine, TypeIndex } from 'soukai-bis';
 import type { ModelWithUrl } from 'soukai-bis';
@@ -16,41 +18,16 @@ vi.mock('@noeldemartin/solid-utils', async (importOriginal) => ({
     fetchLoginUserProfile: vi.fn(),
 }));
 
-const webId = 'https://alice.example/profile/card#me';
-
-const fullProfile: CompleteSolidUserProfile = {
-    webId,
-    shallow: false,
-    unauthorizedDocumentUrls: [],
-    unreadableDocumentUrls: [],
-    missingDocumentUrls: [],
-    storageUrls: ['https://alice.example/'],
-    writableProfileUrl: 'https://alice.example/profile/card',
-    name: 'Alice',
-    publicTypeIndexUrls: [],
-    privateTypeIndexUrls: ['https://alice.example/settings/privateTypeIndex'],
-};
-
-const shallowProfile: ShallowSolidUserProfile = {
-    webId,
-    shallow: true,
-    unauthorizedDocumentUrls: [],
-    unreadableDocumentUrls: [],
-    missingDocumentUrls: [],
-    storageUrls: [],
-    publicTypeIndexUrls: [],
-    privateTypeIndexUrls: [],
-    writableProfileUrl: null,
-    oidcIssuerUrl: 'https://idp.example',
-};
-
 describe('Solid', () => {
     let solid: SolidService;
 
     beforeEach(() => {
+        clearResumeAttempt();
+
         solid = new SolidService();
 
         history.replaceState(null, '', '/');
+        registerAuthenticator('default', new FakeAuthenticator());
     });
 
     it('refetches cached shallow profiles for full reads', async () => {
@@ -109,10 +86,15 @@ describe('Solid', () => {
         expect(solid.staleProfiles).toEqual([webId]);
     });
 
-    it('emits before-logout while logged in', async () => {
+    it('emits before-logout while logged in and forgets stored session', async () => {
         // Arrange
         const logout = vi.fn();
+        const forgetStoredSession = vi.fn();
         const loggedInDuringEvent = vi.fn();
+        const authenticator = new FakeAuthenticator({ logout, forgetStoredSession });
+
+        authenticator.name = 'inrupt';
+        registerAuthenticators({ inrupt: authenticator });
 
         vi.spyOn(App.requireInstance(), 'plugin').mockReturnValue(null);
         vi.spyOn(App.requireInstance(), 'reload').mockResolvedValue(undefined);
@@ -120,8 +102,9 @@ describe('Solid', () => {
             operation()) as typeof UI.loading);
 
         solid.setState({
-            previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'inrupt', error: null },
-            session: { user: fullProfile, loginUrl: webId, authenticator: { logout } as unknown as Authenticator },
+            status: 'connected',
+            previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'inrupt' },
+            session: { user: fullProfile, loginUrl: webId, authenticator },
         });
 
         Events.once('auth:before-logout', () => loggedInDuringEvent(solid.isLoggedIn()));
@@ -132,6 +115,38 @@ describe('Solid', () => {
         // Assert
         expect(loggedInDuringEvent).toHaveBeenCalledWith(true);
         expect(logout).toHaveBeenCalledOnce();
+        expect(forgetStoredSession).toHaveBeenCalledOnce();
+        expect(solid.sessionState).toEqual({ status: 'loggedOut', error: null });
+        expect(solid.previousSession).toBeNull();
+        expect(solid.pendingLogin).toBeNull();
+    });
+
+    it('forgets stored session when logging out while disconnected', async () => {
+        // Arrange
+        const logout = vi.fn();
+        const authenticator = new FakeAuthenticator({ logout, storedSession: true });
+
+        authenticator.name = 'inrupt';
+        registerAuthenticators({ inrupt: authenticator });
+
+        vi.spyOn(App.requireInstance(), 'plugin').mockReturnValue(null);
+        vi.spyOn(App.requireInstance(), 'reload').mockResolvedValue(undefined);
+        vi.spyOn(UI.requireInstance(), 'loading').mockImplementation(((_: unknown, operation: () => unknown) =>
+            operation()) as typeof UI.loading);
+
+        solid.setState({
+            status: 'disconnected',
+            disconnectedReason: 'login-required',
+            previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'inrupt' },
+        });
+
+        // Act
+        await solid.logout(true);
+
+        // Assert
+        expect(logout).not.toHaveBeenCalled();
+        expect(authenticator.forgottenCount).toBe(1);
+        expect(solid.sessionState).toEqual({ status: 'loggedOut', error: null });
     });
 
     it('remembers profiles', () => {
@@ -146,17 +161,6 @@ describe('Solid', () => {
         // Assert
         expect(solid.profiles[webId]).toEqual(profile);
         expect(solid.staleProfiles).toEqual([]);
-    });
-
-    it('does not return shallow profiles as the required user', () => {
-        // Arrange
-        solid.setState({
-            previousSession: { profile: shallowProfile, loginUrl: webId, authenticator: 'inrupt', error: null },
-        });
-
-        // Act & Assert
-        expect(solid.user).toEqual(shallowProfile);
-        expect(() => solid.requireUser()).toThrow('Could not get user profile');
     });
 
     it('infers required profile types', () => {
@@ -176,7 +180,7 @@ describe('Solid', () => {
         const createPublic = vi.spyOn(TypeIndex, 'createPublic').mockResolvedValue(typeIndex);
         const createPrivate = vi.spyOn(TypeIndex, 'createPrivate');
 
-        solid.setState({ session: { user, loginUrl: webId, authenticator: {} as Authenticator } });
+        solid.setState({ status: 'connected', session: { user, loginUrl: webId, authenticator: {} as Authenticator } });
         solid.clearTypeIndexesCache();
 
         // Act
@@ -321,7 +325,7 @@ describe('Solid', () => {
         history.replaceState(null, '', '/?loginWith=https://alice.example');
         solid.setState({
             autoReconnect: false,
-            previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'default', error: null },
+            previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'default' },
         });
 
         // Act
@@ -329,6 +333,12 @@ describe('Solid', () => {
 
         // Assert
         expect(login).not.toHaveBeenCalled();
+        expect(solid.sessionState).toEqual({
+            status: 'disconnected',
+            reason: 'login-required',
+            user: fullProfile,
+            error: null,
+        });
     });
 
     it('reports auto-login errors after app mount', async () => {
@@ -351,7 +361,7 @@ describe('Solid', () => {
         await solid.launch();
 
         // Assert
-        expect(solid.loginStartupError).toBeNull();
+        expect(solid.sessionState).toEqual({ status: 'loggedOut', error: { kind: 'failed', error } });
         expect(report).not.toHaveBeenCalled();
 
         // Act - Mount

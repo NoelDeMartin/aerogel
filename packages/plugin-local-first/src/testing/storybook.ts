@@ -95,22 +95,23 @@ export function useAccountState(args: Partial<AccountStoryArgs>): void {
 
             AppFake.setState({ environment: arg('environment') });
 
-            SolidFake.setState({
-                loginOngoing: arg('loginOngoing'),
-                session: session === 'logged-in' ? SolidFake.fakeSession(profile) : null,
-                previousSession:
-                    session === 'logged-out'
-                        ? null
-                        : {
-                              profile,
-                              loginUrl: profile.webId,
-                              authenticator: 'inrupt',
-                              error:
-                                  session === 'error'
-                                      ? `Could not connect to \`${profile.webId}\` (fake error).`
-                                      : null,
-                          },
-            });
+            SolidFake.setState({ loginOngoing: arg('loginOngoing') });
+
+            if (session === 'logged-in') {
+                SolidFake.fakeState({ status: 'connected', user: profile, session: SolidFake.fakeSession(profile) });
+            } else if (session === 'logged-out') {
+                SolidFake.fakeState({ status: 'loggedOut', error: null });
+            } else {
+                SolidFake.fakeState({
+                    status: 'disconnected',
+                    reason: session === 'error' ? 'provider-unreachable' : 'login-required',
+                    user: profile,
+                    error:
+                        session === 'error'
+                            ? { kind: 'failed', error: `Could not connect to \`${profile.webId}\` (fake error).` }
+                            : null,
+                });
+            }
 
             LocalFirstFake.setState({
                 status: arg('syncStatus'),

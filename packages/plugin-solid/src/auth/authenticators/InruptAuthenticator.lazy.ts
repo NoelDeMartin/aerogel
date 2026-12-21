@@ -1,1 +1,1 @@
-export { events, fetch, handleIncomingRedirect, login, logout } from '@inrupt/solid-client-authn-browser';
+export { Session } from '@inrupt/solid-client-authn-browser';

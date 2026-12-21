@@ -51,7 +51,10 @@ export function invadedLocalFirst(localFirst: LocalFirstService = new LocalFirst
 }
 
 export function logIn(): void {
-    Solid.setState({ session: { user, loginUrl: user.webId, authenticator: {} as Authenticator } });
+    Solid.setState({
+        status: 'connected',
+        session: { user, loginUrl: user.webId, authenticator: {} as Authenticator },
+    });
 }
 
 export async function connect(

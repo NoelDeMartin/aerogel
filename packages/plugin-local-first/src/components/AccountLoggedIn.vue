@@ -46,6 +46,16 @@ const accountStatus = computed((): AccountStatus => {
         };
     }
 
+    if (Solid.disconnectedReason === 'account-mismatch') {
+        return {
+            classes: 'bg-red-500',
+            message: translateWithDefault(
+                'account.accountMismatch',
+                'Another account signed in at your identity provider.',
+            ),
+        };
+    }
+
     if (Solid.error || LocalFirst.syncError) {
         return {
             classes: 'bg-red-500',

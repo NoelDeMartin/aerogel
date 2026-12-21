@@ -3,6 +3,7 @@ export * from './classes';
 export * from './dom';
 export * from './env';
 export * from './markdown';
+export * from './redirects';
 export * from './settings';
 export * from './time';
 export * from './types';
