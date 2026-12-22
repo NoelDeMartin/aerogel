@@ -53,8 +53,16 @@ export function configureEnvironment(config: UserConfig, mode: string): void {
     };
 }
 
-export function configureTests(config: UserConfig, options: Options): void {
+export function configureTests(config: UserConfig, options: Options, root: string): void {
     const testInlineDeps = config.test?.server?.deps?.inline;
+
+    // Libraries resolved from local sources (e.g. with vite-plugin-multi-root-workspace) bring their own copy of
+    // @noeldemartin/testing; loading more than one registers conflicting global hooks (unstubbing globals after they
+    // have been patched).
+    if (existsSync(resolve(root, 'node_modules/@noeldemartin/testing'))) {
+        config.resolve ??= {};
+        config.resolve.dedupe = [...(config.resolve.dedupe ?? []), '@noeldemartin/testing'];
+    }
 
     if (testInlineDeps !== true) {
         config.test ??= {};

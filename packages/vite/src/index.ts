@@ -165,7 +165,7 @@ export default function Aerogel(options: Options = {}): Plugin[] {
             configureBuild(config);
             configureDependencies(config, Object.keys(virtualHandlers));
             configureEnvironment(config, mode);
-            configureTests(config, options);
+            configureTests(config, options, app.root);
             configureWorkers(config, AerogelPlugin);
             configureDevelopmentHost(config, app);
             configureCodeSplitting(config);
