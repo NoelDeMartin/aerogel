@@ -1,18 +1,11 @@
-import 'soukai-bis/patch-zod';
-import { setupSoukai } from '@aerogel/plugin-solid/utils/soukai';
-import type { ModelsWorkerRequest, ModelsWorkerResponse } from '@aerogel/plugin-solid/workers/ModelsWorker';
+import { createRpcEndpoint } from '@aerogel/core/workers-rpc';
+import { bootWorkerSoukai, soukaiErrorSerializer } from '@aerogel/plugin-solid/workers-runtime';
 import type { SolidDocument } from '@noeldemartin/solid-utils';
-import { isDevelopment, isInstanceOf, isTruthy, toError } from '@noeldemartin/utils';
-import { DocumentNotFoundError, IndexedDBEngine, getModelSnapshotKey, requireBootedModel } from 'soukai-bis';
-import type { ModelConstructor, SerializedModel } from 'soukai-bis';
+import { isDevelopment, isInstanceOf, isTruthy } from '@noeldemartin/utils';
+import { DocumentNotFoundError, getModelSnapshotKey, requireBootedModel, serializeError } from 'soukai-bis';
+import type { IndexedDBEngine, ModelConstructor, SerializedError, SerializedModel } from 'soukai-bis';
 
 let engine: IndexedDBEngine | null = null;
-
-function serializeDocumentError(error: unknown, documentUrl: string): SerializedDocumentError {
-    const { name, message, stack } = toError(error);
-
-    return { documentUrl, name, message, stack };
-}
 
 function writeSnapshotsInBackground(
     engine: IndexedDBEngine,
@@ -35,11 +28,7 @@ function writeSnapshotsInBackground(
 
 const methods = {
     async boot(namespace: string): Promise<void> {
-        const { default: models } = await import('virtual:aerogel-models');
-
-        engine = new IndexedDBEngine();
-
-        setupSoukai({ namespace, models, engine });
+        engine = await bootWorkerSoukai(namespace);
     },
 
     async *loadModels(
@@ -67,7 +56,7 @@ const methods = {
                                 models: await modelClass.fromDocument(document).all({ includeSoftDeleted: true }),
                             };
                         } catch (error) {
-                            documentErrors.push(serializeDocumentError(error, document.url));
+                            documentErrors.push({ documentUrl: document.url, error: serializeError(error) });
 
                             return null;
                         }
@@ -97,19 +86,9 @@ const methods = {
     },
 };
 
-function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
-    return typeof value === 'object' && value !== null && Symbol.asyncIterator in value;
-}
-
-function respond(response: ModelsWorkerResponse): void {
-    postMessage(response);
-}
-
 export interface SerializedDocumentError {
     documentUrl: string;
-    name: string;
-    message: string;
-    stack?: string;
+    error: SerializedError;
 }
 
 export interface ModelsWorkerModelsChunk {
@@ -119,22 +98,4 @@ export interface ModelsWorkerModelsChunk {
 
 export type ModelsWorkerMethods = typeof methods;
 
-addEventListener('message', async ({ data: { id, method, args } }: MessageEvent<ModelsWorkerRequest>) => {
-    try {
-        const result = (methods[method] as (...methodArgs: unknown[]) => unknown)(...args);
-
-        if (!isAsyncIterable(result)) {
-            respond({ id, type: 'done', value: await result });
-
-            return;
-        }
-
-        for await (const chunk of result) {
-            respond({ id, type: 'chunk', value: chunk });
-        }
-
-        respond({ id, type: 'done' });
-    } catch (error) {
-        respond({ id, type: 'error', message: error instanceof Error ? error.message : String(error) });
-    }
-});
+createRpcEndpoint(self, methods, { errorSerializer: soukaiErrorSerializer });

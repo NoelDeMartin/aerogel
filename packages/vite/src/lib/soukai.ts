@@ -126,6 +126,10 @@ export function generateModelsWorkerVirtualModule(): string {
     return "export { default } from '@aerogel/plugin-solid/models-worker?worker';";
 }
 
+export function generateSyncWorkerVirtualModule(): string {
+    return "export { default } from '@aerogel/plugin-local-first/sync-worker?worker';";
+}
+
 export function generatePatchZodVirtualModule(): string {
     return "import 'soukai-bis/patch-zod';";
 }

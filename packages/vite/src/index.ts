@@ -28,13 +28,19 @@ import { generateMigrationsVirtualModule } from '@aerogel/vite/lib/migrations';
 import type { AppInfo, Options, ThemeColors } from '@aerogel/vite/lib/options';
 import { loadPackageInfo } from '@aerogel/vite/lib/package-parser';
 import { buildPWAPlugin } from '@aerogel/vite/lib/pwa';
-import { generateSolidAssets, generateSolidVirtualModule, solidMiddleware } from '@aerogel/vite/lib/solid';
+import {
+    generateSolidAssets,
+    generateSolidVirtualModule,
+    generateWorkerSessionsVirtualModule,
+    solidMiddleware,
+} from '@aerogel/vite/lib/solid';
 import type { ClientIDDocument } from '@aerogel/vite/lib/solid';
 import {
     generateModelsDeclaration,
     generateModelsVirtualModule,
     isModelPath,
     generateModelsWorkerVirtualModule,
+    generateSyncWorkerVirtualModule,
     generatePatchZodVirtualModule,
 } from '@aerogel/vite/lib/soukai';
 import { generateSetupVitestVirtualModule } from '@aerogel/vite/lib/testing';
@@ -96,6 +102,8 @@ export default function Aerogel(options: Options = {}): Plugin[] {
         'virtual:aerogel-solid': () => generateSolidVirtualModule(app, options),
         'virtual:aerogel-models': () => generateModelsVirtualModule(),
         'virtual:aerogel-models-worker': () => generateModelsWorkerVirtualModule(),
+        'virtual:aerogel-sync-worker': () => generateSyncWorkerVirtualModule(),
+        'virtual:aerogel-worker-sessions': () => generateWorkerSessionsVirtualModule(),
         'virtual:aerogel-messages': () => generateMessagesVirtualModule(),
         'virtual:aerogel-migrations': () => generateMigrationsVirtualModule(),
         '/_virtual/soukai-bis/patch-zod': () => generatePatchZodVirtualModule(),

@@ -48,6 +48,7 @@ export * from './forms';
 export * from './services';
 export * from './testing';
 export * from './utils';
+export * from './workers';
 
 export interface Options extends Pick<SolidEngineConfig, 'rateLimitsRetries' | 'rateLimitsMaxDelays'> {
     autoReconnect?: boolean;

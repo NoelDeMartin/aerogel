@@ -11,12 +11,14 @@ export default defineConfig({
     build: {
         sourcemap: true,
         lib: {
-            entry: fileURLToPath(new URL('./src/index.ts', import.meta.url)),
+            entry: {
+                index: fileURLToPath(new URL('./src/index.ts', import.meta.url)),
+                'sync-worker': fileURLToPath(new URL('./src/sync-worker.ts', import.meta.url)),
+            },
             formats: ['es'],
-            fileName: 'aerogel-plugin-local-first',
         },
         rollupOptions: {
-            external: externalDependencies(packageJson),
+            external: externalDependencies(packageJson, { include: [/^virtual:/] }),
         },
     },
     plugins: lazyPlugins(() => [
@@ -24,6 +26,7 @@ export default defineConfig({
             rollupTypes: true,
             tsconfigPath: './tsconfig.build.json',
             insertTypesEntry: true,
+            exclude: ['src/sync-worker.ts'],
         }),
         Aerogel({ lib: true }),
     ]),

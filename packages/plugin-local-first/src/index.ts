@@ -18,6 +18,7 @@ export interface Options {
     maxErrors?: number;
     maxExternalErrors?: number;
     handleConflict?: ConflictHandler;
+    syncWorker?: boolean;
 }
 
 export type LocalFirstServices = typeof services;
@@ -37,6 +38,7 @@ export default function localFirst(options: Options = {}): Plugin {
             LocalFirst.conflictHandler = options.handleConflict ?? null;
             LocalFirst.maxErrors = options.maxErrors;
             LocalFirst.maxExternalErrors = options.maxExternalErrors;
+            LocalFirst.syncWorkerEnabled = options.syncWorker ?? true;
 
             await bootServices(app, services);
         },

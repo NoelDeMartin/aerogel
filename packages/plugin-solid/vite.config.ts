@@ -14,6 +14,7 @@ export default defineConfig({
             entry: {
                 index: fileURLToPath(new URL('./src/index.ts', import.meta.url)),
                 'models-worker': fileURLToPath(new URL('./src/models-worker.ts', import.meta.url)),
+                'workers-runtime': fileURLToPath(new URL('./src/workers-runtime.ts', import.meta.url)),
                 'setup-vitest': fileURLToPath(new URL('./src/setup-vitest.ts', import.meta.url)),
             },
             formats: ['es'],

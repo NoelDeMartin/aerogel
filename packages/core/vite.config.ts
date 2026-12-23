@@ -13,6 +13,7 @@ export default defineConfig({
         lib: {
             entry: {
                 index: fileURLToPath(new URL('./src/index.ts', import.meta.url)),
+                'workers-rpc': fileURLToPath(new URL('./src/workers-rpc.ts', import.meta.url)),
                 'setup-vitest': fileURLToPath(new URL('./src/setup-vitest.ts', import.meta.url)),
             },
             formats: ['es'],

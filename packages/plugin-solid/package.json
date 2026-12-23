@@ -29,13 +29,17 @@
             "types": "./dist/models-worker.d.ts",
             "default": "./dist/models-worker.js"
         },
+        "./workers-runtime": {
+            "types": "./dist/workers-runtime.d.ts",
+            "default": "./dist/workers-runtime.js"
+        },
         "./setup-vitest": {
             "types": "./dist/setup-vitest.d.ts",
             "default": "./dist/setup-vitest.js"
         }
     },
     "scripts": {
-        "build": "vp build",
+        "build": "vp build && ./scripts/fix-types.sh",
         "test": "vp test",
         "type-check": "vue-tsc --noEmit",
         "verify": "noeldemartin-verify"

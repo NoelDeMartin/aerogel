@@ -11,3 +11,4 @@ export * from './services';
 export * from './testing';
 export * from './ui';
 export * from './utils';
+export * from './workers';

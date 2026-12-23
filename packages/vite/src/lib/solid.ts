@@ -107,3 +107,13 @@ export function solidMiddleware(app: AppInfo): Connect.NextHandleFunction {
         response.end();
     };
 }
+
+export function generateWorkerSessionsVirtualModule(): string {
+    const patterns = ['/src/auth/worker-sessions/*.ts', '!/src/auth/worker-sessions/*.test.ts'];
+
+    return [
+        `const files = import.meta.glob(${JSON.stringify(patterns)});`,
+        'const sessions = Object.entries(files).map(([path, load]) => [path.slice(path.lastIndexOf("/") + 1, -3), load]);',
+        'export default Object.fromEntries(sessions);',
+    ].join('\n');
+}

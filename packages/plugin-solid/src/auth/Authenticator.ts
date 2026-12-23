@@ -1,4 +1,5 @@
 import type { AuthenticatorName } from '@aerogel/plugin-solid/auth';
+import type { WorkerCredentials } from '@aerogel/plugin-solid/workers/types';
 import type { CompleteSolidUserProfile, Fetch, SolidUserProfile } from '@noeldemartin/solid-utils';
 import { arr, fail } from '@noeldemartin/utils';
 import type { Closure, FluentArray, Nullable } from '@noeldemartin/utils';
@@ -71,6 +72,10 @@ export default abstract class Authenticator {
         this._engine = this._engine ?? new SolidEngine({ fetch: this.requireAuthenticatedFetch() });
 
         return this._engine;
+    }
+
+    public async getWorkerCredentials(): Promise<WorkerCredentials | null> {
+        return null;
     }
 
     public getAuthenticatedFetch(): Fetch | null {

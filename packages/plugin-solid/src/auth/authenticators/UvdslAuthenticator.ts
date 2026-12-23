@@ -4,6 +4,7 @@ import type {
     AuthenticatorCapabilities,
     AuthenticatorLoginOptions,
 } from '@aerogel/plugin-solid/auth/Authenticator';
+import type { WorkerCredentials } from '@aerogel/plugin-solid/workers/types';
 import type { Fetch } from '@noeldemartin/solid-utils';
 import { after, fail } from '@noeldemartin/utils';
 import AerogelSolid from 'virtual:aerogel-solid';
@@ -65,6 +66,20 @@ export default class UvdslAuthenticator extends Authenticator {
         const session = await this.getSession();
 
         await session.forgetStoredSession();
+    }
+
+    public override async getWorkerCredentials(): Promise<WorkerCredentials | null> {
+        if (!this.session?.isActive) {
+            return null;
+        }
+
+        if (this.session.isExpired()) {
+            await this.session.restore();
+        }
+
+        const tokenDetails = this.session.getTokenDetails();
+
+        return tokenDetails ? { session: 'uvdsl', data: tokenDetails } : null;
     }
 
     protected async getSession(): Promise<UvdslSession> {

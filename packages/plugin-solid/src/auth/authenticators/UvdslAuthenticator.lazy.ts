@@ -1,4 +1,5 @@
 import { appNamespace } from '@aerogel/core';
+import type { UvdslTokenDetails } from '@aerogel/plugin-solid/workers/runtime/sessions/UvdslWorkerSession.lazy';
 import { SessionCore } from '@uvdsl/solid-oidc-client-browser/core';
 import type { SessionOptions } from '@uvdsl/solid-oidc-client-browser/core';
 import { SessionIDB } from '@uvdsl/solid-oidc-client-browser/web';
@@ -86,6 +87,10 @@ export default class UvdslSession extends SessionCore {
         this.cancelRefresh();
 
         await super.logout();
+    }
+
+    public override getTokenDetails(): UvdslTokenDetails | undefined {
+        return super.getTokenDetails();
     }
 
     public override isExpired(): boolean {

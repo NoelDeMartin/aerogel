@@ -25,6 +25,10 @@
             "style": "./src/index.css",
             "default": "./dist/index.js"
         },
+        "./workers-rpc": {
+            "types": "./dist/workers-rpc.d.ts",
+            "default": "./dist/workers-rpc.js"
+        },
         "./setup-vitest": {
             "types": "./dist/setup-vitest.d.ts",
             "default": "./dist/setup-vitest.js"

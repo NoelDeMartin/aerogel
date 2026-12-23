@@ -17,9 +17,14 @@
     "type": "module",
     "sideEffects": false,
     "exports": {
-        "types": "./dist/aerogel-plugin-local-first.d.ts",
-        "style": "./src/index.css",
-        "default": "./dist/aerogel-plugin-local-first.js"
+        ".": {
+            "types": "./dist/index.d.ts",
+            "style": "./src/index.css",
+            "default": "./dist/index.js"
+        },
+        "./sync-worker": {
+            "default": "./dist/sync-worker.js"
+        }
     },
     "scripts": {
         "build": "vp build",

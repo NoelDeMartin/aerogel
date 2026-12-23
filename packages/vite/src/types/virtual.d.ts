@@ -39,6 +39,18 @@ declare module 'virtual:aerogel-models-worker' {
     export default ModelsWorker;
 }
 
+declare module 'virtual:aerogel-sync-worker' {
+    const SyncWorker: new () => Worker;
+
+    export default SyncWorker;
+}
+
+declare module 'virtual:aerogel-worker-sessions' {
+    const sessions: Record<string, () => Promise<unknown>>;
+
+    export default sessions;
+}
+
 declare module 'virtual:aerogel-messages' {
     const messages: Record<string, () => Promise<unknown>>;
 

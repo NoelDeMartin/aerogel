@@ -6,11 +6,13 @@ import {
     Events,
     NetworkCache,
     UI,
+    appNamespace,
     translateWithDefault,
 } from '@aerogel/core';
 import type { ButtonVariant, ErrorSource } from '@aerogel/core';
 import FileConflictModal from '@aerogel/plugin-local-first/components/FileConflictModal.vue';
 import ResourceConflictModal from '@aerogel/plugin-local-first/components/ResourceConflictModal.vue';
+import SyncWorker from '@aerogel/plugin-local-first/workers/SyncWorker';
 import { Solid, fileResponse } from '@aerogel/plugin-solid';
 import { bootSync, refreshTrackedModels } from '@aerogel/reactivity';
 import {
@@ -18,6 +20,7 @@ import {
     facade,
     getLocationQueryParameter,
     hasLocationQueryParameter,
+    isInstanceOf,
     isTesting,
     objectOnly,
     parseBoolean,
@@ -25,7 +28,15 @@ import {
     silenced,
 } from '@noeldemartin/utils';
 import type { Nullable } from '@noeldemartin/utils';
-import { BrowserNetworkConnectionManager, Sync, SyncSetupStatuses, SyncStatuses, isFileConflict } from 'soukai-bis';
+import {
+    BrowserNetworkConnectionManager,
+    IndexedDBEngine,
+    Sync,
+    SyncSetupStatuses,
+    SyncStatuses,
+    getEngine,
+    isFileConflict,
+} from 'soukai-bis';
 import type {
     DocumentFailedEvent,
     FileConflict,
@@ -92,6 +103,7 @@ export class LocalFirstService extends Service {
     public conflictHandler: ConflictHandler | null = null;
     public maxErrors?: number;
     public maxExternalErrors?: number;
+    public syncWorkerEnabled = true;
     private syncStartedAt: number | null = null;
     private setupScreenLockAcquired = false;
 
@@ -284,6 +296,7 @@ export class LocalFirstService extends Service {
 
     protected async bootSync(): Promise<void> {
         await bootSync({
+            jobRunner: this.shouldUseSyncWorker() ? new SyncWorker(appNamespace()) : undefined,
             storageProvider: {
                 getState: () => ({
                     setupPhase: this.setupPhase ?? null,
@@ -495,6 +508,18 @@ export class LocalFirstService extends Service {
 
     private requireSyncSession(): SyncSession {
         return required(Sync.session, "Sync isn't connected, log in first");
+    }
+
+    private shouldUseSyncWorker(): boolean {
+        if (typeof Worker === 'undefined' || isTesting('unit') || !isInstanceOf(getEngine(), IndexedDBEngine)) {
+            return false;
+        }
+
+        if (hasLocationQueryParameter('syncWorker')) {
+            return parseBoolean(getLocationQueryParameter('syncWorker'));
+        }
+
+        return this.syncWorkerEnabled;
     }
 
     private syncOnStartup(): boolean {
