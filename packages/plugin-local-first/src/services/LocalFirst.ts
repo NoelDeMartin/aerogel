@@ -199,7 +199,7 @@ export class LocalFirstService extends Service {
         Events.on('auth:before-logout', () => this.beforeLogout());
         Events.on('auth:logout', () => this.logout());
         Events.on('auth:after-logout', () => this.refreshTrackedModels());
-        Events.on('purge-storage', () => this.refreshTrackedModels());
+        Events.on('purge-storage', { priority: EventListenerPriorities.Low }, () => this.refreshTrackedModels());
         Events.on('purge-storage', { priority: EventListenerPriorities.Low }, () => Sync.refreshLocalChanges());
         Events.once('application-mounted', () => this.onApplicationMounted());
     }

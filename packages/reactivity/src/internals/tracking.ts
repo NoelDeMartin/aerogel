@@ -1,58 +1,68 @@
 import { config } from '@aerogel/reactivity/internals/config';
-import { reportDevelopmentError } from '@aerogel/reactivity/internals/errors';
-import { resetSyncSession } from '@aerogel/reactivity/internals/sync';
-import type { ModelsWorker } from '@aerogel/reactivity/lib/config';
+import { reportErrorInBackground } from '@aerogel/reactivity/internals/errors';
+import { trackDocumentFailures } from '@aerogel/reactivity/internals/failures';
 import {
-    Semaphore,
-    arrayFrom,
-    arrayUnique,
-    isDevelopment,
-    isInstanceOf,
-    isTruthy,
-    throttle,
-    urlRoute,
-} from '@noeldemartin/utils';
+    getModelDocumentUrl,
+    getTrackedUrls,
+    isTrackedDocument,
+    isTrackedModel,
+    isTrackedUrl,
+} from '@aerogel/reactivity/internals/locations';
+import { readModels, resetModelsReading, uniqueModels } from '@aerogel/reactivity/internals/reading';
+import { createDocumentsRefresher } from '@aerogel/reactivity/internals/refresh';
+import {
+    RELATIONS_RESTORE_CONCURRENCY,
+    copyLoadedRelations,
+    inheritComputedValues,
+} from '@aerogel/reactivity/internals/relations';
+import { resetSyncSession } from '@aerogel/reactivity/internals/sync';
+import { createUrlsLoader } from '@aerogel/reactivity/internals/urls';
+import { Semaphore, deepEquals, silenced, throttle, urlRoute } from '@noeldemartin/utils';
 import { reactiveMap } from '@noeldemartin/utils/vue';
 import type { ReactiveMap } from '@noeldemartin/utils/vue';
-import {
-    BelongsToManyRelation,
-    BelongsToOneRelation,
-    ContainsRelation,
-    DocumentNotFoundError,
-    HasManyRelation,
-    HasOneRelation,
-    IndexedDBEngine,
-    InvalidationStrategies,
-    IsContainedByRelation,
-    Sync,
-    getEngine,
-    getModelSnapshotKey,
-    getSyncDeclaration,
-    isContainerClass,
-    requireEngine,
-} from 'soukai-bis';
-import type {
-    Engine,
-    LoadAllOptions,
-    Model,
-    ModelConstructor,
-    ModelInstanceEvent,
-    ModelWithUrl,
-    Relation,
-    SerializedModel,
-} from 'soukai-bis';
-import { computed, ref, toRaw } from 'vue';
+import { Sync, getSyncDeclaration } from 'soukai-bis';
+import type { Model, ModelConstructor, ModelInstanceEvent, ModelWithUrl } from 'soukai-bis';
+import { computed, shallowRef, toRaw } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 
 interface TrackedModelData<T extends Model = Model> {
     depth?: number;
     modelsMap: ReactiveMap<ModelWithUrl<T>, string>;
     modelsArray: ComputedRef<ModelWithUrl<T>[]>;
-    loading: Ref<boolean>;
-    loaded: Ref<boolean>;
-    load(urls?: string[]): Promise<void>;
-    refresh(): Promise<void>;
+    modelsWithUrls: ComputedRef<ModelWithUrl<T>[]>;
+    state: Readonly<Ref<TrackedModelState<T>>>;
+    loading: ComputedRef<boolean>;
+    loaded: ComputedRef<boolean>;
+    urlsReaders: Set<UrlsReader>;
+    isRequested(): boolean;
+    getModel(url: string): ModelWithUrl<T> | undefined;
+    getUrlsError(urls: string[], previousError?: unknown): Error | null;
+    load(): Promise<void>;
+    getUnresolvedUrls(urls: string[]): string[];
+    loadUrls(urls: string[], options?: { force?: boolean }): Promise<void>;
+    refresh(options?: { reset?: boolean }): Promise<void>;
+    refreshInBackground(): Promise<void>;
+    refreshRequested(options?: { reset?: boolean }): Promise<void>;
     refreshDocuments(documentUrls: string[]): Promise<void>;
+}
+
+type TrackedModelState<T extends Model = Model> = { read: TrackedModelRead<T> | null } & (
+    | { status: 'pending' }
+    | { status: 'success' }
+    | { status: 'error'; error: unknown }
+);
+
+interface TrackedModelRead<T extends Model> {
+    promise: Promise<void>;
+    models: Map<string, ModelWithUrl<T> | null>;
+    failures: Map<string, Error | null>;
+    documentUrls: Set<string>;
+}
+
+interface UrlsReader {
+    getUrls(): string[];
+    clear(): void;
+    read(options?: { reset?: boolean }): Promise<void>;
 }
 
 type TrackedModelOptions = {
@@ -60,375 +70,16 @@ type TrackedModelOptions = {
     depth?: number;
 };
 
-type SnapshotDocument = Parameters<IndexedDBEngine['writeSnapshots']>[1][number]['document'];
-
-type UpdatedRelationModelsCache = Map<string, Promise<{ models: Model[]; hasError: boolean }>>;
-
-let trackedModels: WeakMap<ModelConstructor, TrackedModelData> = new WeakMap();
-let modelsWorker: ModelsWorker | null = null;
+let trackedModels: Map<ModelConstructor, TrackedModelData> = new Map();
 let stopListeningSync: (() => void) | null = null;
 let updatedDocumentsTimeout: ReturnType<typeof setTimeout> | null = null;
 let updatedDocumentsFlush: Promise<void> = Promise.resolve();
 const updatedDocumentUrls = new Set<string>();
-let snapshotsCleared = false;
+let syncBoot: Promise<unknown> | null = null;
+let clearsCount = 0;
 const clearListeners = new Set<() => void>();
 
-const WORKER_THRESHOLD = 100;
-const RELATIONS_RESTORE_CONCURRENCY = 10;
 const MODEL_CHANGE_EVENTS: ModelInstanceEvent[] = ['created', 'updated', 'deleted', 'modified', 'relation-loaded'];
-
-async function countDocuments(engine: IndexedDBEngine, containerUrl: string, depth?: number): Promise<number> {
-    try {
-        return await engine.countDocuments({ containerUrl, depth });
-    } catch (error) {
-        if (!isInstanceOf(error, DocumentNotFoundError)) {
-            throw error;
-        }
-
-        return 0;
-    }
-}
-
-async function shouldLoadModelsInWorker(containerUrls: string[], options: { depth?: number }): Promise<boolean> {
-    const engine = getEngine();
-
-    if (typeof Worker === 'undefined' || !isInstanceOf(engine, IndexedDBEngine)) {
-        return false;
-    }
-
-    const documentsCounts = await Promise.all(
-        containerUrls.map((containerUrl) => countDocuments(engine, containerUrl, options.depth)),
-    );
-
-    return documentsCounts.reduce((total, count) => total + count, 0) >= WORKER_THRESHOLD;
-}
-
-async function loadModelsByContainer<T extends Model>(
-    modelClass: ModelConstructor<T>,
-    containerUrls: string[],
-    options: LoadAllOptions,
-): Promise<ModelWithUrl<T>[]> {
-    const containerModels = await Promise.all(
-        containerUrls.map((containerUrl) => modelClass.all({ ...options, from: containerUrl })),
-    );
-
-    return uniqueModels(containerModels.flat());
-}
-
-async function loadModelsByUrl<T extends Model>(
-    modelClass: ModelConstructor<T>,
-    modelUrls: string[],
-    options: LoadAllOptions,
-): Promise<ModelWithUrl<T>[]> {
-    const models = await Promise.all(
-        modelUrls.map(async (modelUrl) => {
-            try {
-                return await modelClass.find(modelUrl, { includeSoftDeleted: true });
-            } catch (error) {
-                await options.onDocumentError?.(error, urlRoute(modelUrl));
-
-                return null;
-            }
-        }),
-    );
-
-    return models.filter(isTruthy);
-}
-
-async function readModelSnapshots(
-    engine: IndexedDBEngine,
-    modelClass: ModelConstructor,
-    containerUrls: string[],
-    depth?: number,
-): Promise<{ snapshots: Record<string, SerializedModel[]>; missingDocumentUrls: string[] }> {
-    const results = await Promise.all(
-        containerUrls.map((containerUrl) =>
-            engine.readSnapshots(getModelSnapshotKey(modelClass), containerUrl, { depth }),
-        ),
-    );
-
-    return {
-        snapshots: Object.assign({}, ...results.map(({ snapshots }) => snapshots)),
-        missingDocumentUrls: arrayUnique(results.flatMap(({ missingDocumentUrls }) => missingDocumentUrls)),
-    };
-}
-
-function writeSnapshotsInBackground(
-    engine: IndexedDBEngine,
-    modelClass: ModelConstructor,
-    documentsModels: { document: SnapshotDocument; models: Model[] }[],
-): void {
-    if (documentsModels.length === 0) {
-        return;
-    }
-
-    engine
-        .writeSnapshots(
-            getModelSnapshotKey(modelClass),
-            documentsModels.map(({ document, models }) => ({
-                document,
-                data: models.map((model) => model.serialize({ documentSnapshot: true })),
-            })),
-        )
-        .catch((error) => reportDevelopmentError(error, `Failed writing ${modelClass.modelName} snapshots`));
-}
-
-async function clearUnusedSnapshots(engine: IndexedDBEngine): Promise<void> {
-    if (snapshotsCleared) {
-        return;
-    }
-
-    snapshotsCleared = true;
-
-    try {
-        await engine.clearSnapshots();
-    } catch (error) {
-        snapshotsCleared = false;
-
-        reportDevelopmentError(error, 'Failed clearing snapshots');
-    }
-}
-
-function hasUnloadedDocumentComputedAttributes(model: Model): boolean {
-    return model
-        .static()
-        .getComputedAttributeNames()
-        .some((name) => {
-            const attribute = model.getComputedAttribute(name);
-
-            return attribute.invalidationStrategy === InvalidationStrategies.Document && attribute.value === undefined;
-        });
-}
-
-async function readDocumentsModels<T extends Model>(
-    engine: Engine,
-    modelClass: ModelConstructor<T>,
-    documentUrls: string[],
-    options: LoadAllOptions & {
-        loadComputedAttributes?: boolean;
-        ignoreNotFound?: boolean;
-        writeSnapshots?: boolean;
-    },
-): Promise<{ models: ModelWithUrl<T>[]; failedDocumentUrls: Set<string> }> {
-    const failedDocumentUrls = new Set<string>();
-
-    if (documentUrls.length === 0) {
-        return { models: [], failedDocumentUrls };
-    }
-
-    const documentsModels = await Promise.all(
-        documentUrls.map(async (documentUrl) => {
-            try {
-                const document = await engine.readDocument(documentUrl);
-                const models = await modelClass
-                    .fromDocument(document)
-                    .all({ includeSoftDeleted: options.includeSoftDeleted });
-
-                if (options.loadComputedAttributes) {
-                    await Promise.all(models.map((model) => model.loadComputedAttributes()));
-                }
-
-                return { document, models };
-            } catch (error) {
-                if (!options.ignoreNotFound || !isInstanceOf(error, DocumentNotFoundError)) {
-                    failedDocumentUrls.add(documentUrl);
-
-                    await options.onDocumentError?.(error, documentUrl);
-                }
-
-                return null;
-            }
-        }),
-    ).then((results) => results.filter(isTruthy));
-
-    if (options.writeSnapshots && isInstanceOf(engine, IndexedDBEngine)) {
-        writeSnapshotsInBackground(
-            engine,
-            modelClass,
-            documentsModels.filter(
-                ({ document, models }) =>
-                    !document.url.endsWith('/') && !models.some(hasUnloadedDocumentComputedAttributes),
-            ),
-        );
-    }
-
-    return {
-        models: documentsModels.flatMap(({ models }) => models),
-        failedDocumentUrls,
-    };
-}
-
-async function loadModelsFromDocuments<T extends Model>(
-    engine: IndexedDBEngine,
-    modelClass: ModelConstructor<T>,
-    documentUrls: string[],
-    options: LoadAllOptions,
-): Promise<ModelWithUrl<T>[]> {
-    const { models } = await readDocumentsModels(engine, modelClass, documentUrls, {
-        ...options,
-        loadComputedAttributes: true,
-        writeSnapshots: true,
-    });
-
-    return models;
-}
-
-async function hydrateSnapshots<T extends Model>(
-    modelClass: ModelConstructor<T>,
-    snapshots: Record<string, SerializedModel[]>,
-): Promise<{ models: ModelWithUrl<T>[]; failedDocumentUrls: string[] }> {
-    const failedDocumentUrls: string[] = [];
-    const documentsModels = await Promise.all(
-        Object.entries(snapshots).map(async ([documentUrl, documentSnapshots]) => {
-            try {
-                const models = await Promise.all(documentSnapshots.map((snapshot) => modelClass.hydrate(snapshot)));
-
-                if (models.some(hasUnloadedDocumentComputedAttributes)) {
-                    failedDocumentUrls.push(documentUrl);
-
-                    return [];
-                }
-
-                return models;
-            } catch (error) {
-                reportDevelopmentError(error, `Failed hydrating ${modelClass.modelName} snapshot from ${documentUrl}`);
-                failedDocumentUrls.push(documentUrl);
-
-                return [];
-            }
-        }),
-    );
-
-    return {
-        models: documentsModels.flat().filter((model) => model.hasUrl()),
-        failedDocumentUrls,
-    };
-}
-
-function uniqueModels<T extends Model>(models: ModelWithUrl<T>[]): ModelWithUrl<T>[] {
-    return Array.from(new Map(models.map((model) => [model.url, model])).values());
-}
-
-function createLoadOptions<T extends Model>(modelClass: ModelConstructor<T>, depth?: number): LoadAllOptions {
-    return {
-        depth,
-        includeSoftDeleted: true,
-        async onDocumentError(error, documentUrl) {
-            await config.reportError(
-                new Error(`Failed loading ${modelClass.modelName} from ${documentUrl}`, { cause: error }),
-            );
-        },
-    };
-}
-
-async function tryFetchModelsFromSnapshots<T extends Model>(
-    engine: IndexedDBEngine,
-    modelClass: ModelConstructor<T>,
-    containerUrls: string[],
-    modelUrls: string[],
-    loadOptions: LoadAllOptions,
-): Promise<{ models?: ModelWithUrl<T>[]; loadInWorker?: boolean }> {
-    if (!config.indexedDBSnapshotsEnabled) {
-        await clearUnusedSnapshots(engine);
-
-        return {};
-    }
-
-    snapshotsCleared = false;
-
-    const { snapshots, missingDocumentUrls } = await readModelSnapshots(
-        engine,
-        modelClass,
-        containerUrls,
-        loadOptions.depth,
-    );
-
-    if (config.createModelsWorker && typeof Worker !== 'undefined' && missingDocumentUrls.length >= WORKER_THRESHOLD) {
-        return { loadInWorker: true };
-    }
-
-    const [urlModels, hydratedSnapshots, documentModels] = await Promise.all([
-        loadModelsByUrl(modelClass, modelUrls, loadOptions),
-        hydrateSnapshots(modelClass, snapshots),
-        loadModelsFromDocuments(engine, modelClass, missingDocumentUrls, loadOptions),
-    ]);
-    const recoveredModels = await loadModelsFromDocuments(
-        engine,
-        modelClass,
-        hydratedSnapshots.failedDocumentUrls,
-        loadOptions,
-    );
-
-    return { models: uniqueModels([...urlModels, ...hydratedSnapshots.models, ...documentModels, ...recoveredModels]) };
-}
-
-async function fetchModels<T extends Model>(
-    modelClass: ModelConstructor<T>,
-    options: { depth?: number; onChunk(models: ModelWithUrl<T>[]): unknown },
-): Promise<ModelWithUrl<T>[]> {
-    const loadOptions = createLoadOptions(modelClass, options.depth);
-    const urls = getTrackedUrls(modelClass);
-    const containerUrls = urls.filter((url) => url.endsWith('/'));
-    const modelUrls = urls.filter((url) => !url.endsWith('/'));
-    const createWorker = config.createModelsWorker;
-    const engine = getEngine();
-    const snapshotsResult = isInstanceOf(engine, IndexedDBEngine)
-        ? await tryFetchModelsFromSnapshots(engine, modelClass, containerUrls, modelUrls, loadOptions)
-        : {};
-
-    if (snapshotsResult.models) {
-        return snapshotsResult.models;
-    }
-
-    if (!createWorker || !(snapshotsResult.loadInWorker || (await shouldLoadModelsInWorker(containerUrls, options)))) {
-        const [urlModels, containerModels] = await Promise.all([
-            loadModelsByUrl(modelClass, modelUrls, loadOptions),
-            loadModelsByContainer(modelClass, containerUrls, loadOptions),
-        ]);
-
-        return uniqueModels([...urlModels, ...containerModels]);
-    }
-
-    const worker = (modelsWorker ??= createWorker());
-    const urlModels = await loadModelsByUrl(modelClass, modelUrls, loadOptions);
-
-    try {
-        const loadedModels: ModelWithUrl<T>[] = [...urlModels];
-
-        for (const containerUrl of containerUrls) {
-            for await (const chunkModels of worker.loadModels(modelClass, {
-                ...loadOptions,
-                containerUrl,
-                snapshots: config.indexedDBSnapshotsEnabled,
-            })) {
-                loadedModels.push(...chunkModels);
-                options.onChunk(uniqueModels(loadedModels));
-            }
-        }
-
-        return uniqueModels(loadedModels);
-    } catch (error) {
-        if (worker.terminated) {
-            throw error;
-        }
-
-        if (isDevelopment()) {
-            await config.reportError(
-                new Error(`Failed loading ${modelClass.modelName} models, retrying without the models worker`, {
-                    cause: error,
-                }),
-            );
-        }
-
-        return uniqueModels([...urlModels, ...(await loadModelsByContainer(modelClass, containerUrls, loadOptions))]);
-    }
-}
-
-function getActiveTrackedModelsData(modelClass: ModelConstructor): TrackedModelData | null {
-    const data = trackedModels.get(modelClass);
-
-    return data && (data.loaded.value || data.loading.value) ? data : null;
-}
 
 async function refreshUpdatedDocuments(documentUrls: string[]): Promise<void> {
     for (const { model, registration } of Sync.models) {
@@ -437,9 +88,9 @@ async function refreshUpdatedDocuments(documentUrls: string[]): Promise<void> {
         }
 
         try {
-            await getActiveTrackedModelsData(model)?.refreshDocuments(documentUrls);
+            await trackedModels.get(model)?.refreshDocuments(documentUrls);
         } catch (error) {
-            await config.reportError(error);
+            reportErrorInBackground(error);
         }
     }
 }
@@ -465,7 +116,7 @@ function flushUpdatedDocuments(): Promise<void> {
     return (updatedDocumentsFlush = updatedDocumentsFlush
         .then(() => refreshUpdatedDocuments(documentUrls))
         .catch(async (error) => {
-            await config.reportError(error);
+            reportErrorInBackground(error);
         }));
 }
 
@@ -476,235 +127,7 @@ function queueUpdatedDocument(url: string): void {
 }
 
 async function refreshContainers(modelClass: ModelConstructor): Promise<void> {
-    await getActiveTrackedModelsData(modelClass)?.refresh();
-}
-
-function isDocumentInContainer(documentUrl: string, containerUrl: string, depth: number = 0): boolean {
-    return (
-        documentUrl.startsWith(containerUrl) && documentUrl.slice(containerUrl.length).split('/').length - 1 <= depth
-    );
-}
-
-function isTrackedDocument(
-    documentUrl: string,
-    trackedUrls: string[],
-    options: { depth?: number; includeContainers?: boolean } = {},
-): boolean {
-    return trackedUrls.some((trackedUrl) => {
-        if (!trackedUrl.endsWith('/')) {
-            return urlRoute(trackedUrl) === documentUrl;
-        }
-
-        if (!options.includeContainers && documentUrl.endsWith('/')) {
-            return false;
-        }
-
-        return isDocumentInContainer(documentUrl, trackedUrl, options.depth);
-    });
-}
-
-function isTrackedModel(model: ModelWithUrl, trackedUrls: string[], depth: number = 0): boolean {
-    const documentUrl = getModelDocumentUrl(model);
-
-    return trackedUrls.some((trackedUrl) => {
-        if (!trackedUrl.endsWith('/')) {
-            return trackedUrl === model.url;
-        }
-
-        return isDocumentInContainer(documentUrl, trackedUrl, depth);
-    });
-}
-
-function getModelDocumentUrl(model: ModelWithUrl): string {
-    return model.getSourceDocumentUrl() ?? urlRoute(model.url);
-}
-
-function inheritComputedValues(source: Model, target: Model): void {
-    if (source === target) {
-        return;
-    }
-
-    for (const name of target.static().getComputedAttributeNames()) {
-        const sourceValue = source.getComputedAttribute(name).value;
-        const targetAttribute = target.getComputedAttribute(name);
-
-        if (sourceValue === undefined || targetAttribute.value !== undefined) {
-            continue;
-        }
-
-        targetAttribute.setValue(sourceValue);
-        targetAttribute.updateValue({ refresh: true }).catch((error) => config.reportError(error));
-    }
-}
-
-function refreshContainerComputedAttributes(model: Model, attributeNames: string[], documentUrls: string[]): void {
-    const containerUrl = model.getContainerUrl();
-
-    if (!containerUrl || !documentUrls.some((url) => url.startsWith(containerUrl))) {
-        return;
-    }
-
-    for (const name of attributeNames) {
-        const attribute = model.getComputedAttribute(name);
-
-        if (attribute.value === undefined) {
-            continue;
-        }
-
-        attribute.updateValue({ refresh: true }).catch((error) => config.reportError(error));
-    }
-}
-
-function matchesForeignKey(model: Model, foreignKeyName: string, localKey: unknown): boolean {
-    const foreignValue = model.getAttribute(foreignKeyName);
-
-    return Array.isArray(foreignValue) ? foreignValue.includes(localKey) : foreignValue === localKey;
-}
-
-function readUpdatedRelationModels(
-    relatedClass: ModelConstructor,
-    documentUrl: string,
-    cache: UpdatedRelationModelsCache,
-): Promise<{ models: Model[]; hasError: boolean }> {
-    const key = `${relatedClass.modelName}:${documentUrl}`;
-    const cached = cache.get(key);
-
-    if (cached) {
-        return cached;
-    }
-
-    const promise = requireEngine()
-        .readDocument(documentUrl)
-        .then((document) => relatedClass.fromDocument(document).all({ includeSoftDeleted: true }))
-        .then((models) => ({ models, hasError: false }))
-        .catch((error) => ({
-            models: [],
-            hasError: !isInstanceOf(error, DocumentNotFoundError),
-        }));
-
-    cache.set(key, promise);
-
-    return promise;
-}
-
-async function isHasRelationAffectedByDocuments(
-    model: Model,
-    relation: HasOneRelation | HasManyRelation,
-    documentUrls: Set<string>,
-    updatedRelationModels: UpdatedRelationModelsCache,
-): Promise<boolean> {
-    if (relation.usingSameDocument) {
-        return model.hasUrl() && documentUrls.has(getModelDocumentUrl(model));
-    }
-
-    const localKey = model.getAttribute(relation.localKeyName);
-    const containerUrl = relation.resolveRelatedContainerUrl() ?? relation.relatedClass.defaultContainerUrl;
-
-    if (!localKey || !containerUrl) {
-        return false;
-    }
-
-    const foreignKeyName = relation.requireForeignKeyName();
-
-    for (const documentUrl of documentUrls) {
-        if (documentUrl.endsWith('/') || !isDocumentInContainer(documentUrl, containerUrl)) {
-            continue;
-        }
-
-        const { models, hasError } = await readUpdatedRelationModels(
-            relation.relatedClass,
-            documentUrl,
-            updatedRelationModels,
-        );
-
-        if (hasError || models.some((related) => matchesForeignKey(related, foreignKeyName, localKey))) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-async function isRelationAffectedByDocuments(
-    model: Model,
-    relation: Relation,
-    relatedModels: Model[],
-    documentUrls: Set<string>,
-    updatedRelationModels: UpdatedRelationModelsCache,
-): Promise<boolean> {
-    if (relatedModels.some((related) => related.hasUrl() && documentUrls.has(getModelDocumentUrl(related)))) {
-        return true;
-    }
-
-    if (isInstanceOf(relation, BelongsToOneRelation) || isInstanceOf(relation, BelongsToManyRelation)) {
-        const foreignKeys = arrayFrom(model.getAttribute(relation.requireForeignKeyName()), {
-            ignoreEmptyValues: true,
-        });
-
-        return foreignKeys.some((url) => typeof url === 'string' && documentUrls.has(urlRoute(url)));
-    }
-
-    if (isInstanceOf(relation, HasOneRelation) || isInstanceOf(relation, HasManyRelation)) {
-        return isHasRelationAffectedByDocuments(model, relation, documentUrls, updatedRelationModels);
-    }
-
-    if (isInstanceOf(relation, ContainsRelation)) {
-        const resourceUrls = arrayFrom(model.getAttribute('resourceUrls'), { ignoreEmptyValues: true });
-
-        return resourceUrls.some((url) => typeof url === 'string' && documentUrls.has(url));
-    }
-
-    if (isInstanceOf(relation, IsContainedByRelation)) {
-        const containerUrl = model.getContainerUrl();
-
-        return !!containerUrl && documentUrls.has(containerUrl);
-    }
-
-    return false;
-}
-
-async function refreshLoadedRelations(
-    model: Model,
-    documentUrls: Set<string>,
-    updatedRelationModels: UpdatedRelationModelsCache,
-    visited: Set<Model> = new Set(),
-): Promise<void> {
-    const rawModel = toRaw(model);
-
-    if (visited.has(rawModel)) {
-        return;
-    }
-
-    visited.add(rawModel);
-
-    for (const relationName of Object.keys(model.static().getRelations())) {
-        if (!model.isRelationLoaded(relationName)) {
-            continue;
-        }
-
-        const relation = model.getRelation(relationName);
-        const relatedModels = relation.getLoadedModels();
-
-        if (
-            !(await isRelationAffectedByDocuments(model, relation, relatedModels, documentUrls, updatedRelationModels))
-        ) {
-            for (const related of relatedModels) {
-                await refreshLoadedRelations(related, documentUrls, updatedRelationModels, visited);
-            }
-
-            continue;
-        }
-
-        await model.loadRelation(relationName);
-
-        for (const related of model.getRelation(relationName).getLoadedModels()) {
-            const previous = relatedModels.find((relatedModel) => relatedModel.url && relatedModel.url === related.url);
-
-            if (previous) {
-                await copyLoadedRelations(previous, related);
-            }
-        }
-    }
+    await trackedModels.get(modelClass)?.refreshRequested();
 }
 
 export function listenSync(): void {
@@ -730,94 +153,195 @@ function initializedTrackedModelsData<T extends Model>(
     modelClass: ModelConstructor<T>,
     options: TrackedModelOptions = {},
 ): TrackedModelData<T> {
-    let pendingRefresh: Promise<void> | null = null;
-    const pendingUrls = new Map<string, Promise<void>>();
-    const refreshesChanges = new Set<Map<string, ModelWithUrl<T> | null>>();
+    let requested = false;
+    let untrackedState: TrackedModelState<T> = { status: 'pending', read: null };
+    const state = shallowRef<TrackedModelState<T>>(untrackedState);
+    const failures = trackDocumentFailures(modelClass);
+    const documentsReads = new Set<Set<string>>();
     const modelsMap = reactiveMap<ModelWithUrl<T>, string>(undefined, { key: (model) => model.url });
     const modelsArray = computed(() => modelsMap.values());
-    const loading = ref(false);
-    const loaded = ref(false);
+
+    const modelsOutsideCollectionMap = reactiveMap<ModelWithUrl<T>, string>(undefined, { key: (model) => model.url });
+    const modelsWithUrls = computed(() =>
+        uniqueModels([...modelsOutsideCollectionMap.values(), ...modelsMap.values()]),
+    );
+    const loading = computed(() => state.value.read !== null);
+    const loaded = computed(() => state.value.status === 'success');
     const data: TrackedModelData<T> = {
         depth: options.depth ?? getModelSyncDepth(modelClass),
         modelsMap,
         modelsArray,
+        modelsWithUrls,
+        state,
         loading,
         loaded,
-        async load(urls?: string[]) {
+        urlsReaders: new Set(),
+        isRequested: () => requested,
+        getModel: (url) => modelsMap.get(url) ?? modelsOutsideCollectionMap.get(url),
+        getUrlsError: (urls, previousError) => failures.getUrlsError(urls, previousError),
+        async load() {
             if (loaded.value) {
                 return;
             }
 
-            if (urls) {
-                await performLoadUrls(urls);
+            await (untrackedState.read?.promise ?? data.refresh());
+
+            if (untrackedState.status === 'error') {
+                throw untrackedState.error;
+            }
+        },
+        getUnresolvedUrls(urls) {
+            const loadedUrls = loaded.value ? getTrackedUrls(modelClass) : [];
+
+            return urls.filter(
+                (url) => !urlsLoader.isMissing(url) && !isTrackedUrl(url, urlRoute(url), loadedUrls, data.depth),
+            );
+        },
+        async loadUrls(urls, options = {}) {
+            await urlsLoader.load(options.force ? urls : data.getUnresolvedUrls(urls), options);
+        },
+        refresh(options = {}) {
+            const read: TrackedModelRead<T> = {
+                promise: Promise.resolve(),
+                models: new Map(),
+                failures: new Map(),
+                documentUrls: new Set(),
+            };
+
+            requested = true;
+            read.promise = performRead(read);
+
+            setState(options.reset ? { status: 'pending', read } : { ...untrackedState, read });
+
+            return read.promise;
+        },
+        async refreshInBackground() {
+            if (untrackedState.read) {
+                await silenced(untrackedState.read.promise);
 
                 return;
             }
 
-            await (pendingRefresh ?? data.refresh());
+            await reportFailure(data.refresh());
         },
-        refresh() {
-            const refresh = performRefresh().finally(() => pendingRefresh === refresh && (pendingRefresh = null));
+        async refreshRequested(options = {}) {
+            const refreshes = Array.from(data.urlsReaders, (reader) => reader.read(options));
 
-            return (pendingRefresh = refresh);
+            if (requested) {
+                refreshes.push(reportFailure(data.refresh(options)));
+            }
+
+            if (options.reset) {
+                clearModels();
+            }
+
+            await Promise.all(refreshes);
         },
-        refreshDocuments: (documentUrls) => performRefreshDocuments(documentUrls),
+        refreshDocuments: (documentUrls) => refreshDocuments(documentUrls),
     };
+    const urlsLoader = createUrlsLoader(modelClass, {
+        failures,
+        getModel: (url) => data.getModel(url),
+        deleteModel,
+        mergeModels: mergeTrackedInstances,
+        watchDocumentChanges,
+        getSyncBoot: () => syncBoot,
+    });
 
-    async function performLoadUrls(urls: string[]): Promise<void> {
-        const pendingUrlPromises: Promise<void>[] = [];
-        const missingUrls: string[] = [];
+    const refreshDocuments = createDocumentsRefresher(modelClass, {
+        depth: data.depth,
+        isActive: () => untrackedState.status === 'success' || untrackedState.read !== null,
+        getModel: (url) => data.getModel(url),
+        getModels: () => modelsWithUrls.value,
+        getReaderUrls,
+        replaceModel: (model) => replaceModel(model, { replace: true }),
+        removeModel,
+        onDocumentsRead,
+        outdateReads,
+        watchDocumentChanges,
+        watchCleared: watchTrackedModelsCleared,
+    });
 
-        for (const url of arrayUnique(urls)) {
-            if (modelsMap.get(url)) {
-                continue;
-            }
-
-            const pendingUrlPromise = pendingUrls.get(url);
-
-            if (pendingUrlPromise) {
-                pendingUrlPromises.push(pendingUrlPromise);
-                continue;
-            }
-
-            missingUrls.push(url);
-        }
-
-        if (missingUrls.length > 0) {
-            const loadOptions = createLoadOptions(modelClass, data.depth);
-            const fetchPromise = loadModelsByUrl(modelClass, missingUrls, loadOptions)
-                .then((models) => mergeTrackedInstances(models))
-                .finally(() => {
-                    for (const url of missingUrls) {
-                        if (pendingUrls.get(url) !== fetchPromise) {
-                            continue;
-                        }
-
-                        pendingUrls.delete(url);
-                    }
-                });
-
-            for (const url of missingUrls) {
-                pendingUrls.set(url, fetchPromise);
-            }
-
-            pendingUrlPromises.push(fetchPromise);
-        }
-
-        await Promise.all(pendingUrlPromises);
+    function onDocumentsRead(failureChanges: (readonly [string, Error | null])[], isActive: boolean): void {
+        failures.update(failureChanges);
+        failureChanges.forEach(([url, failure]) => {
+            untrackedState.read?.failures.set(url, failure);
+            isActive && untrackedState.read?.documentUrls.add(url);
+        });
     }
 
-    async function performRefresh(): Promise<void> {
-        const changes = new Map<string, ModelWithUrl<T> | null>();
+    function setState(newState: TrackedModelState<T>): void {
+        untrackedState = newState;
+        state.value = newState;
+    }
 
-        loading.value = true;
-        refreshesChanges.add(changes);
+    async function reportFailure(refresh: Promise<void>): Promise<void> {
+        try {
+            await refresh;
+        } catch (refreshError) {
+            reportErrorInBackground(refreshError);
+        }
+    }
+
+    async function watchDocumentChanges<TResult>(
+        operation: (changedDocuments: Set<string>) => Promise<TResult>,
+    ): Promise<TResult> {
+        const changedDocuments = new Set<string>();
+
+        documentsReads.add(changedDocuments);
 
         try {
-            const models = await fetchModels(modelClass, {
+            return await operation(changedDocuments);
+        } finally {
+            documentsReads.delete(changedDocuments);
+        }
+    }
+
+    function onModelUpdated(model: T): void {
+        const trackedInstance = model.hasUrl() && data.getModel(model.url);
+
+        onModelDocumentChanged(model);
+        replaceModel(model);
+
+        if (
+            trackedInstance &&
+            trackedInstance !== toRaw(model) &&
+            !trackedInstance.isDirty() &&
+            !deepEquals(trackedInstance.getAttributes(), toRaw(model).getAttributes())
+        ) {
+            void urlsLoader.load([trackedInstance.url], { force: true });
+        }
+    }
+
+    function onModelDocumentChanged(model: T): void {
+        model.hasUrl() && outdateReads([getModelDocumentUrl(model)]);
+    }
+
+    function outdateReads(documentUrls: string[]): void {
+        urlsLoader.forgetMissingUrls(documentUrls);
+
+        for (const changedDocuments of documentsReads) {
+            documentUrls.forEach((url) => changedDocuments.add(url));
+        }
+    }
+
+    async function performRead(read: TrackedModelRead<T>): Promise<void> {
+        const readFailures = new Map<string, Error>();
+        const isOutdated = () => untrackedState.read !== read;
+
+        try {
+            if (syncBoot) {
+                await syncBoot;
+
+                discardChanges(read);
+            }
+
+            const models = await readModels(modelClass, {
                 depth: data.depth,
+                failures: readFailures,
                 onChunk: throttle(
                     (chunkModels) =>
+                        isOutdated() ||
                         loaded.value ||
                         modelsMap.reset(
                             withUnloadedTrackedInstances(withTrackedInstances(chunkModels, { inheritComputed: true })),
@@ -827,130 +351,61 @@ function initializedTrackedModelsData<T extends Model>(
 
             const refreshedModels = loaded.value ? models : withTrackedInstances(models);
 
-            await restoreLoadedRelations(refreshedModels, changes);
+            isOutdated() || (await restoreLoadedRelations(refreshedModels, read.models));
 
-            modelsMap.reset(withChanges(refreshedModels, changes));
-            loaded.value = true;
-        } finally {
-            loading.value = false;
-            refreshesChanges.delete(changes);
-        }
-    }
+            if (!isOutdated()) {
+                const trackedUrls = getTrackedUrls(modelClass);
+                const newFailures = failures.merge(readFailures, read.failures, (documentUrl) =>
+                    isTrackedDocument(documentUrl, trackedUrls, { depth: data.depth, includeContainers: true }),
+                );
 
-    async function performRefreshDocuments(documentUrls: string[]): Promise<void> {
-        const trackedUrls = getTrackedUrls(modelClass);
-        const candidateUrls = documentUrls.filter((url) =>
-            isTrackedDocument(url, trackedUrls, { depth: data.depth, includeContainers: isContainerClass(modelClass) }),
-        );
-        const replacedUrls =
-            candidateUrls.length > 0 ? await refreshModelsFromDocuments(candidateUrls, trackedUrls) : new Set<string>();
+                failures.addBeforeAndClearAfter(newFailures, () => resetModels(withChanges(refreshedModels, read)));
+                setState({ status: 'success', read: null });
 
-        await refreshUntouchedModels(documentUrls, replacedUrls);
-    }
+                return;
+            }
+        } catch (refreshError) {
+            if (!isOutdated()) {
+                fail(refreshError);
 
-    async function refreshModelsFromDocuments(candidateUrls: string[], trackedUrls: string[]): Promise<Set<string>> {
-        const candidateUrlsSet = new Set(candidateUrls);
-        const replacedUrls = new Set<string>();
-        const semaphore = new Semaphore(RELATIONS_RESTORE_CONCURRENCY);
-        const { models, failedDocumentUrls } = await readDocumentsModels(requireEngine(), modelClass, candidateUrls, {
-            ...createLoadOptions(modelClass, data.depth),
-            ignoreNotFound: true,
-            writeSnapshots: config.indexedDBSnapshotsEnabled,
-        });
-        const trackedModelsInDocuments = models.filter((model) => isTrackedModel(model, trackedUrls, data.depth));
-        const hasComputedAttributes = modelClass.getComputedAttributeNames().length > 0;
-
-        await Promise.all(
-            trackedModelsInDocuments.map(async (model) => {
-                const trackedInstance = modelsMap.get(model.url);
-
-                replacedUrls.add(model.url);
-
-                if (trackedInstance || hasComputedAttributes) {
-                    try {
-                        await semaphore.run(() =>
-                            trackedInstance
-                                ? copyLoadedRelations(trackedInstance, model)
-                                : model.loadComputedAttributes(),
-                        );
-                    } catch (error) {
-                        await config.reportError(error);
-                    }
-                }
-
-                replaceModel(model, { replace: true });
-            }),
-        );
-
-        for (const model of modelsMap.values()) {
-            const documentUrl = getModelDocumentUrl(model);
-
-            if (
-                candidateUrlsSet.has(documentUrl) &&
-                !failedDocumentUrls.has(documentUrl) &&
-                !replacedUrls.has(model.url)
-            ) {
-                removeModel(model);
+                throw refreshError;
             }
         }
 
-        return replacedUrls;
+        await waitForNewerRead();
     }
 
-    async function refreshUntouchedModels(documentUrls: string[], replacedUrls: Set<string>): Promise<void> {
-        const relationNames = Object.keys(modelClass.getRelations());
-        const computedAttributeNames = modelClass.getComputedAttributeNames();
-
-        if (relationNames.length === 0 && computedAttributeNames.length === 0) {
-            return;
-        }
-
-        const models = modelsMap.values();
-        const firstModel = models[0];
-
-        if (!firstModel) {
-            return;
-        }
-
-        const containerComputedAttributes = computedAttributeNames.filter(
-            (name) => firstModel.getComputedAttribute(name).invalidationStrategy === InvalidationStrategies.Container,
-        );
-
-        if (relationNames.length === 0 && containerComputedAttributes.length === 0) {
-            return;
-        }
-
-        const documentUrlsSet = new Set(documentUrls);
-        const updatedRelationModels: UpdatedRelationModelsCache = new Map();
-        const semaphore = new Semaphore(RELATIONS_RESTORE_CONCURRENCY);
-
-        await Promise.all(
-            models.map(async (model) => {
-                if (replacedUrls.has(model.url)) {
-                    return;
-                }
-
-                if (relationNames.some((relationName) => model.isRelationLoaded(relationName))) {
-                    try {
-                        await semaphore.run(() =>
-                            refreshLoadedRelations(model, documentUrlsSet, updatedRelationModels),
-                        );
-                    } catch (error) {
-                        await config.reportError(error);
-                    }
-                }
-
-                if (containerComputedAttributes.length > 0) {
-                    refreshContainerComputedAttributes(model, containerComputedAttributes, documentUrls);
-                }
-            }),
-        );
+    async function waitForNewerRead(): Promise<void> {
+        untrackedState.read && (await silenced(untrackedState.read.promise));
     }
 
-    function withChanges(models: ModelWithUrl<T>[], changes: Map<string, ModelWithUrl<T> | null>): ModelWithUrl<T>[] {
-        const modelsByUrl = new Map(models.map((model) => [model.url, model]));
+    function discardChanges(read: TrackedModelRead<T>): void {
+        read.models.clear();
+        read.failures.clear();
+        read.documentUrls.clear();
+    }
 
-        for (const [url, model] of changes) {
+    function fail(reason: unknown): void {
+        setState({ status: 'error', error: reason, read: null });
+        data.urlsReaders.forEach((reader) => reader.read({ reset: true }));
+        clearModels();
+    }
+
+    function clearModels(): void {
+        failures.reset();
+        modelsMap.clear();
+        modelsOutsideCollectionMap.clear();
+    }
+
+    function getReaderUrls(): Set<string> {
+        return new Set(Array.from(data.urlsReaders).flatMap((reader) => reader.getUrls()));
+    }
+
+    function withChanges(models: ModelWithUrl<T>[], changes: TrackedModelRead<T>): ModelWithUrl<T>[] {
+        const unchangedModels = models.filter((model) => !changes.documentUrls.has(getModelDocumentUrl(model)));
+        const modelsByUrl = new Map(unchangedModels.map((model) => [model.url, model]));
+
+        for (const [url, model] of changes.models) {
             if (model) {
                 modelsByUrl.set(url, model);
             } else {
@@ -967,14 +422,50 @@ function initializedTrackedModelsData<T extends Model>(
         }
 
         const rawModel = toRaw(model);
+        const documentUrl = getModelDocumentUrl(rawModel);
+        const trackedInstance = data.getModel(rawModel.url);
 
-        if (options.replace) {
-            modelsMap.replace(rawModel);
-        } else {
-            modelsMap.add(rawModel);
+        storeModel(options.replace || !trackedInstance ? rawModel : trackedInstance);
+
+        if (isInCollection(rawModel)) {
+            untrackedState.read?.models.set(rawModel.url, rawModel);
         }
 
-        refreshesChanges.forEach((changes) => changes.set(rawModel.url, rawModel));
+        untrackedState.read?.failures.set(documentUrl, null);
+        failures.has(documentUrl) && failures.update([[documentUrl, null]]);
+    }
+
+    function isInCollection(model: ModelWithUrl<T>): boolean {
+        return isTrackedModel(model, getTrackedUrls(modelClass), data.depth);
+    }
+
+    function storeModel(model: ModelWithUrl<T>): void {
+        const isOther = loaded.value && !isInCollection(model);
+        const [targetMap, otherMap] = isOther
+            ? [modelsOutsideCollectionMap, modelsMap]
+            : [modelsMap, modelsOutsideCollectionMap];
+
+        targetMap.replace(model);
+        otherMap.get(model.url) && otherMap.delete(model);
+    }
+
+    function deleteModel(model: ModelWithUrl<T>): void {
+        modelsMap.delete(model);
+        modelsOutsideCollectionMap.delete(model);
+    }
+
+    function resetModels(models: ModelWithUrl<T>[]): void {
+        const modelUrls = new Set(models.map((model) => model.url));
+        const readerUrls = getReaderUrls();
+        const otherModels = modelsWithUrls.value.filter(
+            (model) => readerUrls.has(model.url) && !modelUrls.has(model.url) && !isInCollection(model),
+        );
+
+        otherModels.forEach(
+            (model) => modelsOutsideCollectionMap.get(model.url) || modelsOutsideCollectionMap.add(model),
+        );
+        modelsMap.reset(models);
+        modelsOutsideCollectionMap.reset(otherModels);
     }
 
     function removeModel(model: T): void {
@@ -984,15 +475,20 @@ function initializedTrackedModelsData<T extends Model>(
 
         const rawModel = toRaw(model);
 
-        modelsMap.delete(rawModel);
-        refreshesChanges.forEach((changes) => changes.set(rawModel.url, null));
+        deleteModel(rawModel);
+        untrackedState.read?.models.set(rawModel.url, null);
     }
 
-    async function mergeTrackedInstances(models: ModelWithUrl<T>[]): Promise<void> {
+    async function mergeTrackedInstances(
+        models: ModelWithUrl<T>[],
+        previousInstances: Map<string, ModelWithUrl<T> | undefined>,
+        isFresh: (url: string) => boolean,
+    ): Promise<void> {
         for (const model of models) {
-            const trackedInstance = modelsMap.get(model.url);
+            const trackedInstance = data.getModel(model.url);
+            const changedWhileReading = trackedInstance !== previousInstances.get(model.url);
 
-            if (trackedInstance && !isNewerModel(model, trackedInstance)) {
+            if (trackedInstance && changedWhileReading && !isNewerModel(model, trackedInstance)) {
                 continue;
             }
 
@@ -1000,11 +496,11 @@ function initializedTrackedModelsData<T extends Model>(
                 try {
                     await copyLoadedRelations(trackedInstance, model);
                 } catch (error) {
-                    await config.reportError(error);
+                    reportErrorInBackground(error);
                 }
             }
 
-            modelsMap.replace(model);
+            isFresh(model.url) && storeModel(model);
         }
     }
 
@@ -1029,7 +525,7 @@ function initializedTrackedModelsData<T extends Model>(
                 try {
                     await semaphore.run(() => copyLoadedRelations(trackedInstance, model));
                 } catch (error) {
-                    await config.reportError(error);
+                    reportErrorInBackground(error);
                 }
             }),
         );
@@ -1065,47 +561,23 @@ function initializedTrackedModelsData<T extends Model>(
     }
 
     trackedModels.set(modelClass, data);
-    modelClass.on('created', ({ model }) => replaceModel(model));
-    modelClass.on('deleted', ({ model }) => removeModel(model));
-    modelClass.on('updated', ({ model }) => replaceModel(model));
+    modelClass.on('created', ({ model }) => {
+        onModelDocumentChanged(model);
+        replaceModel(model);
+    });
+    modelClass.on('deleted', ({ model }) => {
+        onModelDocumentChanged(model);
+        removeModel(model);
+    });
+    modelClass.on('updated', ({ model }) => onModelUpdated(model));
     onTrackedModelsCleared(() => {
-        loaded.value = false;
-        modelsMap.clear();
+        urlsLoader.clear();
+        setState({ status: 'pending', read: null });
+        data.urlsReaders.forEach((reader) => reader.clear());
+        clearModels();
     });
 
     return data;
-}
-
-async function copyLoadedRelations(source: Model, target: Model, path: Set<Model> = new Set()): Promise<void> {
-    const rawSource = toRaw(source);
-
-    if (path.has(rawSource)) {
-        return;
-    }
-
-    const currentPath = new Set(path).add(rawSource);
-
-    for (const relationName of Object.keys(source.static().getRelations())) {
-        if (!source.isRelationLoaded(relationName)) {
-            continue;
-        }
-
-        if (!target.isRelationLoaded(relationName)) {
-            await target.loadRelation(relationName);
-        }
-
-        const sourceModels = source.getRelation(relationName).getLoadedModels();
-
-        for (const targetModel of target.getRelation(relationName).getLoadedModels()) {
-            const sourceModel = sourceModels.find((model) => model.url && model.url === targetModel.url);
-
-            if (sourceModel) {
-                await copyLoadedRelations(sourceModel, targetModel, currentPath);
-            }
-        }
-    }
-
-    inheritComputedValues(source, target);
 }
 
 function isNewerModel(model: Model, otherModel: Model): boolean {
@@ -1116,12 +588,8 @@ export function listenToModelChanges(modelClass: ModelConstructor, listener: () 
     return MODEL_CHANGE_EVENTS.map((event) => modelClass.on(event, listener));
 }
 
-export function getTrackedModelsMap(): WeakMap<ModelConstructor, TrackedModelData> {
+export function getTrackedModelsMap(): Map<ModelConstructor, TrackedModelData> {
     return trackedModels;
-}
-
-export function getTrackedUrls(modelClass: ModelConstructor): string[] {
-    return Sync.getDiscoveryUrls(modelClass);
 }
 
 export function onTrackedModelsCleared(listener: () => void): () => void {
@@ -1130,16 +598,33 @@ export function onTrackedModelsCleared(listener: () => void): () => void {
     return () => clearListeners.delete(listener);
 }
 
+export function watchTrackedModelsCleared(): () => boolean {
+    const initialCount = clearsCount;
+
+    return () => clearsCount !== initialCount;
+}
+
+export function refreshModelsAfterSyncBoot(boot: Promise<void>): void {
+    const settledBoot = silenced(boot).then(() => {
+        syncBoot === settledBoot && (syncBoot = null);
+    });
+
+    syncBoot = settledBoot;
+
+    trackedModels.forEach((data) => void data.refreshRequested({ reset: true }));
+}
+
 export function clearTrackedModels(): void {
+    clearsCount++;
     clearListeners.forEach((listener) => listener());
 }
 
 export function resetReactiveState(): void {
-    trackedModels = new WeakMap();
+    trackedModels = new Map();
+    syncBoot = null;
+    clearsCount++;
 
-    modelsWorker?.terminate();
-    modelsWorker = null;
-    snapshotsCleared = false;
+    resetModelsReading();
 
     stopListeningSync?.();
     stopListeningSync = null;
@@ -1161,8 +646,8 @@ export function getTrackedModelsData<T extends Model>(
         throw new Error('Model collection is already being tracked with a different depth');
     }
 
-    if (options.load) {
-        data.load().catch((error) => config.reportError(error));
+    if (options.load && !data.loaded.value) {
+        void data.refreshInBackground();
     }
 
     return data;

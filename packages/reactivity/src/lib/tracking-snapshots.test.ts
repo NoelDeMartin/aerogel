@@ -1,3 +1,4 @@
+import { useModels } from '@aerogel/reactivity/composables/useModels';
 import { setReactivityConfig } from '@aerogel/reactivity/lib/config';
 import type { ModelsWorker } from '@aerogel/reactivity/lib/config';
 import { getTrackedModels, loadTrackedModels, resetReactiveState } from '@aerogel/reactivity/lib/tracking';
@@ -184,6 +185,47 @@ describe('Tracking snapshots', () => {
         const stored = await engine.readSnapshots(getModelSnapshotKey(Task), session.requireRemoteContainerUrl(Task));
 
         expect(stored.snapshots).toEqual({});
+    });
+
+    it('Leaves out unreadable documents when loading and syncing', async () => {
+        // Arrange
+        const reportError = vi.fn();
+        const session = await connectTestingSync([{ model: Task, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(Task);
+        const task = await new Task({ name: 'Unreadable' }).save({ containerUrl });
+        const originalReadDocument = engine.readDocument.bind(engine);
+
+        await new Task({ name: 'Readable' }).save({ containerUrl });
+
+        setReactivityConfig({ reportError });
+
+        const readDocument = vi.spyOn(engine, 'readDocument').mockImplementation(async (url) => {
+            if (url === task.requireDocumentUrl()) {
+                throw new Error('Storage error');
+            }
+
+            return originalReadDocument(url);
+        });
+
+        // Act - Load
+        const { models: tasks, status } = useModels(Task);
+
+        await vi.waitFor(() => expect(status.value).toBe('success'));
+
+        // Assert - Load
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Readable']);
+        expect(reportError).toHaveBeenCalledOnce();
+
+        // Act - Sync
+        readDocument.mockClear();
+
+        await invade(session, ['emit']).emit('onDocumentDeleted', task.requireDocumentUrl());
+
+        // Assert - Sync
+        expect(readDocument).toHaveBeenCalledWith(task.requireDocumentUrl());
+        expect(status.value).toBe('success');
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Readable']);
+        expect(reportError).toHaveBeenCalledTimes(2);
     });
 
     it('Reports missing documents on initial snapshot load', async () => {

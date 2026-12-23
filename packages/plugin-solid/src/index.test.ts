@@ -1,5 +1,7 @@
-import { Cache, Errors, bootServices } from '@aerogel/core';
+import { Cache, Errors, Storage, bootServices } from '@aerogel/core';
 import User from '@aerogel/plugin-solid/testing/stubs/models/User';
+import { refreshTrackedModels, useModels } from '@aerogel/reactivity';
+import { after } from '@noeldemartin/utils';
 import { IndexedDBEngine, Metadata, getModelSnapshotKey, requireBootedModel, requireEngine } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createApp } from 'vue';
@@ -66,5 +68,40 @@ describe('Solid plugin', () => {
             snapshots: {},
             missingDocumentUrls: [user.requireDocumentUrl()],
         });
+    });
+
+    it('Does not restore models read while purging storage', async () => {
+        // Arrange
+        const app = createApp({});
+
+        await bootServices(app, { $errors: Errors });
+        await solid().install(app, {});
+
+        const engine = requireEngine() as IndexedDBEngine;
+        const clearEngine = engine.clear.bind(engine);
+
+        await engine.clear();
+        await User.create({ name: 'Alice', age: 23 });
+
+        const { models: users, loaded, refresh } = useModels(User);
+
+        await vi.waitFor(() => expect(users.value).toHaveLength(1));
+
+        vi.spyOn(engine, 'clear').mockImplementation(async () => {
+            await after(0);
+            await refresh();
+            await clearEngine();
+        });
+
+        // Act
+        await Storage.purge();
+
+        // Assert
+        expect(users.value).toEqual([]);
+
+        await refreshTrackedModels(User);
+
+        expect(users.value).toEqual([]);
+        expect(loaded.value).toBe(true);
     });
 });

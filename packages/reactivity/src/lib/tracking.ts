@@ -1,4 +1,8 @@
-import { getTrackedModelsData, getTrackedModelsMap } from '@aerogel/reactivity/internals/tracking';
+import {
+    getTrackedModelsData,
+    getTrackedModelsMap,
+    watchTrackedModelsCleared,
+} from '@aerogel/reactivity/internals/tracking';
 import type { Model, ModelConstructor, ModelWithUrl } from 'soukai-bis';
 
 export { clearTrackedModels, resetReactiveState } from '@aerogel/reactivity/internals/tracking';
@@ -37,17 +41,16 @@ export async function loadTrackedSingletonModel<T extends Model>(
 }
 
 export async function refreshTrackedModels(modelClass: ModelConstructor): Promise<void> {
-    if (!getTrackedModelsMap().has(modelClass)) {
+    const modelData = getTrackedModelsMap().get(modelClass);
+
+    if (!modelData) {
         return;
     }
 
-    const modelData = getTrackedModelsData(modelClass);
-
-    if (!modelData.loaded.value && !modelData.loading.value) {
-        return;
-    }
-
-    await modelData.refresh();
+    await Promise.all([
+        modelData.isRequested() && modelData.refresh(),
+        ...Array.from(modelData.urlsReaders, (reader) => reader.read()),
+    ]);
 }
 
 export async function findTrackedModel<T extends Model>(
@@ -55,16 +58,17 @@ export async function findTrackedModel<T extends Model>(
     url: string,
 ): Promise<ModelWithUrl<T> | null> {
     const modelData = getTrackedModelsData<T>(modelClass);
-    const findInstance = () => modelData.modelsMap.get(url);
+    const findInstance = () => modelData.getModel(url);
     const trackedModel = findInstance();
 
     if (trackedModel) {
         return trackedModel;
     }
 
+    const wereCleared = watchTrackedModelsCleared();
     const model = await modelClass.find(url, { includeSoftDeleted: true });
 
-    if (!model || modelData.loaded.value) {
+    if (!model || modelData.loaded.value || wereCleared()) {
         return model;
     }
 

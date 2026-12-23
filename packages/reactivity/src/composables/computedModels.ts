@@ -4,6 +4,7 @@ import {
     getTrackedModelsData,
     listenToModelChanges,
     onTrackedModelsCleared,
+    watchTrackedModelsCleared,
 } from '@aerogel/reactivity/internals/tracking';
 import type { ComputedModelsCache } from '@aerogel/reactivity/lib/config';
 import { debounce, fail, isArray, isInstanceOf, isNullable, isPlainObject, tap, throttle } from '@noeldemartin/utils';
@@ -80,7 +81,7 @@ function watchComputedAttributes(modelClass: ModelConstructor, attributes: strin
     const subscriptions = new Map<Model, () => void>();
 
     watchEffect(() => {
-        const watchedModels = new Set<Model>(modelData.modelsArray.value);
+        const watchedModels = new Set<Model>(modelData.modelsWithUrls.value);
 
         for (const [model, unsubscribe] of subscriptions.entries()) {
             if (watchedModels.has(model)) {
@@ -91,7 +92,7 @@ function watchComputedAttributes(modelClass: ModelConstructor, attributes: strin
             subscriptions.delete(model);
         }
 
-        modelData.modelsArray.value.forEach((model) => {
+        modelData.modelsWithUrls.value.forEach((model) => {
             if (subscriptions.has(model)) {
                 return;
             }
@@ -199,6 +200,8 @@ function reactiveComputedModels<T>(
 }
 
 async function restoreCachedValue<T>(cache: ComputedModelsCache, key: string): Promise<{ value: T } | null> {
+    const wereCleared = watchTrackedModelsCleared();
+
     try {
         const cached = await cache.get(key);
 
@@ -206,7 +209,7 @@ async function restoreCachedValue<T>(cache: ComputedModelsCache, key: string): P
             return null;
         }
 
-        return { value: (await hydrateCachedValue(cached)) as T };
+        return { value: (await hydrateCachedValue(cached, wereCleared)) as T };
     } catch (error) {
         reportDevelopmentError(error, `Failed restoring cached value '${key}'`);
 
@@ -214,7 +217,7 @@ async function restoreCachedValue<T>(cache: ComputedModelsCache, key: string): P
     }
 }
 
-async function hydrateCachedModel(serializedModel: SerializedModel): Promise<Model> {
+async function hydrateCachedModel(serializedModel: SerializedModel, wereCleared: () => boolean): Promise<Model> {
     const model = await hydrateModel(serializedModel);
 
     if (!model.hasUrl()) {
@@ -222,24 +225,26 @@ async function hydrateCachedModel(serializedModel: SerializedModel): Promise<Mod
     }
 
     const trackedModelsData = getTrackedModelsData(model.static());
-    const trackedModel = trackedModelsData.modelsMap.get(model.url);
+    const trackedModel = trackedModelsData.getModel(model.url);
 
     if (trackedModel) {
         return trackedModel;
     }
 
-    if (!trackedModelsData.loaded.value) {
+    if (!trackedModelsData.loaded.value && !wereCleared()) {
         trackedModelsData.modelsMap.add(model);
     }
 
     return model;
 }
 
-async function hydrateCachedValue(value: unknown): Promise<unknown> {
+async function hydrateCachedValue(value: unknown, wereCleared: () => boolean): Promise<unknown> {
     const hydratingModels: Promise<[object, Model]>[] = [];
 
     mapNestedValues(value, isSerializedModelReference, (reference) =>
-        hydratingModels.push(hydrateCachedModel(reference[SERIALIZED_MODEL_KEY]).then((model) => [reference, model])),
+        hydratingModels.push(
+            hydrateCachedModel(reference[SERIALIZED_MODEL_KEY], wereCleared).then((model) => [reference, model]),
+        ),
     );
 
     const models = new Map(await Promise.all(hydratingModels));

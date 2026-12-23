@@ -1,6 +1,9 @@
-import { getTrackedModelsData, getTrackedUrls } from '@aerogel/reactivity/internals/tracking';
+import { useModels } from '@aerogel/reactivity/composables/useModels';
+import { getTrackedUrls } from '@aerogel/reactivity/internals/locations';
+import { getTrackedModelsData } from '@aerogel/reactivity/internals/tracking';
 import { setReactivityConfig } from '@aerogel/reactivity/lib/config';
-import { loadTrackedModels, trackModels } from '@aerogel/reactivity/lib/tracking';
+import { clearTrackedModels, loadTrackedModels, trackModels } from '@aerogel/reactivity/lib/tracking';
+import { removeNameFromDocument, replaceDocument } from '@aerogel/reactivity/testing/documents';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
 import Chapter from '@aerogel/reactivity/testing/stubs/models/Chapter';
 import Item from '@aerogel/reactivity/testing/stubs/models/Item';
@@ -9,7 +12,7 @@ import Shelf from '@aerogel/reactivity/testing/stubs/models/Shelf';
 import Task from '@aerogel/reactivity/testing/stubs/models/Task';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
 import { bootTestingSync, connectTestingSync } from '@aerogel/reactivity/testing/sync';
-import { invade, urlRoute } from '@noeldemartin/utils';
+import { PromisedValue, after, invade, urlRoute } from '@noeldemartin/utils';
 import {
     ComputedAttributesCache,
     Model,
@@ -20,6 +23,7 @@ import {
 } from 'soukai-bis';
 import type { SyncSession } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { ref, toRaw } from 'vue';
 
 describe('Sync', () => {
     it('Discovers models in synced containers', async () => {
@@ -28,6 +32,141 @@ describe('Sync', () => {
 
         // Assert
         expect(getTrackedUrls(Post)).toEqual([session.requireRemoteContainerUrl(Post)]);
+    });
+
+    it('Reads models requested before booting again', async () => {
+        // Arrange
+        const containerUrl = 'https://alice.example/tasks/';
+        const task = await new Task({ name: 'Synced' }).save({ containerUrl });
+
+        setReactivityConfig({ reportError: vi.fn() });
+        await new Task({ name: 'Local' }).save();
+
+        const all = useModels(Task);
+
+        await vi.waitFor(() => expect(all.loaded.value).toBe(true));
+
+        vi.spyOn(requireEngine(), 'readDocument').mockRejectedValueOnce(new Error('Not ready'));
+
+        const only = useModels(Task, { only: [task.requireUrl()] });
+
+        await vi.waitFor(() => expect(only.error.value).not.toBeNull());
+
+        // Act
+        const boot = bootTestingSync(Task, { default: containerUrl });
+
+        // Assert
+        for (const { models, loading, loaded, error } of [all, only]) {
+            expect(models.value).toEqual([]);
+            expect(loading.value).toBe(true);
+            expect(loaded.value).toBe(false);
+            expect(error.value).toBeNull();
+        }
+
+        await boot;
+
+        for (const { models, loaded } of [all, only]) {
+            await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+            expect(models.value.map(({ name }) => name)).toEqual(['Synced']);
+        }
+    });
+
+    it('Discards slow reads from before booting', async () => {
+        // Arrange
+        const containerUrl = 'https://alice.example/tasks/';
+        const originalAll = Task.all.bind(Task);
+        const readPaused = new PromisedValue<void>();
+        const allSpy = vi.spyOn(Task, 'all').mockImplementationOnce(async (...args) => {
+            const models = await originalAll(...args);
+
+            await readPaused;
+
+            return models;
+        });
+
+        await new Task({ name: 'Local' }).save();
+        await new Task({ name: 'Synced' }).save({ containerUrl });
+
+        const { models: tasks, loaded } = useModels(Task);
+
+        await vi.waitFor(() => expect(allSpy).toHaveBeenCalled());
+
+        // Act
+        await bootTestingSync(Task, { default: containerUrl });
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        readPaused.resolve();
+
+        await after(20);
+
+        // Assert
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Synced']);
+    });
+
+    it('Reads urls once when their documents change while booting', async () => {
+        // Arrange
+        const containerUrl = 'https://alice.example/tasks/';
+        const task = await new Task({ name: 'Draft' }).save({ containerUrl });
+        const { models: tasks, loaded } = useModels(Task, { only: [task.requireUrl()] });
+
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        const storageReady = new PromisedValue<void>();
+        const fromDocumentSpy = vi.spyOn(Task, 'fromDocument');
+
+        // Act
+        const boot = bootTestingSync(Task, { default: containerUrl }, { storageReady });
+
+        await task.update({ name: 'Updated' });
+
+        fromDocumentSpy.mockClear();
+        storageReady.resolve();
+
+        await boot;
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        // Assert
+        expect(fromDocumentSpy).toHaveBeenCalledOnce();
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Updated']);
+    });
+
+    it('Does not read models that were not requested when booting', async () => {
+        // Arrange
+        const allSpy = vi.spyOn(Task, 'all');
+
+        trackModels(Task);
+
+        // Act
+        await bootTestingSync(Task, { default: 'https://alice.example/tasks/' });
+        await after(20);
+
+        // Assert
+        expect(allSpy).not.toHaveBeenCalled();
+    });
+
+    it('Reads cleared models again when their containers change', async () => {
+        // Arrange
+        const containerUrl = 'https://alice.example/tasks/';
+        const task = await new Task({ name: 'Synced' }).save({ containerUrl });
+
+        await bootTestingSync(Task, { default: containerUrl });
+
+        const all = useModels(Task);
+        const only = useModels(Task, { only: [task.requireUrl()] });
+
+        await vi.waitFor(() => expect(all.loaded.value && only.loaded.value).toBe(true));
+
+        clearTrackedModels();
+
+        // Act
+        await invade(Sync, ['emit']).emit('onContainersUpdated', Task, [containerUrl]);
+
+        // Assert
+        for (const { models, loaded } of [all, only]) {
+            expect(loaded.value).toBe(true);
+            expect(models.value.map(({ name }) => name)).toEqual(['Synced']);
+        }
     });
 
     it('Does not refresh models after syncing without updates', async () => {
@@ -370,24 +509,180 @@ describe('Sync', () => {
         expect(reloadEmmaRelation).not.toHaveBeenCalled();
     });
 
-    it('Preserves tracked models when reading an updated document fails', async () => {
+    it('Removes models when their updated documents are invalid', async () => {
         // Arrange
         const reportError = vi.fn();
         const session = await connectTestingSync([{ model: Task, registration: true }]);
-        const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
-        const documentUrl = urlRoute(task.requireUrl());
+        const containerUrl = session.requireRemoteContainerUrl(Task);
+        const task = await new Task({ name: 'Draft' }).save({ containerUrl });
+
+        await new Task({ name: 'Other' }).save({ containerUrl });
+
+        const { models: tasks, loaded, error } = useModels(Task);
 
         setReactivityConfig({ reportError });
-        await loadTrackedModels(Task);
 
-        vi.spyOn(requireEngine(), 'readDocument').mockRejectedValueOnce(new Error('Storage error'));
+        await vi.waitFor(() => expect(tasks.value).toHaveLength(2));
 
-        // Act
+        const only = useModels(Task, { only: [task.requireUrl()] });
+
+        await vi.waitFor(() => expect(only.loaded.value).toBe(true));
+
+        const documentUrl = task.requireDocumentUrl();
+        const validDocument = await removeNameFromDocument(task);
+
+        // Act - Invalid
         await syncDocuments(session, [documentUrl]);
 
         // Assert
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Other']);
+        expect(loaded.value).toBe(true);
+        expect(error.value).toBeNull();
         expect(reportError).toHaveBeenCalledOnce();
-        expect(getTrackedModelsData(Task).modelsMap.get(task.requireUrl())?.name).toEqual('Draft');
+        expect(only.models.value).toEqual([]);
+        expect(only.loading.value).toBe(false);
+        expect(only.loaded.value).toBe(false);
+        expect(only.error.value).toBe(reportError.mock.calls[0]?.[0]);
+
+        // Act - Fixed
+        await replaceDocument(documentUrl, validDocument.getQuads());
+        await syncDocuments(session, [documentUrl]);
+
+        // Assert
+        expect(only.models.value.map(({ name }) => name)).toEqual(['Draft']);
+        expect(only.loaded.value).toBe(true);
+        expect(only.error.value).toBeNull();
+    });
+
+    it('Refreshes models read using their urls', async () => {
+        // Arrange
+        const session = await connectTestingSync([{ model: Task, registration: true }]);
+        const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
+        const urls = ref([task.requireUrl()]);
+        const { models: tasks, loaded } = useModels(Task, { only: urls });
+
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        resetModelListeners();
+
+        // Act - Update
+        await (await Task.find(task.requireUrl()))?.update({ name: 'Synced' });
+        await syncDocuments(session, [task.requireDocumentUrl()]);
+
+        // Assert
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Synced']);
+        expect(getTrackedModelsData(Task).loaded.value).toBe(false);
+
+        // Act - Update while the url isn't used
+        urls.value = [];
+
+        await (await Task.find(task.requireUrl()))?.update({ name: 'Synced again' });
+        await syncDocuments(session, [task.requireDocumentUrl()]);
+
+        urls.value = [task.requireUrl()];
+
+        // Assert
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Synced again']);
+    });
+
+    it('Reads urls without models again after their documents are synced', async () => {
+        // Arrange
+        const session = await connectTestingSync([{ model: Task, registration: true }]);
+        const task = new Task({ url: 'https://alice.example/other/synced#it', name: 'Synced' });
+        const urls = ref([task.requireUrl()]);
+        const { models: tasks, loaded } = useModels(Task, { only: urls });
+
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        expect(tasks.value).toEqual([]);
+
+        urls.value = [];
+        resetModelListeners();
+
+        await task.save();
+        await syncDocuments(session, [task.requireDocumentUrl()]);
+
+        // Act
+        urls.value = [task.requireUrl()];
+
+        // Assert
+        await vi.waitFor(() => expect(tasks.value.map(({ name }) => name)).toEqual(['Synced']));
+    });
+
+    it('Does not restore models deleted while reading a collection', async () => {
+        // Arrange
+        const session = await connectTestingSync([{ model: Task, registration: true }]);
+        const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
+        const read = pauseNextRead('readDocuments');
+        const { models: tasks, loaded } = useModels(Task);
+
+        await read.started;
+
+        // Act
+        await requireEngine().deleteDocument(task.requireDocumentUrl());
+        await invade(session, ['emit']).emit('onDocumentDeleted', task.requireDocumentUrl());
+
+        read.resume();
+
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        // Assert
+        expect(tasks.value).toEqual([]);
+    });
+
+    it('Keeps local updates saved while reading synced documents', async () => {
+        // Arrange
+        const session = await connectTestingSync([{ model: Task, registration: true }]);
+        const task = await new Task({ name: 'Draft' }).save({ containerUrl: session.requireRemoteContainerUrl(Task) });
+        const { models: tasks, loaded } = useModels(Task);
+
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        const read = pauseNextRead('readDocument');
+
+        // Act
+        const sync = syncDocuments(session, [task.requireDocumentUrl()]);
+
+        await read.started;
+        await (await Task.find(task.requireUrl()))?.update({ name: 'Local' });
+
+        read.resume();
+
+        await sync;
+
+        // Assert
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Local']);
+        expect(toRaw(tasks.value[0])?.isDirty()).toBe(false);
+    });
+
+    it('Leaves out updated documents that cannot be read from the engine', async () => {
+        // Arrange
+        const reportError = vi.fn();
+        const session = await connectTestingSync([{ model: Task, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(Task);
+        const task = await new Task({ name: 'Draft' }).save({ containerUrl });
+        const engineError = new Error('Storage error');
+
+        await new Task({ name: 'Other' }).save({ containerUrl });
+
+        const { models: tasks, loaded, error } = useModels(Task);
+
+        setReactivityConfig({ reportError });
+
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        vi.spyOn(requireEngine(), 'readDocument').mockRejectedValueOnce(engineError);
+
+        // Act
+        await syncDocuments(session, [task.requireDocumentUrl()]);
+
+        // Assert
+        expect(tasks.value.map(({ name }) => name)).toEqual(['Other']);
+        expect(loaded.value).toBe(true);
+        expect(error.value).toBeNull();
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: engineError }));
     });
 
     it('Ignores container URLs and untracked instances in updated documents', async () => {
@@ -527,6 +822,25 @@ describe('Sync', () => {
                 .map((task) => task.name),
         ).toEqual(['Second']);
     });
+
+    function pauseNextRead(method: 'readDocument' | 'readDocuments') {
+        const engine = requireEngine();
+        const originalRead = engine[method].bind(engine) as (...args: unknown[]) => Promise<never>;
+        const started = new PromisedValue<void>();
+        const paused = new PromisedValue<void>();
+
+        vi.spyOn(engine, method).mockImplementationOnce(async (...args: unknown[]) => {
+            const result = await originalRead(...args);
+
+            started.resolve();
+
+            await paused;
+
+            return result;
+        });
+
+        return { started, resume: () => paused.resolve() };
+    }
 
     async function syncDocuments(session: SyncSession, documentUrls: string[]): Promise<void> {
         const invadedSession = invade(session, ['emit']);

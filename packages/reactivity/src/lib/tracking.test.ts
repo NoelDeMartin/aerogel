@@ -2,6 +2,7 @@ import { computedModels } from '@aerogel/reactivity/composables/computedModels';
 import { config } from '@aerogel/reactivity/internals/config';
 import { getTrackedModelsData } from '@aerogel/reactivity/internals/tracking';
 import {
+    clearTrackedModels,
     findTrackedModel,
     getTrackedModels,
     loadTrackedModels,
@@ -117,6 +118,30 @@ describe('Tracking helpers', () => {
         // Assert
         expect(getTrackedModelsData(User).loaded.value).toBe(false);
         expect(getTrackedModels(User)).toHaveLength(0);
+    });
+
+    it('Refreshes models that failed loading or were cleared', async () => {
+        // Arrange
+        await User.create({ name: 'Alice', age: 23 });
+        vi.spyOn(User, 'all').mockRejectedValueOnce(new Error('Read failed'));
+
+        await expect(loadTrackedModels(User)).rejects.toThrow('Read failed');
+
+        // Act - Failed
+        await refreshTrackedModels(User);
+
+        // Assert
+        expect(getTrackedModels(User).map((user) => user.name)).toEqual(['Alice']);
+
+        // Act - Cleared
+        clearTrackedModels();
+
+        expect(getTrackedModels(User)).toHaveLength(0);
+
+        await refreshTrackedModels(User);
+
+        // Assert
+        expect(getTrackedModels(User).map((user) => user.name)).toEqual(['Alice']);
     });
 
     it('Keeps loaded relations when refreshing models', async () => {

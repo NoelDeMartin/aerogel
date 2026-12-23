@@ -111,8 +111,13 @@ export default function solid(options: Options = {}): Plugin {
             Solid.rateLimitsRetries = options.rateLimitsRetries;
             Solid.rateLimitsMaxDelays = options.rateLimitsMaxDelays;
 
-            Events.on('purge-storage', () => engine instanceof IndexedDBEngine && engine.clear());
-            Events.on('purge-storage', () => clearTrackedModels());
+            Events.on('purge-storage', async () => {
+                try {
+                    engine instanceof IndexedDBEngine && (await engine.clear());
+                } finally {
+                    clearTrackedModels();
+                }
+            });
             Events.on('clear-cache', () => engine.purgeMetadata());
             Events.on('clear-cache', () => engine instanceof IndexedDBEngine && engine.clearSnapshots());
             Events.on('clear-cache', () => ComputedAttributesCache.clear());

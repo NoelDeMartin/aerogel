@@ -22,7 +22,10 @@ const user: ReturnType<UserProfileManager['getProfile']> = {
     writableProfileUrl: 'https://alice.example/profile/card',
 };
 
-function testingStorageProvider(containerUrls: Record<string, ModelContainerUrls> = {}): SyncStorageProvider {
+function testingStorageProvider(
+    containerUrls: Record<string, ModelContainerUrls> = {},
+    ready?: Promise<void>,
+): SyncStorageProvider {
     const state: SyncPersistedState = {
         setupPhase: null,
         setupPaused: false,
@@ -32,7 +35,11 @@ function testingStorageProvider(containerUrls: Record<string, ModelContainerUrls
     };
 
     return {
-        getState: () => ({ ...state }),
+        getState: async () => {
+            await ready;
+
+            return { ...state };
+        },
         setState: (changes) => Object.assign(state, changes),
     };
 }
@@ -40,11 +47,13 @@ function testingStorageProvider(containerUrls: Record<string, ModelContainerUrls
 export async function bootTestingSync(
     model: ModelConstructor,
     containerUrls: Partial<ModelContainerUrls> & { default: string },
+    options: { storageReady?: Promise<void> } = {},
 ): Promise<void> {
     await bootSync({
-        storageProvider: testingStorageProvider({
-            [model.modelName]: { registered: [], unlisted: [], instances: [], ...containerUrls },
-        }),
+        storageProvider: testingStorageProvider(
+            { [model.modelName]: { registered: [], unlisted: [], instances: [], ...containerUrls } },
+            options.storageReady,
+        ),
         models: [{ model, registration: true }],
     });
 }

@@ -35,7 +35,57 @@ const { models: tasks, loading } = useModels(Task);
 
 Models are read from the [default container](https://soukai.js.org/next/guide/core-concepts/models.html#default-container) of the class the first time they are used. After that, they are kept in memory and reused with every component using the same class. Whenever a model is created, updated, or deleted, the collection will be updated and trigger reactive changes.
 
-Besides `models` and `loading`, it also returns `refreshing`. The difference is that `loading` will only be `true` while models are read for the first time, whereas `refreshing` will also be `true` when they are being updated (for example, after [synchronization](#local-first)).
+Besides `models` and `loading`, it also returns the following:
+
+- `refreshing`: Whether models are being read. The difference is that `loading` will only be `true` until models have been read (although `models` may already contain some of them), whereas `refreshing` will also be `true` when models are being updated (for example, when the [synchronized containers](#local-first) change).
+- `status`: Either `pending`, `success`, or `error`.
+- `loaded`: Whether `status` is `success`. Use this to tell apart an empty collection from one that couldn't be read, given that `loading` is `false` in both situations.
+- `error`: The error from the last read, or `null`.
+- `state`: An object with the `status` and its data, to [narrow types](#narrowing-types).
+- `refresh()`: Reads the models again, or waits for the current read if there is one. It never throws, failures are exposed in `error` instead.
+
+These are the values you can expect in each situation:
+
+| Situation                        | `status`  | `loading` | `refreshing` | `loaded` | `error`            |
+| -------------------------------- | --------- | --------- | ------------ | -------- | ------------------ |
+| Reading for the first time       | `pending` | `true`    | `true`       | `false`  | `null`             |
+| Read succeeded                   | `success` | `false`   | `false`      | `true`   | `null`             |
+| Read or refresh failed           | `error`   | `false`   | `false`      | `false`  | The error          |
+| Refreshing                       | `success` | `false`   | `true`       | `true`   | `null`             |
+| Retrying after a failure         | `error`   | `true`    | `true`       | `false`  | The previous error |
+| Cleared (`clearTrackedModels()`) | `pending` | `false`   | `false`      | `false`  | `null`             |
+
+When a refresh fails, the previous models are removed and `models` will be empty until a read succeeds. If only some documents in a collection can't be read, they are left out of `models` and passed to [`reportError`](#configuration), without setting `error`.
+
+### Narrowing types
+
+`models` is always an array, so most templates won't need anything else. If you'd rather have TypeScript make sure that every situation is handled, use `state` instead. It only includes `models` when they have been read, and `error` when reading failed:
+
+```ts
+const { state } = useModels(Task);
+const summary = computed(() => {
+    switch (state.value.status) {
+        case 'pending':
+            return 'Loading...';
+        case 'success':
+            return `${state.value.models.length} tasks`;
+        case 'error':
+            return `Something went wrong: ${state.value.error}`;
+    }
+});
+```
+
+With `useSingletonModel()`, the `success` state includes `model` instead of `models`.
+
+### Reading specific models
+
+You can use the `only` option to read some models without reading the entire collection:
+
+```ts
+const { models: tasks, error } = useModels(Task, { only: () => props.taskUrls });
+```
+
+Models can be in any container, and they are also updated after [synchronization](#local-first). In this case, `status`, `state`, `loaded`, and `error` refer to the given urls. If any of them can't be read, `models` will contain the rest and `error` will be set. When there is more than one failure, it will be an `AggregateError`.
 
 ### Other helpers
 
@@ -45,7 +95,7 @@ The model collections can also be accessed by the following helpers:
 - `loadTrackedModels(Task)`: Reads the models of a collection, if they haven't been read already.
 - `getTrackedModels(Task)`: Returns the models in a collection.
 - `findTrackedModel(Task, url)`: Returns a model from a collection, or reads it if it hasn't been read yet.
-- `refreshTrackedModels(Task)`: Updates the models of a collection (reads from the engine again).
+- `refreshTrackedModels(Task)`: Updates the models of a collection (reads from the engine again), unless they were never requested.
 
 ## Computed values
 
@@ -100,7 +150,7 @@ await bootSync({
 });
 ```
 
-This way, registered models are tracked automatically with their declared `depth`, collections will be read from the containers used by the Sync service, and refreshed whenever synchronization updates or deletes documents. Other than that, you can continue using the `Sync` service to connect, setup, synchronize, and disconnect as usual.
+This way, registered models are tracked automatically with their declared `depth`, collections will be read from the containers used by the Sync service, and refreshed whenever synchronization updates or deletes documents. Collections used before calling `bootSync` will be emptied and read again, and stay in the loading state until they are. So it's safe to call `useModels()` before the Sync service is ready (for example, in a global store). Other than that, you can continue using the `Sync` service to connect, setup, synchronize, and disconnect as usual.
 
 In order to display the synchronization status, you can use `useSyncSession` and `useLocalChanges`:
 
