@@ -4,12 +4,14 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>{{ app.name }}</title>
-        {{ favicons() }} {{ socialMeta() }} {{ css('./src/assets/css/splash.css') }}
+
+        <!-- oxfmt-ignore -->
+        {{ favicons() }}
+        {{ socialMeta() }}
     </head>
     <body class="bg-background size-full text-base leading-tight font-normal text-gray-900 antialiased">
-        <div id="splash">{{ svg('./src/assets/svg/splash.svg') }}</div>
-        <div id="app" class="loading h-full"></div>
-        {{ splashJs() }}
+        {{ splash({ icon: './src/assets/svg/splash.svg' }) }}
+        <div id="app" class="h-full"></div>
         <script type="module" src="./src/main.ts"></script>
     </body>
 </html>

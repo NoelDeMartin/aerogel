@@ -26,7 +26,7 @@ defineExpose<ElementMethods>();
 const { class: baseClasses, size, variant, disabled, loading, ...props } = defineProps<ButtonProps>();
 const { forwardRef } = useForwardExpose();
 
-// prettier-ignore
+// oxfmt-ignore
 const renderedClasses = computed(() => variantClasses<Variants<Pick<ButtonProps, 'size' | 'variant' | 'disabled' | 'loading'>>>(
     { baseClasses, variant, size, disabled: disabled || loading, loading },
     {

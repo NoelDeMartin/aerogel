@@ -35,7 +35,14 @@ import type { Component, ComputedOptions, MaybeRef, MethodOptions } from 'vue';
 
 import Service from './UI.state';
 import type { UIToast } from './UI.state';
-import { MOBILE_BREAKPOINT, getBackgroundColor, getCurrentLayout, getSystemColorScheme, setThemeColor } from './utils';
+import {
+    MOBILE_BREAKPOINT,
+    getBackgroundColor,
+    getCurrentLayout,
+    getSystemColorScheme,
+    hideSplash,
+    setThemeColor,
+} from './utils';
 
 export type UIComponent<Props = {}, Exposed = {}, Emits = {}> = Constructor<{ $emit?: Emits } & Exposed> &
     Component<Props, {}, {}, ComputedOptions, MethodOptions, {}, {}>;
@@ -136,8 +143,8 @@ export class UIService extends Service {
         message: MaybeRef<string>,
         options?: ConfirmOptions,
     ): Promise<boolean>;
-    public async confirm<T extends ConfirmModalCheckboxes>(message: MaybeRef<string>, options?: ConfirmOptionsWithCheckboxes<T>): Promise<[boolean, Record<keyof T, boolean>]>; // prettier-ignore
-    public async confirm<T extends ConfirmModalCheckboxes>(title: MaybeRef<string>, message: MaybeRef<string>, options?: ConfirmOptionsWithCheckboxes<T>): Promise<[boolean, Record<keyof T, boolean>]>; // prettier-ignore
+    public async confirm<T extends ConfirmModalCheckboxes>(message: MaybeRef<string>, options?: ConfirmOptionsWithCheckboxes<T>): Promise<[boolean, Record<keyof T, boolean>]>; // oxfmt-ignore
+    public async confirm<T extends ConfirmModalCheckboxes>(title: MaybeRef<string>, message: MaybeRef<string>, options?: ConfirmOptionsWithCheckboxes<T>): Promise<[boolean, Record<keyof T, boolean>]>; // oxfmt-ignore
 
     public async confirm(
         messageOrTitle: MaybeRef<string>,
@@ -337,23 +344,13 @@ export class UIService extends Service {
 
     private watchMountedEvent(): void {
         Events.once('application-mounted', async () => {
-            if (!globalThis.document || !globalThis.getComputedStyle) {
-                return;
-            }
-
-            const splash = globalThis.document.getElementById('splash');
+            const splash = globalThis.document?.getElementById('splash');
 
             if (!splash) {
                 return;
             }
 
-            if (globalThis.getComputedStyle(splash).opacity !== '0') {
-                splash.style.opacity = '0';
-
-                await after({ ms: 600 });
-            }
-
-            splash.remove();
+            await hideSplash(splash);
         });
     }
 

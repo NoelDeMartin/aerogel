@@ -89,4 +89,36 @@ describe('HTML helpers', () => {
         // Assert
         expect(formatCodeBlock(actual)).toEqual(expected);
     });
+
+    it('Evaluates splash helper', () => {
+        // Act
+        const actual = renderHTML(
+            "{{ splash({ icon: './icon.svg', delay: 42, minDuration: 23 }) }}",
+            '/var/www/index.html',
+            app,
+        );
+
+        // Assert
+        expect(actual).toContain('<div id="splash" role="status" aria-label="Loading" data-min-duration="23">');
+        expect(actual).toContain('<div class="splash-icon">file-source[/var/www/icon.svg]</div>');
+        expect(actual).toContain('localStorage.getItem("my-app:ui")');
+        expect(actual).toContain('}, 42);');
+    });
+
+    it('Evaluates splash helper with custom templates', () => {
+        // Act
+        const actual = renderHTML("{{ splash({ template: './splash/template.html' }) }}", '/var/www/index.html', app);
+
+        // Assert
+        expect(actual).toContain('<div class="splash-content">file-source[/var/www/splash/template.html]</div>');
+        expect(actual).not.toContain('class="splash-loader"');
+    });
+
+    it('Preserves special replacement patterns', () => {
+        // Act
+        const actual = renderHTML("<p>{{ '$& $1' }}</p>", '/var/www/index.html', app);
+
+        // Assert
+        expect(actual).toEqual('<p>$& $1</p>');
+    });
 });

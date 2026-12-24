@@ -159,7 +159,6 @@ export async function bootstrap(rootComponent: Component, options: AerogelOption
     }
 
     app.mount('#app');
-    app._container?.classList.remove('loading');
 
     await Events.emit('application-mounted');
 

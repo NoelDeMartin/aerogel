@@ -202,8 +202,8 @@ export class SolidService extends Service {
         return this.user;
     }
 
-    public requireUserProfile(url: string, options: Omit<ShallowUserProfileOptions, 'required'>): Promise<SolidUserProfile>; // prettier-ignore
-    public requireUserProfile(url: string, options?: Omit<CompleteUserProfileOptions, 'required'>): Promise<CompleteSolidUserProfile>; // prettier-ignore
+    public requireUserProfile(url: string, options: Omit<ShallowUserProfileOptions, 'required'>): Promise<SolidUserProfile>; // oxfmt-ignore
+    public requireUserProfile(url: string, options?: Omit<CompleteUserProfileOptions, 'required'>): Promise<CompleteSolidUserProfile>; // oxfmt-ignore
     public requireUserProfile(url: string, options?: Omit<UserProfileOptions, 'required'>): Promise<SolidUserProfile>;
 
     public requireUserProfile(
@@ -213,10 +213,10 @@ export class SolidService extends Service {
         return this.getUserProfile(url, { ...options, required: true });
     }
 
-    public async getUserProfile(url: string, options: ShallowUserProfileOptions & RequiredUserProfileOptions): Promise<SolidUserProfile>; // prettier-ignore
-    public async getUserProfile(url: string, options: CompleteUserProfileOptions & RequiredUserProfileOptions): Promise<CompleteSolidUserProfile>; // prettier-ignore
-    public async getUserProfile(url: string, options: UserProfileOptions & RequiredUserProfileOptions): Promise<SolidUserProfile>; // prettier-ignore
-    public async getUserProfile(url: string, options: ShallowUserProfileOptions): Promise<SolidUserProfile | null>; // prettier-ignore
+    public async getUserProfile(url: string, options: ShallowUserProfileOptions & RequiredUserProfileOptions): Promise<SolidUserProfile>; // oxfmt-ignore
+    public async getUserProfile(url: string, options: CompleteUserProfileOptions & RequiredUserProfileOptions): Promise<CompleteSolidUserProfile>; // oxfmt-ignore
+    public async getUserProfile(url: string, options: UserProfileOptions & RequiredUserProfileOptions): Promise<SolidUserProfile>; // oxfmt-ignore
+    public async getUserProfile(url: string, options: ShallowUserProfileOptions): Promise<SolidUserProfile | null>; // oxfmt-ignore
     public async getUserProfile(
         url: string,
         options?: CompleteUserProfileOptions,

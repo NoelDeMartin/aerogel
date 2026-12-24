@@ -4,6 +4,12 @@ import { ICONS } from '@aerogel/vite/lib/icons';
 import { DEFAULT_THEME_COLOR } from '@aerogel/vite/lib/options';
 import type { AppInfo } from '@aerogel/vite/lib/options';
 import imageSize from 'image-size';
+import Mustache from 'mustache';
+
+import splashHTML from '../templates/splash.html';
+
+const DEFAULT_SPLASH_DELAY = 1500;
+const DEFAULT_SPLASH_MIN_DURATION = 800;
 
 function imageMeta(path: string): string {
     const image = readFileSync(path);
@@ -36,6 +42,14 @@ function themeColorMeta(app: AppInfo): string {
 export interface HTMLEvalScope {
     app: AppInfo;
     readFile(path: string): string;
+    renderFile(path: string): string;
+}
+
+export interface SplashOptions {
+    icon?: string;
+    template?: string;
+    delay?: number;
+    minDuration?: number;
 }
 
 export function css(this: HTMLEvalScope, path: string): string {
@@ -89,18 +103,19 @@ export function originTrials(): string {
         .join('\n');
 }
 
-export function splashJs(): string {
-    return `
-        <script>
-            setTimeout(function() {
-                if (!document.querySelector('#app.loading')) {
-                    return;
-                }
+export function splash(this: HTMLEvalScope, options: SplashOptions = {}): string {
+    const icon = options.icon && this.readFile(options.icon);
+    const content = options.template
+        ? this.renderFile(options.template)
+        : `<div class="splash-loader">${icon ? `<div class="splash-icon">${icon}</div>` : ''}</div>`;
 
-                document.getElementById('splash').style.opacity = 1;
-            }, 1000);
-        </script>
-    `;
+    return Mustache.render(splashHTML, {
+        content,
+        size: icon || options.template ? 'min(240px, 60vw)' : '3rem',
+        delay: options.delay ?? DEFAULT_SPLASH_DELAY,
+        minDuration: options.minDuration ?? DEFAULT_SPLASH_MIN_DURATION,
+        storageKey: JSON.stringify(`${this.app.namespace}:ui`),
+    });
 }
 
 export function svg(this: HTMLEvalScope, path: string): string {

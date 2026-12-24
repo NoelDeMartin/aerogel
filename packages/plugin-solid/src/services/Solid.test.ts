@@ -68,7 +68,7 @@ describe('Solid', () => {
 
         // Assert
         expect(profile).toEqual(fullProfile);
-        expect(fetchLoginUserProfile).toHaveBeenCalledWith(webId, expect.objectContaining({ fetch: authenticatedFetch })); // prettier-ignore
+        expect(fetchLoginUserProfile).toHaveBeenCalledWith(webId, expect.objectContaining({ fetch: authenticatedFetch })); // oxfmt-ignore
         expect(solid.staleProfiles).toEqual([]);
     });
 
@@ -248,9 +248,9 @@ describe('Solid', () => {
 
     it('infers required profile types', () => {
         expectTypeOf(() => solid.requireUserProfile(webId)).returns.resolves.toEqualTypeOf<CompleteSolidUserProfile>();
-        expectTypeOf(() => solid.requireUserProfile(webId, { shallow: false })).returns.resolves.toEqualTypeOf<CompleteSolidUserProfile>(); // prettier-ignore
-        expectTypeOf(() => solid.requireUserProfile(webId, { shallow: true })).returns.resolves.toEqualTypeOf<SolidUserProfile>(); // prettier-ignore
-        expectTypeOf(() => solid.requireUserProfile(webId, { shallow: Math.random() > 0.5 })).returns.resolves.toEqualTypeOf<SolidUserProfile>(); // prettier-ignore
+        expectTypeOf(() => solid.requireUserProfile(webId, { shallow: false })).returns.resolves.toEqualTypeOf<CompleteSolidUserProfile>(); // oxfmt-ignore
+        expectTypeOf(() => solid.requireUserProfile(webId, { shallow: true })).returns.resolves.toEqualTypeOf<SolidUserProfile>(); // oxfmt-ignore
+        expectTypeOf(() => solid.requireUserProfile(webId, { shallow: Math.random() > 0.5 })).returns.resolves.toEqualTypeOf<SolidUserProfile>(); // oxfmt-ignore
     });
 
     it('creates missing public type indexes', async () => {
@@ -300,8 +300,8 @@ describe('Solid', () => {
     it.each(['public', 'private'] as const)('finds registered containers in %s type indexes', async (registration) => {
         // Arrange
         const { publicTypeIndex, privateTypeIndex, publicContainer, privateContainer } = setupRegisteredModels();
-        const publicFindContainers = vi.spyOn(publicTypeIndex, 'findContainers').mockResolvedValue([publicContainer]); // prettier-ignore
-        const privateFindContainers = vi.spyOn(privateTypeIndex, 'findContainers').mockResolvedValue([privateContainer]); // prettier-ignore
+        const publicFindContainers = vi.spyOn(publicTypeIndex, 'findContainers').mockResolvedValue([publicContainer]); // oxfmt-ignore
+        const privateFindContainers = vi.spyOn(privateTypeIndex, 'findContainers').mockResolvedValue([privateContainer]); // oxfmt-ignore
 
         // Act
         const containers = await solid.findRegisteredContainers(Container, {
@@ -384,7 +384,7 @@ describe('Solid', () => {
 
         // Assert
         expect(solid.preferredAuthenticator).toBe('inrupt');
-        expect(login).toHaveBeenCalledWith('https://alice.example', expect.objectContaining({ onError: expect.any(Function) })); // prettier-ignore
+        expect(login).toHaveBeenCalledWith('https://alice.example', expect.objectContaining({ onError: expect.any(Function) })); // oxfmt-ignore
     });
 
     it('does not auto-log in on boot when loginWith query parameter is absent or empty', async () => {

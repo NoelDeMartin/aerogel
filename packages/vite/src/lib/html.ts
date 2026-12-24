@@ -19,17 +19,10 @@ export function renderHTML(html: string, filename: string, app: AppInfo): string
     const matches = stringMatchAll<2>(html, /{{(.*?)}}/g);
     const directory = dirname(filename);
     const readFile = (path: string) => readFileSync(resolve(directory, path)).toString();
+    const renderFile = (path: string) => renderHTML(readFile(path), resolve(directory, path), app);
 
     for (const match of matches) {
-        html = html.replace(
-            match[0],
-            toString(
-                evalScript(match[1], {
-                    app,
-                    readFile,
-                }),
-            ),
-        );
+        html = html.replace(match[0], () => toString(evalScript(match[1], { app, readFile, renderFile })));
     }
 
     return html;

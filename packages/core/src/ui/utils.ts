@@ -1,3 +1,37 @@
+import { after } from '@noeldemartin/utils';
+
+const MAX_SPLASH_HIDING_DURATION = 2000;
+
+function isFiniteAnimation(animation: Animation): boolean {
+    return animation.effect?.getTiming().iterations !== Infinity;
+}
+
+async function waitForSplashMinDuration(splash: HTMLElement): Promise<void> {
+    const remainingTime = Number(splash.dataset.minDuration) - (Date.now() - Number(splash.dataset.shownAt));
+
+    if (!(remainingTime > 0)) {
+        return;
+    }
+
+    await after({ ms: remainingTime });
+}
+
+async function waitForTransitions(element: HTMLElement): Promise<void> {
+    if (!element.getAnimations) {
+        return;
+    }
+
+    await Promise.race([
+        Promise.allSettled(
+            element
+                .getAnimations({ subtree: true })
+                .filter(isFiniteAnimation)
+                .map((animation) => animation.finished),
+        ),
+        after({ ms: MAX_SPLASH_HIDING_DURATION }),
+    ]);
+}
+
 export const MOBILE_BREAKPOINT = 768;
 
 export const Layouts = {
@@ -59,4 +93,20 @@ export function setThemeColor(color: string): void {
     // Override every variant (including media-specific ones), since the user may have
     // chosen a color scheme that doesn't match the system preference.
     metas.forEach((meta) => meta.setAttribute('content', color));
+}
+
+export async function hideSplash(splash: HTMLElement): Promise<void> {
+    if (!splash.classList.contains('splash-visible')) {
+        splash.remove();
+
+        return;
+    }
+
+    await waitForSplashMinDuration(splash);
+
+    splash.classList.add('splash-hiding');
+
+    await waitForTransitions(splash);
+
+    splash.remove();
 }
