@@ -22,7 +22,6 @@ import {
     getProviderError,
     isReturningFromProvider,
 } from '@aerogel/plugin-solid/auth/session/redirect';
-import { clearResumeAttempt, markResumeAttempt, shouldResumeLogin } from '@aerogel/plugin-solid/auth/session/resume';
 import type { SolidDisconnectedReason, SolidSessionError, SolidSessionState } from '@aerogel/plugin-solid/auth/state';
 import ProfileEditModal from '@aerogel/plugin-solid/components/ProfileEditModal.vue';
 import { ContainerAlreadyInUse } from '@aerogel/plugin-solid/errors';
@@ -34,6 +33,7 @@ import { SolidDocumentPermissions, fetchLoginUserProfile } from '@noeldemartin/s
 import type { CompleteSolidUserProfile, Fetch, SolidStore, SolidUserProfile } from '@noeldemartin/solid-utils';
 import {
     DAY_MILLISECONDS,
+    PromisedValue,
     WEEK_MILLISECONDS,
     after,
     arrayFilter,
@@ -75,6 +75,7 @@ import type {
     SolidEngineConfig,
     TypeIndexRegistration,
 } from 'soukai-bis';
+import { toRaw } from 'vue';
 
 import Service, { DEFAULT_STATE } from './Solid.state';
 
@@ -98,7 +99,6 @@ export type LoginOptions = NullablePartial<{
     tokenType?: 'DPoP' | 'Bearer';
     askForCredentials?: boolean;
     redirectUrl?: string;
-    preserveRedirectRoute?: boolean;
     extra?: Record<string, unknown>;
 }>;
 
@@ -150,6 +150,7 @@ export interface FindRegisteredContainersOptions<
 export class SolidService extends Service {
     public rateLimitsRetries: SolidEngineConfig['rateLimitsRetries'];
     public rateLimitsMaxDelays: SolidEngineConfig['rateLimitsMaxDelays'];
+    public readonly sessionRestored = new PromisedValue<void>();
 
     private _engine?: SolidEngine;
     private listenedAuthenticators = new WeakSet<Authenticator>();
@@ -355,7 +356,15 @@ export class SolidService extends Service {
 
     public async reconnect(options: ReconnectOptions = {}): Promise<void> {
         if (this.reconnectingPromise) {
-            return this.reconnectingPromise;
+            const isStartupRestore = !this.sessionRestored.isResolved();
+
+            await this.reconnectingPromise;
+
+            if (options.force && isStartupRestore && this.disconnectedReason === 'session-expired') {
+                await this.reconnect(options);
+            }
+
+            return;
         }
 
         const { force, ...loginOptions } = options;
@@ -372,6 +381,10 @@ export class SolidService extends Service {
     }
 
     public async logout(force: boolean = false): Promise<void> {
+        if (this.loginOngoing) {
+            throw new Error('Cannot log out while authentication is in progress');
+        }
+
         const [confirmLogout, options] = await this.confirmLogout(force);
 
         if (!confirmLogout || (!this.isLoggedIn() && !this.previousSession && !this.pendingLogin)) {
@@ -385,7 +398,6 @@ export class SolidService extends Service {
             const authenticator = this.resolveAuthenticatorForLogout();
 
             this.lastIdentity = null;
-            clearResumeAttempt();
             discardRedirectRoute();
 
             this.setState({
@@ -572,7 +584,6 @@ export class SolidService extends Service {
                 break;
 
             case 'connected':
-                clearResumeAttempt();
                 this.setState({
                     status: 'connected',
                     disconnectedReason: null,
@@ -636,6 +647,20 @@ export class SolidService extends Service {
     }
 
     protected override async boot(): Promise<void> {
+        try {
+            await this.bootSession();
+        } catch (error) {
+            this.sessionRestored.resolve();
+
+            throw error;
+        }
+
+        if (this.status === 'loggedOut' && !this.previousSession && !this.authFailed()) {
+            await this.startupAutoLogin();
+        }
+    }
+
+    protected async bootSession(): Promise<void> {
         await Errors.booted;
 
         if (hasLocationQueryParameter('authenticator')) {
@@ -657,11 +682,15 @@ export class SolidService extends Service {
         this.prepareEngines();
         this.watchContainerFiles();
 
+        if (this.canRestoreSessionInBackground()) {
+            this.restoreSessionInBackground();
+
+            return;
+        }
+
         await this.restoreSession();
 
-        if (this.status === 'loggedOut' && !this.previousSession && !this.authFailed()) {
-            await this.startupAutoLogin();
-        }
+        this.sessionRestored.resolve();
     }
 
     protected async findTypeIndexesForRegistration(
@@ -736,7 +765,7 @@ export class SolidService extends Service {
                 },
             });
 
-            rememberRedirectRoute(undefined, { overwrite: !options.preserveRedirectRoute });
+            rememberRedirectRoute(undefined, { overwrite: true });
 
             await Events.emit('auth:before-login');
 
@@ -841,6 +870,30 @@ export class SolidService extends Service {
         }
     }
 
+    private canRestoreSessionInBackground(): boolean {
+        if (!this.previousSession || this.pendingLogin || isReturningFromProvider(globalThis.location.href)) {
+            return false;
+        }
+
+        if (!App.plugin('@aerogel/local-first') || !this.isOnline() || !this.reconnectOnStartup()) {
+            return false;
+        }
+
+        return !this.getListeningAuthenticator(this.previousSession.authenticator).capabilities.silentRestoreLeavesPage;
+    }
+
+    private restoreSessionInBackground(): void {
+        this.setState({ loginOngoing: true });
+
+        this.reconnectingPromise = App.ready
+            .then(() => this.withLoginOngoing(() => this.restoreSession()))
+            .catch((error) => void App.mounted.then(() => Errors.report(error)))
+            .finally(() => {
+                this.reconnectingPromise = null;
+                this.sessionRestored.resolve();
+            });
+    }
+
     private async restoreSession(
         options: { force?: boolean; loginOptions?: Omit<ReconnectOptions, 'force'> } = {},
     ): Promise<void> {
@@ -857,7 +910,6 @@ export class SolidService extends Service {
             const { kind, loginUrl } = this.pendingLogin;
 
             this.setState({ pendingLogin: null });
-            markResumeAttempt();
             discardRedirectRoute();
             await this.handleRestoreOutcome(kind === 'restore' ? { kind: 'none' } : { kind: 'unanswered', loginUrl });
 
@@ -895,7 +947,7 @@ export class SolidService extends Service {
         }
 
         if (!hasStoredSession) {
-            await this.handleRestoreOutcome({ kind: 'none' }, { force, loginOptions });
+            await this.handleRestoreOutcome({ kind: 'expired' }, { force, loginOptions });
 
             return;
         }
@@ -933,7 +985,7 @@ export class SolidService extends Service {
         }
 
         if (!identity) {
-            await this.handleRestoreOutcome({ kind: 'none' }, { force, loginOptions });
+            await this.handleRestoreOutcome({ kind: 'expired' }, { force, loginOptions });
 
             return;
         }
@@ -993,7 +1045,8 @@ export class SolidService extends Service {
             const expectedWebId = this.previousSession.profile.webId;
 
             await authenticator.logout();
-            markResumeAttempt();
+
+            discardRedirectRoute();
 
             this.disconnectOrLogOut('account-mismatch', null);
 
@@ -1011,6 +1064,8 @@ export class SolidService extends Service {
             user = await this.requireUserProfile(identity.webId, { fetch: identity.fetch });
         } catch (error) {
             const refused = isRefusedByPod(error);
+
+            discardRedirectRoute();
 
             this.lastIdentity = refused ? null : { authenticator, identity, loginUrl };
             this.disconnectOrLogOut(refused ? 'login-required' : 'pod-unreachable', { kind: 'failed', error });
@@ -1051,20 +1106,18 @@ export class SolidService extends Service {
     ): Promise<void> {
         switch (outcome.kind) {
             case 'expired':
-            case 'none':
-                this.disconnectOrLogOut('login-required', null);
-                await this.resumeLogin(options);
+                this.disconnectOrLogOut('session-expired', null);
+                options.force && (await this.loginAgain(options.loginOptions));
                 break;
 
+            case 'none':
             case 'cancelled':
                 discardRedirectRoute();
-                this.previousSession && markResumeAttempt();
                 this.disconnectOrLogOut('login-required', null);
                 break;
 
             case 'provider-error':
                 discardRedirectRoute();
-                this.previousSession && markResumeAttempt();
                 this.disconnectOrLogOut('provider-unreachable', { kind: 'failed', error: outcome.error });
                 break;
 
@@ -1074,28 +1127,17 @@ export class SolidService extends Service {
         }
     }
 
-    private async resumeLogin(
-        options: { force?: boolean; loginOptions?: Omit<ReconnectOptions, 'force'> } = {},
-    ): Promise<void> {
+    private async loginAgain(loginOptions: Omit<ReconnectOptions, 'force'> = {}): Promise<void> {
         if (!this.previousSession) {
             return;
         }
 
-        if (!options.force && (!shouldResumeLogin(this.isOnline()) || !this.reconnectOnStartup())) {
-            return;
-        }
-
-        markResumeAttempt();
-
-        if (options.force) {
-            this.setState({ loginOngoing: false });
-        }
+        this.setState({ loginOngoing: false });
 
         await this.login(this.previousSession.loginUrl, {
             authenticator: this.previousSession.authenticator,
-            ...options.loginOptions,
-            loading: options.loginOptions?.loading ?? false,
-            preserveRedirectRoute: !options.force,
+            ...loginOptions,
+            loading: loginOptions.loading ?? false,
         });
     }
 
@@ -1121,11 +1163,11 @@ export class SolidService extends Service {
 
             authenticator.addListener({
                 onSessionEnded: () => {
-                    if (this.session?.authenticator !== authenticator) {
+                    if (toRaw(this.session?.authenticator) !== authenticator) {
                         return;
                     }
 
-                    this.disconnectOrLogOut('login-required', null);
+                    this.disconnectOrLogOut('session-expired', null);
                 },
                 onAuthenticatedFetchReady: (fetch) => Events.emit('auth:fetch-ready', fetch),
             });

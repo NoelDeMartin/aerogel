@@ -7,6 +7,7 @@ export type SolidDisconnectedReason =
     | 'pod-unreachable'
     | 'provider-unreachable'
     | 'account-mismatch'
+    | 'session-expired'
     | 'login-required';
 
 export type SolidSessionError = { kind: 'unanswered'; loginUrl?: string } | { kind: 'failed'; error: ErrorSource };

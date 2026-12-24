@@ -85,7 +85,7 @@ export class FakeSolidService extends SolidService {
     }
 
     protected override async boot(): Promise<void> {
-        // Previous sessions are not restored.
+        this.sessionRestored.resolve();
     }
 
     protected override async attemptLogin(): Promise<boolean> {

@@ -251,6 +251,8 @@ export class LocalFirstService extends Service {
     }
 
     protected async onApplicationMounted(): Promise<void> {
+        await Solid.sessionRestored;
+
         if (this.setupOngoing) {
             Sync.session && (await silenced(Sync.session.resumeSetup()));
 

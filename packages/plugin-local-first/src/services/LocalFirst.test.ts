@@ -10,6 +10,7 @@ import {
 import type { InvadedLocalFirst } from '@aerogel/plugin-local-first/services/testing/helpers';
 import Post from '@aerogel/plugin-local-first/testing/stubs/models/Post';
 import PostsCollection from '@aerogel/plugin-local-first/testing/stubs/models/PostsCollection';
+import { Solid } from '@aerogel/plugin-solid';
 import { useModels } from '@aerogel/reactivity';
 import { SolidDocument } from '@noeldemartin/solid-utils';
 import { Sync, SyncStatuses, isResourceConflict, requireEngine, tracksLocalChanges } from 'soukai-bis';
@@ -250,6 +251,28 @@ describe('LocalFirst', () => {
         await localFirst.sync();
 
         // Assert
+        expect(onRun).toHaveBeenCalledOnce();
+    });
+
+    it('synchronizes on startup when the session is restored after mounting', async () => {
+        // Arrange
+        const onRun = vi.fn();
+
+        fakeSync({ onRun });
+        vi.stubGlobal('location', new URL('https://app.example'));
+
+        // Act
+        const startup = localFirst.onApplicationMounted();
+
+        await connect(localFirst);
+
+        const ranBeforeRestored = onRun.mock.calls.length;
+
+        Solid.sessionRestored.resolve();
+        await startup;
+
+        // Assert
+        expect(ranBeforeRestored).toBe(0);
         expect(onRun).toHaveBeenCalledOnce();
     });
 

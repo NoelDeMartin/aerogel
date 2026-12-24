@@ -1,3 +1,4 @@
+import { App } from '@aerogel/core';
 import { bindingNotFound } from '@aerogel/plugin-routing/utils/routes';
 import { findTrackedModel, getTrackedModels, loadTrackedModels } from '@aerogel/reactivity';
 import { arrayFrom, isInstanceOf, silenced, stringToCamelCase } from '@noeldemartin/utils';
@@ -94,6 +95,8 @@ export async function resolveModelBinding<T extends Model>({
     }
 
     if (url && !isLocalUrl(url)) {
+        await App.service('$solid')?.sessionRestored;
+
         const remoteModel = await silenced(remote(modelClass).find(url));
 
         if (remoteModel) {

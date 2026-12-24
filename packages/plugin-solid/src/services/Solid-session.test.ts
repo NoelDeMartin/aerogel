@@ -1,7 +1,7 @@
-import { Errors, Events, pullRedirectRoute, rememberRedirectRoute } from '@aerogel/core';
+import { App, Errors, Events, pullRedirectRoute, rememberRedirectRoute } from '@aerogel/core';
 import { registerAuthenticator, registerAuthenticators } from '@aerogel/plugin-solid/auth';
 import FakeAuthenticator from '@aerogel/plugin-solid/auth/authenticators/FakeAuthenticator';
-import { clearResumeAttempt } from '@aerogel/plugin-solid/auth/session/resume';
+import type { FakeAuthenticatorOptions } from '@aerogel/plugin-solid/auth/authenticators/FakeAuthenticator';
 import {
     fullProfile,
     otherWebId,
@@ -14,6 +14,7 @@ import {
     UnsuccessfulNetworkRequest,
     fetchLoginUserProfile,
 } from '@noeldemartin/solid-utils';
+import { PromisedValue } from '@noeldemartin/utils';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { SolidService } from './Solid';
@@ -27,8 +28,6 @@ describe('Solid session', () => {
     let solid: SolidService;
 
     beforeEach(() => {
-        clearResumeAttempt();
-
         solid = new SolidService();
 
         history.replaceState(null, '', '/');
@@ -124,7 +123,7 @@ describe('Solid session', () => {
         expect(reloadedSolid.status).toBe('connected');
     });
 
-    it('preserves a deep-link redirect route through restore -> login_required -> resumeLogin', async () => {
+    it('preserves a deep-link redirect route when the provider answers that the session expired', async () => {
         // Arrange
         const dismissRedirect = vi.fn();
         const login = vi.fn().mockResolvedValue(undefined);
@@ -155,9 +154,10 @@ describe('Solid session', () => {
         // Act
         await solid.launch();
 
-        // Assert - resumeLogin did not overwrite the originally remembered deep link with `/`
+        // Assert
         expect(dismissRedirect).toHaveBeenCalledOnce();
-        expect(login).toHaveBeenCalledOnce();
+        expect(login).not.toHaveBeenCalled();
+        expect(solid.disconnectedReason).toBe('session-expired');
         expect(pullRedirectRoute()).toEqual({
             path: '/posts/42',
             query: { tab: 'details' },
@@ -303,56 +303,7 @@ describe('Solid session', () => {
         expect(solid.status).toBe('connected');
     });
 
-    it('auto-resumes an expired session once per tab', async () => {
-        // Arrange
-        const dismissRedirect = vi.fn();
-        const login = vi.fn().mockResolvedValue(undefined);
-        const authenticator = new FakeAuthenticator({ dismissRedirect, login });
-
-        authenticator.name = 'default';
-        registerAuthenticator('default', authenticator);
-        vi.mocked(fetchLoginUserProfile).mockResolvedValue(shallowProfile);
-
-        solid.setState({
-            previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'default' },
-            pendingLogin: { authenticator: 'default', loginUrl: webId, kind: 'restore' },
-        });
-        history.replaceState(null, '', '/?state=abc&error=login_required');
-        Errors.booted.resolve();
-
-        // Act
-        await solid.launch();
-
-        // Assert
-        expect(dismissRedirect).toHaveBeenCalledOnce();
-        expect(login).toHaveBeenCalledOnce();
-
-        // Arrange - Second expired return
-        const secondSolid = new SolidService();
-
-        secondSolid.clearPersistedState();
-        login.mockClear();
-        history.replaceState(null, '', '/?state=def&error=login_required');
-
-        secondSolid.setState({
-            previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'default' },
-            pendingLogin: { authenticator: 'default', loginUrl: webId, kind: 'restore' },
-        });
-
-        // Act - Second expired return
-        await secondSolid.launch();
-
-        // Assert - Second expired return
-        expect(login).not.toHaveBeenCalled();
-        expect(secondSolid.sessionState).toEqual({
-            status: 'disconnected',
-            reason: 'login-required',
-            user: fullProfile,
-            error: null,
-        });
-    });
-
-    it('handles cancelled login return as disconnected / login-required without resuming', async () => {
+    it('handles cancelled login return as disconnected / login-required', async () => {
         // Arrange
         const dismissRedirect = vi.fn();
         const login = vi.fn();
@@ -460,8 +411,8 @@ describe('Solid session', () => {
 
         // Assert
         expect(restore).not.toHaveBeenCalled();
-        expect(login).toHaveBeenCalledOnce();
-        expect(solid.disconnectedReason).toBe('login-required');
+        expect(login).not.toHaveBeenCalled();
+        expect(solid.disconnectedReason).toBe('session-expired');
     });
 
     it('strips OIDC query parameters from the URL on error redirects even when dismissRedirect is a no-op', async () => {
@@ -625,6 +576,187 @@ describe('Solid session', () => {
         expect(solid2.disconnectedReason).toBe('login-required');
     });
 
+    it('restores the session in the background without waiting for local-first apps to mount', async () => {
+        // Arrange
+        const identity = new PromisedValue<{ webId: string; fetch: typeof fetch }>();
+        const restore = vi.fn(() => identity);
+        const login = vi.fn();
+        const ready = mockLocalFirstApp();
+
+        setupPreviousSession({ restore, login, storedSession: true });
+
+        // Act - Boot
+        await solid.launch();
+
+        // Assert - Boot
+        expect(restore).not.toHaveBeenCalled();
+        expect(solid.loginOngoing).toBe(true);
+        expect(solid.user).toEqual(fullProfile);
+
+        // Act - Ready
+        ready.resolve();
+
+        const reconnected = solid.reconnect({ force: true });
+
+        // Assert - Ready
+        expect(App.isMounted()).toBe(false);
+        await vi.waitFor(() => expect(restore).toHaveBeenCalledOnce());
+        expect(solid.isLoggedIn()).toBe(false);
+
+        // Act - Restore
+        identity.resolve({ webId, fetch: vi.fn() });
+        await Promise.all([reconnected, solid.sessionRestored]);
+
+        // Assert - Restore
+        expect(solid.status).toBe('connected');
+        expect(solid.loginOngoing).toBe(false);
+        expect(restore).toHaveBeenCalledOnce();
+        expect(login).not.toHaveBeenCalled();
+    });
+
+    it('waits for users to reconnect when the session has expired', async () => {
+        // Arrange
+        const login = vi.fn().mockResolvedValue(undefined);
+
+        mockLocalFirstApp().resolve();
+        setupPreviousSession({ restore: async () => null, login, storedSession: true });
+
+        // Act - Boot
+        await solid.launch();
+        await solid.sessionRestored;
+
+        // Assert - Boot
+        expect(login).not.toHaveBeenCalled();
+        expect(solid.loginOngoing).toBe(false);
+        expect(solid.sessionState).toEqual({
+            status: 'disconnected',
+            reason: 'session-expired',
+            user: fullProfile,
+            error: null,
+        });
+
+        // Act - Reconnect
+        await solid.reconnect();
+
+        // Assert - Reconnect
+        expect(login).toHaveBeenCalledOnce();
+    });
+
+    it('logs in once when users reconnect during a startup restore that expires', async () => {
+        // Arrange
+        const identity = new PromisedValue<null>();
+        const login = vi.fn().mockResolvedValue(undefined);
+
+        mockLocalFirstApp().resolve();
+        setupPreviousSession({ restore: () => identity, login, storedSession: true });
+
+        await solid.launch();
+
+        // Act
+        const reconnections = [solid.reconnect({ force: true }), solid.reconnect({ force: true }), solid.reconnect()];
+
+        identity.resolve(null);
+        await Promise.all(reconnections);
+
+        // Assert
+        expect(login).toHaveBeenCalledOnce();
+    });
+
+    it('forgets redirect routes when the profile cannot be loaded', async () => {
+        // Arrange
+        const authenticator = setupPreviousSession({
+            handleRedirect: async () => ({ webId, fetch: vi.fn() }),
+            restore: async () => ({ webId, fetch: vi.fn() }),
+            storedSession: true,
+        });
+
+        rememberRedirectRoute({ path: '/posts/old' });
+        history.replaceState(null, '', '/?state=abc&code=123');
+        vi.mocked(fetchLoginUserProfile).mockRejectedValueOnce(new NetworkRequestFailed(webId));
+
+        // Act - Return from provider
+        await solid.launch();
+
+        // Assert - Return from provider
+        expect(solid.disconnectedReason).toBe('pod-unreachable');
+
+        // Arrange - Reload
+        const reloadedSolid = new SolidService();
+
+        registerAuthenticator('default', authenticator);
+        mockLocalFirstApp().resolve();
+        history.replaceState(null, '', '/posts/current');
+
+        // Act - Reload
+        await reloadedSolid.launch();
+        await reloadedSolid.sessionRestored;
+
+        // Assert - Reload
+        expect(reloadedSolid.status).toBe('connected');
+        expect(pullRedirectRoute()).toBeNull();
+    });
+
+    it('does not log out during a background restore', async () => {
+        // Arrange
+        const identity = new PromisedValue<{ webId: string; fetch: typeof fetch }>();
+
+        mockLocalFirstApp().resolve();
+        setupPreviousSession({ restore: () => identity, storedSession: true });
+        await solid.launch();
+
+        // Act
+        const loggingOut = solid.logout(true);
+
+        // Assert
+        await expect(loggingOut).rejects.toThrow();
+        expect(solid.wasLoggedIn()).toBe(true);
+
+        // Act - Restore
+        identity.resolve({ webId, fetch: vi.fn() });
+        await solid.sessionRestored;
+
+        // Assert - Restore
+        expect(solid.status).toBe('connected');
+    });
+
+    it('settles the session restoration when booting fails', async () => {
+        // Arrange
+        vi.spyOn(solid as unknown as { prepareEngines: () => void }, 'prepareEngines').mockImplementation(() => {
+            throw new Error('Failed preparing engines');
+        });
+        Errors.booted.resolve();
+
+        // Act
+        const booting = solid.launch();
+
+        // Assert
+        await expect(booting).rejects.toThrow();
+        expect(solid.sessionRestored.isResolved()).toBe(true);
+    });
+
+    it('disconnects when the session ends whilst connected', async () => {
+        // Arrange
+        const authenticator = setupPreviousSession({
+            restore: async () => ({ webId, fetch: vi.fn() }),
+            storedSession: true,
+        });
+
+        await solid.launch();
+
+        expect(solid.status).toBe('connected');
+
+        // Act
+        await authenticator.triggerSessionEnded();
+
+        // Assert
+        expect(solid.sessionState).toEqual({
+            status: 'disconnected',
+            reason: 'session-expired',
+            user: fullProfile,
+            error: null,
+        });
+    });
+
     it('reports failed authentication only when disconnected or logged out with an error', () => {
         // Arrange
         const states = [
@@ -643,4 +775,26 @@ describe('Solid session', () => {
             expect(solid.authFailed(), status).toBe(failed);
         }
     });
+
+    function mockLocalFirstApp(): PromisedValue<void> {
+        const ready = new PromisedValue<void>();
+
+        vi.spyOn(App.requireInstance(), 'plugin').mockReturnValue({ install: vi.fn() });
+        vi.spyOn(App.requireInstance(), 'ready', 'get').mockReturnValue(ready);
+
+        return ready;
+    }
+
+    function setupPreviousSession(options: FakeAuthenticatorOptions): FakeAuthenticator {
+        const authenticator = new FakeAuthenticator(options);
+
+        authenticator.name = 'default';
+        registerAuthenticator('default', authenticator);
+        vi.mocked(fetchLoginUserProfile).mockResolvedValue(fullProfile);
+
+        solid.setState({ previousSession: { profile: fullProfile, loginUrl: webId, authenticator: 'default' } });
+        Errors.booted.resolve();
+
+        return authenticator;
+    }
 });

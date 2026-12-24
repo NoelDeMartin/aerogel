@@ -1,8 +1,10 @@
-import { App, Events, pullRedirectRoute, rememberRedirectRoute, static404RedirectKey } from '@aerogel/core';
+import { App, Errors, Events, pullRedirectRoute, rememberRedirectRoute, static404RedirectKey } from '@aerogel/core';
+import ExpiredAuthenticator from '@aerogel/plugin-routing/testing/stubs/ExpiredAuthenticator';
 import Book from '@aerogel/plugin-routing/testing/stubs/models/Book';
 import Chapter from '@aerogel/plugin-routing/testing/stubs/models/Chapter';
 import Post from '@aerogel/plugin-routing/testing/stubs/models/Post';
 import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
+import { SolidService, registerAuthenticator } from '@aerogel/plugin-solid';
 import { trackModels } from '@aerogel/reactivity';
 import { PromisedValue, Storage, noop } from '@noeldemartin/utils';
 import { InMemoryEngine, remote, setRemoteEngine } from 'soukai-bis';
@@ -242,6 +244,95 @@ describe('Router', () => {
         expect(router.currentRoute.value?.path).toBe('/posts/hello');
         expect(router.currentRoute.value?.query).toEqual({ tab: 'info' });
         expect(router.currentRoute.value?.hash).toBe('#top');
+    });
+
+    it.each([
+        { disconnectedReason: 'session-expired', path: '/posts/hello' },
+        { disconnectedReason: 'login-required', path: '/' },
+    ])(
+        'opens $path after leaving a deep link and failing with $disconnectedReason',
+        async ({ disconnectedReason, path }) => {
+            // Arrange
+            rememberRedirectRoute({ path: '/posts/hello' });
+            vi.spyOn(App.requireInstance(), 'service').mockReturnValue({
+                status: 'disconnected',
+                disconnectedReason,
+                booted: PromisedValue.from(Promise.resolve()),
+                authFailed: () => true,
+            } as never);
+            const router = createTestRouter('/posts/:post', {});
+
+            // Act
+            await router.push('/');
+
+            // Assert
+            expect(router.currentRoute.value?.path).toBe(path);
+        },
+    );
+
+    it('restores deep links when the session expires after mounting', async () => {
+        // Arrange
+        rememberRedirectRoute({ path: '/posts/hello' });
+        const solidStub = {
+            status: 'unknown',
+            disconnectedReason: null as string | null,
+            booted: PromisedValue.from(Promise.resolve()),
+            sessionRestored: new PromisedValue<void>(),
+            authFailed: () => solidStub.status === 'disconnected',
+        };
+        vi.spyOn(App.requireInstance(), 'service').mockReturnValue(solidStub as never);
+
+        const router = createTestRouter('/posts/:post', {});
+
+        // Act - Mount
+        await router.launch();
+        await router.push('/');
+
+        // Assert - Mount
+        expect(router.currentRoute.value?.path).toBe('/');
+
+        // Act - Expire
+        solidStub.status = 'disconnected';
+        solidStub.disconnectedReason = 'session-expired';
+        solidStub.sessionRestored.resolve();
+
+        // Assert - Expire
+        await vi.waitFor(() => expect(router.currentRoute.value?.path).toBe('/posts/hello'));
+        expect(pullRedirectRoute()).toBeNull();
+    });
+
+    it('opens remote deep links without local copies before mounting', async () => {
+        // Arrange
+        setRemoteEngine(new InMemoryEngine() as unknown as SolidEngine);
+
+        const remotePost = await remote(Post).create({ url: 'https://bob.example/posts/hello#it' });
+        const solid = new SolidService();
+        const router = createTestRouter('/posts/:post', { post: Post });
+
+        vi.spyOn(solid as unknown as { prepareEngines: () => void }, 'prepareEngines').mockImplementation(noop);
+        vi.spyOn(App.requireInstance(), 'plugin').mockReturnValue({ install: noop });
+        vi.spyOn(App.requireInstance(), 'service').mockReturnValue(solid as never);
+        vi.stubGlobal('location', new URL('https://app.example'));
+        vi.stubGlobal('navigator', { onLine: true });
+        registerAuthenticator('default', new ExpiredAuthenticator());
+        solid.setState({
+            previousSession: {
+                profile: { webId: 'https://alice.example/#me' } as never,
+                loginUrl: 'https://alice.example',
+                authenticator: 'default',
+            },
+        });
+        Errors.booted.resolve();
+
+        // Act
+        await solid.launch();
+        await router.launch();
+        await router.push({ path: '/posts/hello', query: { url: remotePost.requireUrl() } });
+
+        // Assert
+        expect(App.isMounted()).toBe(false);
+        expect(solid.disconnectedReason).toBe('session-expired');
+        expect((router.currentRoute.value?.params?.post as Post | undefined)?.url).toEqual(remotePost.url);
     });
 
     it('overwrites stale redirect route when reconnecting from another page', async () => {

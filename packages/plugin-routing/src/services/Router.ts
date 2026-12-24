@@ -97,7 +97,7 @@ export class RouterService extends Service {
         const solid = App.service('$solid');
 
         if (solid) {
-            void silenced(solid.booted.then(() => this.restoreRedirectRoute()));
+            void silenced(Promise.all([solid.booted, solid.sessionRestored]).then(() => this.restoreRedirectRoute()));
         }
 
         Events.on('auth:login', () => this.restoreRedirectRoute());
@@ -173,7 +173,11 @@ export class RouterService extends Service {
     protected consumeRedirectRoute(): RedirectRoute | null {
         const solid = App.service('$solid');
 
-        if (solid && (solid.authFailed() || solid.status === 'unknown' || solid.status === 'connecting')) {
+        if (solid && (solid.status === 'unknown' || solid.status === 'connecting')) {
+            return null;
+        }
+
+        if (solid?.authFailed() && solid.disconnectedReason !== 'session-expired') {
             return null;
         }
 

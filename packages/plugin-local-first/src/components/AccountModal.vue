@@ -23,7 +23,7 @@
                 </div>
             </div>
             <div v-else-if="$solid.loginOngoing" class="mt-4 flex items-center gap-2">
-                <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-green-500" />
+                <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-yellow-500" />
                 <Markdown lang-key="localFirst.info.reconnecting" lang-default="Reconnecting..." />
             </div>
             <div v-else-if="disconnectedNotice" class="mt-4 flex items-center gap-2">
@@ -230,6 +230,15 @@ const disconnectedNotice = computed((): { message: string; severity: 'warning' |
                           'localFirst.info.accountMismatchManualLogout',
                           'Another account signed in at your identity provider. Log out at your identity provider first, then reconnect.',
                       ),
+            };
+
+        case 'session-expired':
+            return {
+                severity: 'error',
+                message: translateWithDefault(
+                    'localFirst.info.sessionExpired',
+                    'Your session has expired. Reconnect to continue synchronizing your data.',
+                ),
             };
 
         case 'started-offline':

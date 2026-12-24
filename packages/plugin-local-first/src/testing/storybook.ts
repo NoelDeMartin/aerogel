@@ -6,6 +6,12 @@ import { SyncSetupStatuses, SyncStatuses } from 'soukai-bis';
 import type { SyncSetupPhase, SyncSetupStatus, SyncStatus } from 'soukai-bis';
 import { watch } from 'vue';
 
+const disconnectedReasons = {
+    disconnected: 'login-required',
+    expired: 'session-expired',
+    error: 'provider-unreachable',
+} as const;
+
 function getSetupPhase(ready: boolean, ongoing: boolean): SyncSetupPhase | null {
     if (ready) {
         return ongoing ? 'migrated' : 'completed';
@@ -14,7 +20,7 @@ function getSetupPhase(ready: boolean, ongoing: boolean): SyncSetupPhase | null 
     return ongoing ? 'started' : null;
 }
 
-export const AccountSessions = ['logged-out', 'logged-in', 'disconnected', 'error'] as const;
+export const AccountSessions = ['logged-out', 'logged-in', 'disconnected', 'expired', 'error'] as const;
 
 export type AccountSession = (typeof AccountSessions)[number];
 
@@ -60,7 +66,7 @@ export const accountStoryArgTypes = {
         control: 'select',
         options: AccountSessions,
         description:
-            'Solid session: `disconnected` and `error` mean that there is a previous session, but it is not active.',
+            'Solid session: `disconnected`, `expired`, and `error` mean that there is a previous session, but it is not active.',
     },
     userName: { control: 'text' },
     loginOngoing: { control: 'boolean' },
@@ -104,7 +110,7 @@ export function useAccountState(args: Partial<AccountStoryArgs>): void {
             } else {
                 SolidFake.fakeState({
                     status: 'disconnected',
-                    reason: session === 'error' ? 'provider-unreachable' : 'login-required',
+                    reason: disconnectedReasons[session],
                     user: profile,
                     error:
                         session === 'error'

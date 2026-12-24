@@ -1,11 +1,13 @@
+import { App } from '@aerogel/core';
 import Book from '@aerogel/plugin-routing/testing/stubs/models/Book';
 import Chapter from '@aerogel/plugin-routing/testing/stubs/models/Chapter';
 import Post from '@aerogel/plugin-routing/testing/stubs/models/Post';
 import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
 import { getTrackedModels, loadTrackedModels, trackModels } from '@aerogel/reactivity';
+import { PromisedValue, after } from '@noeldemartin/utils';
 import { InMemoryEngine, remote, setRemoteEngine } from 'soukai-bis';
 import type { SolidEngine } from 'soukai-bis';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import type { RouteLocationNormalized } from 'vue-router';
 
 import { resolveModelBinding } from './soukai';
@@ -96,6 +98,43 @@ describe('Model bindings', () => {
         // Assert
         expect(binding.url).toEqual(remotePost.url);
         expect(getTrackedModels(Post).map((model) => model.url)).toEqual([post.url]);
+    });
+
+    it('waits for the session to be restored before fetching remote models', async () => {
+        // Arrange
+        const sessionRestored = new PromisedValue<void>();
+        const engine = new InMemoryEngine();
+        const readDocument = vi.spyOn(engine, 'readDocument');
+
+        vi.spyOn(App.requireInstance(), 'service').mockReturnValue({ sessionRestored } as never);
+        setRemoteEngine(engine as unknown as SolidEngine);
+
+        const remotePost = await remote(Post).create({ url: 'https://bob.example/posts/hello#it' });
+
+        trackModels(Post);
+        readDocument.mockClear();
+
+        // Act - Resolve
+        const resolving = resolveModelBinding({
+            modelClass: Post,
+            bindingName: 'post',
+            slug: 'hello',
+            route: routeWithUrl(remotePost.requireUrl()),
+        });
+
+        await after({ ms: 50 });
+
+        // Assert - Resolve
+        expect(readDocument).not.toHaveBeenCalled();
+
+        // Act - Restore session
+        sessionRestored.resolve();
+
+        const binding = await resolving;
+
+        // Assert - Restore session
+        expect(readDocument).toHaveBeenCalled();
+        expect(binding.url).toEqual(remotePost.url);
     });
 
     it('does not fall back to slugs for unreachable remote urls', async () => {

@@ -8,8 +8,9 @@
         >
             <SolidAvatar class="size-full" />
             <div
-                v-if="accountStatus.loading"
-                class="absolute -inset-1 animate-spin rounded-full border-2 border-[currentColor_transparent] text-green-500"
+                v-if="accountStatus.spinnerClasses"
+                class="absolute -inset-1 animate-spin rounded-full border-2 border-[currentColor_transparent]"
+                :class="accountStatus.spinnerClasses"
             />
             <span class="sr-only">{{ $td('account.open', 'Open account') }}</span>
         </button>
@@ -34,15 +35,23 @@ import AccountModal from './AccountModal.vue';
 interface AccountStatus {
     classes: string;
     message: string;
-    loading?: boolean;
+    spinnerClasses?: string;
 }
 
 const accountStatus = computed((): AccountStatus => {
-    if (LocalFirst.syncing || Solid.loginOngoing) {
+    if (LocalFirst.syncing) {
         return {
-            loading: true,
+            spinnerClasses: 'text-green-500',
             classes: 'bg-green-500 sr-only',
             message: getAccountStatusMessage() ?? '',
+        };
+    }
+
+    if (Solid.loginOngoing) {
+        return {
+            spinnerClasses: 'text-yellow-500',
+            classes: 'bg-yellow-500 sr-only',
+            message: translateWithDefault('localFirst.info.reconnecting', 'Reconnecting...'),
         };
     }
 
@@ -53,6 +62,13 @@ const accountStatus = computed((): AccountStatus => {
                 'account.accountMismatch',
                 'Another account signed in at your identity provider.',
             ),
+        };
+    }
+
+    if (Solid.disconnectedReason === 'session-expired') {
+        return {
+            classes: 'bg-red-500',
+            message: translateWithDefault('account.sessionExpired', 'Your session has expired.'),
         };
     }
 

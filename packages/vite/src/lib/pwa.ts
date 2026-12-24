@@ -10,6 +10,7 @@ export function buildPWAPlugin(options: Options, app: AppInfo, manifest: Partial
 
     return VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: 'script-defer',
         devOptions: { enabled: options.pwa?.development ?? false },
         includeAssets: options.pwa?.includeAssets,
         manifest,

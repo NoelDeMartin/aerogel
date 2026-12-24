@@ -2,7 +2,6 @@ import { App, Cache, Errors, Events, UI, appNamespace } from '@aerogel/core';
 import { registerAuthenticator, registerAuthenticators } from '@aerogel/plugin-solid/auth';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
 import FakeAuthenticator from '@aerogel/plugin-solid/auth/authenticators/FakeAuthenticator';
-import { clearResumeAttempt } from '@aerogel/plugin-solid/auth/session/resume';
 import { fullProfile, shallowProfile, webId } from '@aerogel/plugin-solid/services/testing/fixtures/profiles';
 import { SolidDocumentPermissions, fetchLoginUserProfile } from '@noeldemartin/solid-utils';
 import type { CompleteSolidUserProfile, SolidUserProfile } from '@noeldemartin/solid-utils';
@@ -22,8 +21,6 @@ describe('Solid', () => {
     let solid: SolidService;
 
     beforeEach(() => {
-        clearResumeAttempt();
-
         solid = new SolidService();
 
         history.replaceState(null, '', '/');

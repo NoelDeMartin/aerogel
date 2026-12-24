@@ -13,6 +13,7 @@ const REJECTED_REFRESH_ERROR = /HTTP error! Status: 40[01]\b|details missing fro
 export default class UvdslSession extends SessionCore {
     private sessionDatabase: SessionIDB;
     private restoring?: Promise<void>;
+    private exposingRefreshErrors = false;
     private refreshAt?: number;
     private refreshFailed = false;
     private refreshTimeout?: ReturnType<typeof setTimeout>;
@@ -32,6 +33,10 @@ export default class UvdslSession extends SessionCore {
             () => document.visibilityState === 'visible' && this.refreshIfDue(),
         );
         window.addEventListener('online', () => this.refreshFailed && this.refresh());
+    }
+
+    public override get isActive(): boolean {
+        return this.exposingRefreshErrors || super.isActive;
     }
 
     public async hasStoredSession(): Promise<boolean> {
@@ -100,7 +105,7 @@ export default class UvdslSession extends SessionCore {
     protected override async setTokenDetails(...args: Parameters<SessionCore['setTokenDetails']>): Promise<void> {
         await super.setTokenDetails(...args);
 
-        if (!this.isActive) {
+        if (!super.isActive) {
             return;
         }
 
@@ -109,10 +114,22 @@ export default class UvdslSession extends SessionCore {
 
     private async restoreWithLock(): Promise<void> {
         if (!globalThis.navigator?.locks) {
-            return super.restore();
+            return this.restoreExposingRefreshErrors();
         }
 
-        await navigator.locks.request(`${appNamespace()}-solid-oidc-refresh`, () => super.restore());
+        await navigator.locks.request(`${appNamespace()}-solid-oidc-refresh`, () =>
+            this.restoreExposingRefreshErrors(),
+        );
+    }
+
+    private async restoreExposingRefreshErrors(): Promise<void> {
+        this.exposingRefreshErrors = !super.isActive;
+
+        try {
+            await super.restore();
+        } finally {
+            this.exposingRefreshErrors = false;
+        }
     }
 
     private scheduleRefresh(delayMs: number, afterFailure: boolean = false): void {

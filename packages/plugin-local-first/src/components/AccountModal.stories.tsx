@@ -63,6 +63,10 @@ export const Disconnected: Story = {
     args: { session: 'disconnected', syncStatus: SyncStatuses.Disconnected },
 };
 
+export const SessionExpired: Story = {
+    args: { session: 'expired', syncStatus: SyncStatuses.Disconnected },
+};
+
 export const ConnectionError: Story = {
     args: { session: 'error', syncStatus: SyncStatuses.Disconnected },
 };

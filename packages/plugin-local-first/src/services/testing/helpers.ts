@@ -24,6 +24,7 @@ const invadedMethods = [
     'deserializePersistedState',
     'login',
     'logout',
+    'onApplicationMounted',
     'resolveConflict',
     'serializePersistedState',
 ] as const;
