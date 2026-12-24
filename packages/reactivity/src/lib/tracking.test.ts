@@ -1,6 +1,7 @@
-import { computedModels } from '@aerogel/reactivity/composables/computedModels';
+import { useModels } from '@aerogel/reactivity/composables/useModels';
 import { config } from '@aerogel/reactivity/internals/config';
 import { getTrackedModelsData } from '@aerogel/reactivity/internals/tracking';
+import { reactiveModel } from '@aerogel/reactivity/lib/models';
 import {
     clearTrackedModels,
     findTrackedModel,
@@ -8,12 +9,14 @@ import {
     loadTrackedModels,
     loadTrackedSingletonModel,
     refreshTrackedModels,
+    resetReactiveState,
     trackModels,
 } from '@aerogel/reactivity/lib/tracking';
 import Book from '@aerogel/reactivity/testing/stubs/models/Book';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
 import { bootTestingSync } from '@aerogel/reactivity/testing/sync';
-import TestingComputedModelsCache from '@aerogel/reactivity/testing/TestingComputedModelsCache';
+import TestingReactivityCache from '@aerogel/reactivity/testing/TestingReactivityCache';
+import type { ModelConstructor } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 describe('Tracking helpers', () => {
@@ -295,11 +298,11 @@ describe('Tracking helpers', () => {
         // Arrange
         const alice = await User.create({ name: 'Alice', age: 23 });
 
-        await TestingComputedModelsCache.set('users', [{ '@model': alice.serialize() }]);
+        await TestingReactivityCache.set('users', [{ '@model': alice.serialize() }]);
         trackModels(User);
 
         // Act
-        const users = computedModels(User, () => getTrackedModels(User), { cacheKey: 'users' });
+        const { models: users } = useModels(User, { cacheKey: 'users' });
 
         await vi.waitFor(() => expect(users.value).toHaveLength(1));
 
@@ -312,5 +315,33 @@ describe('Tracking helpers', () => {
         expect(restoredAlice?.name).toEqual('Alice');
         expect(getTrackedModels(User)).toHaveLength(1);
         expect(getTrackedModels(User)[0]).toBe(restoredAlice);
+    });
+
+    it('Stops listening to models when the reactive state is reset', async () => {
+        // Arrange
+        const user = await User.create({ name: 'Alice', age: 23 });
+        const activeListeners = new Set<unknown>();
+        const originalOn = User.on.bind(User);
+
+        vi.spyOn(User as ModelConstructor, 'on').mockImplementation((event, listener) => {
+            const stop = originalOn(event, listener as Parameters<typeof originalOn>[1]);
+
+            activeListeners.add(stop);
+
+            return () => {
+                activeListeners.delete(stop);
+                stop();
+            };
+        });
+
+        reactiveModel(user);
+
+        expect(activeListeners.size).toBeGreaterThan(0);
+
+        // Act
+        resetReactiveState();
+
+        // Assert
+        expect(activeListeners.size).toBe(0);
     });
 });

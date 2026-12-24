@@ -8,20 +8,19 @@ import {
     isTrackedModel,
     isTrackedUrl,
 } from '@aerogel/reactivity/internals/locations';
-import { readModels, resetModelsReading, uniqueModels } from '@aerogel/reactivity/internals/reading';
+import { readModels, uniqueModels } from '@aerogel/reactivity/internals/reading';
 import { createDocumentsRefresher } from '@aerogel/reactivity/internals/refresh';
 import {
     RELATIONS_RESTORE_CONCURRENCY,
     copyLoadedRelations,
     inheritComputedValues,
 } from '@aerogel/reactivity/internals/relations';
-import { resetSyncSession } from '@aerogel/reactivity/internals/sync';
 import { createUrlsLoader } from '@aerogel/reactivity/internals/urls';
 import { Semaphore, deepEquals, silenced, throttle, urlRoute } from '@noeldemartin/utils';
 import { reactiveMap } from '@noeldemartin/utils/vue';
 import type { ReactiveMap } from '@noeldemartin/utils/vue';
 import { Sync, getSyncDeclaration } from 'soukai-bis';
-import type { Model, ModelConstructor, ModelInstanceEvent, ModelWithUrl } from 'soukai-bis';
+import type { Model, ModelConstructor, ModelWithUrl } from 'soukai-bis';
 import { computed, shallowRef, toRaw } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 
@@ -78,8 +77,6 @@ const updatedDocumentUrls = new Set<string>();
 let syncBoot: Promise<unknown> | null = null;
 let clearsCount = 0;
 const clearListeners = new Set<() => void>();
-
-const MODEL_CHANGE_EVENTS: ModelInstanceEvent[] = ['created', 'updated', 'deleted', 'modified', 'relation-loaded'];
 
 async function refreshUpdatedDocuments(documentUrls: string[]): Promise<void> {
     for (const { model, registration } of Sync.models) {
@@ -584,10 +581,6 @@ function isNewerModel(model: Model, otherModel: Model): boolean {
     return (model.updatedAt?.getTime() ?? 0) > (otherModel.updatedAt?.getTime() ?? 0);
 }
 
-export function listenToModelChanges(modelClass: ModelConstructor, listener: () => void): Array<() => void> {
-    return MODEL_CHANGE_EVENTS.map((event) => modelClass.on(event, listener));
-}
-
 export function getTrackedModelsMap(): Map<ModelConstructor, TrackedModelData> {
     return trackedModels;
 }
@@ -614,17 +607,15 @@ export function refreshModelsAfterSyncBoot(boot: Promise<void>): void {
     trackedModels.forEach((data) => void data.refreshRequested({ reset: true }));
 }
 
-export function clearTrackedModels(): void {
+export function notifyTrackedModelsCleared(): void {
     clearsCount++;
     clearListeners.forEach((listener) => listener());
 }
 
-export function resetReactiveState(): void {
+export function resetTrackedModels(): void {
     trackedModels = new Map();
     syncBoot = null;
     clearsCount++;
-
-    resetModelsReading();
 
     stopListeningSync?.();
     stopListeningSync = null;
@@ -632,7 +623,6 @@ export function resetReactiveState(): void {
     updatedDocumentsFlush = Promise.resolve();
 
     clearListeners.clear();
-    resetSyncSession();
 }
 
 export function getTrackedModelsData<T extends Model>(

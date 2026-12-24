@@ -67,7 +67,7 @@ export default function solid(options: Options = {}): Plugin {
             setupSoukai({ engine, namespace: appNamespace(), models: appModels });
             setReactivityConfig({
                 reportError: (error) => Errors.report(error),
-                computedModelsCache: {
+                modelsCache: {
                     get: (key) => Cache.get(key),
                     set: (key, value) => Cache.set(key, value),
                     onDeleted: (listener) => Cache.listeners.add({ onDeleted: listener }),

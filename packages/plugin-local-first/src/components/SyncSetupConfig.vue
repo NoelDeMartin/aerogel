@@ -32,7 +32,7 @@
 <script setup lang="ts">
 import { AdvancedOptions, Button, Errors, Input, Markdown, translateWithDefault } from '@aerogel/core';
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
-import type { SetupContainerUrls } from '@aerogel/plugin-local-first/services/LocalFirst';
+import type { SetupContainerUrls } from 'soukai-bis';
 import { onMounted, ref } from 'vue';
 import IconCloudUpload from '~icons/ic/sharp-cloud-upload';
 

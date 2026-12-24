@@ -27,13 +27,13 @@ describe('Reactivity config', () => {
     it('Supports clearing nullable options and ignores undefined values', () => {
         // Act
         setReactivityConfig({
-            computedModelsCache: null,
+            modelsCache: null,
             createModelsWorker: null,
             syncRefreshInterval: undefined,
         });
 
         // Assert
-        expect(getReactivityConfig().computedModelsCache).toBeNull();
+        expect(getReactivityConfig().modelsCache).toBeNull();
         expect(getReactivityConfig().createModelsWorker).toBeNull();
         expect(getReactivityConfig().syncRefreshInterval).toEqual(defaultConfig.syncRefreshInterval);
     });

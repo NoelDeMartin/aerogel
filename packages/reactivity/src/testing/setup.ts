@@ -7,11 +7,11 @@ import Post from '@aerogel/reactivity/testing/stubs/models/Post';
 import Shelf from '@aerogel/reactivity/testing/stubs/models/Shelf';
 import Task from '@aerogel/reactivity/testing/stubs/models/Task';
 import User from '@aerogel/reactivity/testing/stubs/models/User';
-import TestingComputedModelsCache from '@aerogel/reactivity/testing/TestingComputedModelsCache';
+import TestingReactivityCache from '@aerogel/reactivity/testing/TestingReactivityCache';
 import { bootModels } from 'soukai-bis';
 import { beforeEach, vi } from 'vite-plus/test';
 
-setReactivityConfig({ computedModelsCache: TestingComputedModelsCache });
+setReactivityConfig({ modelsCache: TestingReactivityCache });
 
 const defaultConfig = getReactivityConfig();
 
@@ -21,5 +21,5 @@ beforeEach(async () => {
     setReactivityConfig(defaultConfig);
     bootModels({ Book, Chapter, Item, Post, Shelf, Task, User }, { reset: true });
 
-    await TestingComputedModelsCache.clear();
+    await TestingReactivityCache.clear();
 });

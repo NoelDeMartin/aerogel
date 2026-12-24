@@ -1,7 +1,7 @@
 import { config } from '@aerogel/reactivity/internals/config';
 import type { LoadAllOptions, Model, ModelConstructor, ModelWithUrl } from 'soukai-bis';
 
-export interface ComputedModelsCache {
+export interface ReactivityCache {
     get(key: string): Promise<unknown>;
     set(key: string, value: unknown): Promise<unknown>;
     onDeleted(listener: (key: string) => unknown): () => void;
@@ -19,7 +19,7 @@ export interface ModelsWorker {
 
 export interface ReactivityConfig {
     reportError: (error: unknown) => unknown;
-    computedModelsCache: ComputedModelsCache | null;
+    modelsCache: ReactivityCache | null;
     createModelsWorker: (() => ModelsWorker) | null;
     indexedDBSnapshotsEnabled: boolean;
     syncRefreshInterval: number;

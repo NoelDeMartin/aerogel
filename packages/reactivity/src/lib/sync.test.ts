@@ -17,13 +17,14 @@ import {
     ComputedAttributesCache,
     Model,
     Sync,
+    bootModels,
     requireEngine,
     resetModelListeners,
     stopTrackingLocalChanges,
 } from 'soukai-bis';
 import type { SyncSession } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { ref, toRaw } from 'vue';
+import { computed, ref, toRaw } from 'vue';
 
 describe('Sync', () => {
     it('Discovers models in synced containers', async () => {
@@ -475,6 +476,57 @@ describe('Sync', () => {
         expect(refreshedBook).toBe(trackedBook);
         expect(refreshedBook?.chapters?.map(({ name }) => name)).toEqual(['Chapter 1']);
         expect(refreshedBook?.featuredChapter?.name).toEqual('Chapter 1');
+    });
+
+    it('Refreshes nested relations declared in useModels', async () => {
+        // Arrange
+        class SyncedChapter extends Chapter {}
+
+        bootModels({ SyncedChapter });
+
+        const session = await connectTestingSync([{ model: Book, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(Book);
+        const featuredChapterUrl = `${Chapter.defaultContainerUrl}featured#it`;
+        const book = await new Book({ title: 'Dune', featuredChapterUrl }).save({ containerUrl });
+
+        await Chapter.create({ url: featuredChapterUrl, name: 'Prologue', bookUrl: book.url });
+
+        const { models: books, loaded } = useModels(Book, {
+            load: { featuredChapter: { book: { chapters: true } } },
+        });
+        const chapters = computed(() => books.value[0]?.featuredChapter?.book?.chapters.map(({ name }) => name).sort());
+
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        expect(chapters.value).toEqual(['Prologue']);
+
+        // Act - Create
+        const syncedChapter = await SyncedChapter.create({
+            url: `${Chapter.defaultContainerUrl}synced#it`,
+            name: 'Synced',
+            bookUrl: book.url,
+        });
+
+        await syncDocuments(session, [syncedChapter.requireDocumentUrl()]);
+
+        // Assert - Create
+        await vi.waitFor(() => expect(chapters.value).toEqual(['Prologue', 'Synced']));
+
+        // Act - Update
+        await syncedChapter.update({ name: 'Epilogue' });
+        await syncDocuments(session, [syncedChapter.requireDocumentUrl()]);
+
+        // Assert - Update
+        await vi.waitFor(() => expect(chapters.value).toEqual(['Epilogue', 'Prologue']));
+
+        // Act - Delete
+        const documentUrl = syncedChapter.requireDocumentUrl();
+
+        await syncedChapter.delete();
+        await invade(session, ['emit']).emit('onDocumentDeleted', documentUrl);
+
+        // Assert - Delete
+        await vi.waitFor(() => expect(chapters.value).toEqual(['Prologue']));
     });
 
     it('Only reloads has-many relations for models matching the updated foreign key', async () => {

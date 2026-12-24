@@ -1,11 +1,15 @@
+import { resetReactiveModels } from '@aerogel/reactivity/internals/reactive-models';
+import { resetModelsReading } from '@aerogel/reactivity/internals/reading';
+import { resetRelationObservers } from '@aerogel/reactivity/internals/relation-observers';
+import { resetSyncSession } from '@aerogel/reactivity/internals/sync';
 import {
     getTrackedModelsData,
     getTrackedModelsMap,
+    notifyTrackedModelsCleared,
+    resetTrackedModels,
     watchTrackedModelsCleared,
 } from '@aerogel/reactivity/internals/tracking';
 import type { Model, ModelConstructor, ModelWithUrl } from 'soukai-bis';
-
-export { clearTrackedModels, resetReactiveState } from '@aerogel/reactivity/internals/tracking';
 
 export interface TrackOptions {
     depth?: number;
@@ -83,6 +87,18 @@ export async function loadTrackedModels(modelClass: ModelConstructor): Promise<v
 
 export function trackModels(modelClass: ModelConstructor, options: TrackOptions = {}): void {
     getTrackedModelsData(modelClass, { depth: options.depth });
+}
+
+export function clearTrackedModels(): void {
+    notifyTrackedModelsCleared();
+}
+
+export function resetReactiveState(): void {
+    resetTrackedModels();
+    resetModelsReading();
+    resetReactiveModels();
+    resetRelationObservers();
+    resetSyncSession();
 }
 
 declare module 'soukai-bis' {

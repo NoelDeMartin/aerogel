@@ -63,8 +63,6 @@ import { watch } from 'vue';
 
 import Service, { isSetupPhaseOngoing, isSetupPhaseReady } from './LocalFirst.state';
 
-export type { SetupContainerUrls, SetupOptions } from 'soukai-bis';
-
 export type ConflictPrompt = ResourceConflictPrompt | FileConflictPrompt;
 export type ConflictHandlerResult = SyncConflictResolution | ConflictPrompt | undefined;
 export type ConflictHandler = (conflict: SyncConflict) => ConflictHandlerResult | Promise<ConflictHandlerResult>;

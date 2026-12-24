@@ -40,6 +40,7 @@ Besides `models` and `loading`, it also returns the following:
 - `refreshing`: Whether models are being read. The difference is that `loading` will only be `true` until models have been read (although `models` may already contain some of them), whereas `refreshing` will also be `true` when models are being updated (for example, when the [synchronized containers](#local-first) change).
 - `status`: Either `pending`, `success`, or `error`.
 - `loaded`: Whether `status` is `success`. Use this to tell apart an empty collection from one that couldn't be read, given that `loading` is `false` in both situations.
+- `stale`: Whether `models` were restored from the [cache](#caching), because they are still being read.
 - `error`: The error from the last read, or `null`.
 - `state`: An object with the `status` and its data, to [narrow types](#narrowing-types).
 - `refresh()`: Reads the models again, or waits for the current read if there is one. It never throws, failures are exposed in `error` instead.
@@ -87,6 +88,49 @@ const { models: tasks, error } = useModels(Task, { only: () => props.taskUrls })
 
 Models can be in any container, and they are also updated after [synchronization](#local-first). In this case, `status`, `state`, `loaded`, and `error` refer to the given urls. If any of them can't be read, `models` will contain the rest and `error` will be set. When there is more than one failure, it will be an `AggregateError`.
 
+### Filtering, sorting, and transforming models
+
+Use the following options to get only the models you need:
+
+```ts
+const { models: pendingTasks } = useModels(Task, {
+    where: (task) => !task.completed,
+    orderBy: 'createdAt',
+    direction: 'desc',
+    limit: 10,
+});
+```
+
+- `where`: Function to filter models.
+- `orderBy`: Name of a field, or a function returning one or more values to sort by. Empty values are considered the lowest.
+- `direction`: Either `asc` (default) or `desc`.
+- `limit`: Maximum number of models, it can also be a ref or a getter.
+- `map`: Function to transform each model. Results are reused until something they depend on changes.
+
+When a model changes, these functions are called again only for that model. They can also use refs, but changing a ref used in every model evaluates all of them again. The entire collection is still read and kept in memory, even using `limit`.
+
+### Loading relations
+
+Use `load` to declare the relations and [computed attributes](https://soukai.js.org/next/guide/advanced/caching.html) you need. Relations can be nested:
+
+```ts
+const { models: shows } = useModels(Show, {
+    load: {
+        seasons: { episodes: true },
+        watchProgress: true,
+    },
+    where: (show) => show.seasons.length > 1,
+});
+```
+
+Declared relations are also reflected in the types, so `show.seasons` can't be `undefined` in this example. Models are updated when any of their declared relations change, even if related models are saved on their own. This doesn't recalculate computed attributes, which depend on their [invalidation strategy](https://soukai.js.org/next/guide/advanced/caching.html).
+
+Models are left out until everything they declare has been loaded. If something can't be loaded, the model is left out and the failure is exposed in `error`. Call `refresh()` to try again, the promise it returns also waits for relations.
+
+### Caching
+
+Use `cacheKey` to store the results, so that they are available right away the next time the application is opened. This requires [configuring a cache](#configuration). Until models are read, `stale` will be `true` and `models` will contain the cached results.
+
 ### Other helpers
 
 The model collections can also be accessed by the following helpers:
@@ -97,42 +141,31 @@ The model collections can also be accessed by the following helpers:
 - `findTrackedModel(Task, url)`: Returns a model from a collection, or reads it if it hasn't been read yet.
 - `refreshTrackedModels(Task)`: Updates the models of a collection (reads from the engine again), unless they were never requested.
 
+## useModel()
+
+If you already have a model, for example in a component prop, you can use `useModel()` to make it reactive and load its relations:
+
+```ts
+const props = defineProps<{ show: Show }>();
+const { model: show, loading } = useModel(() => props.show, {
+    load: { seasons: { episodes: true } },
+});
+```
+
+`load` also supports computed attributes, which are calculated if they don't have a value. `model` will be `null` until everything is loaded, but it's available right away when there is nothing to load. It also returns `status`, `loading`, `loaded`, `error`, and `retry()`.
+
 ## Computed values
 
-Model instances aren't reactive out of the box, so using them in Vue's `computed` won't react to changes in their attributes. Instead, you should use `computedModels`:
+Models returned from `useModels()` and `useModel()` are reactive, and so are their related models. You can use them in Vue's `computed` as usual:
 
 ```ts
-import { computedModels, useModels } from '@aerogel/reactivity';
-
 const { models: tasks } = useModels(Task);
-const pendingTasks = computedModels(Task, () => {
-    return tasks.value.filter((task) => !task.completed);
-});
+const completedCount = computed(() => tasks.value.filter((task) => task.completed).length);
 ```
 
-You can also pass an array of classes, if the value depends on more than one. Models returned by the function will be reactive, so you can use them in your templates as usual.
+This runs the entire function every time one of the models changes. For large collections, use the [`useModels()` options](#filtering-sorting-and-transforming-models) instead.
 
-It accepts the following options:
-
-- `watchComputedAttributes`: The [computed attributes](https://soukai.js.org/next/guide/advanced/caching.html) used in the function, so that it's updated when their values change.
-- `cacheKey`: Caches the value, so that it's available right away the next time the application is opened. This requires [configuring a cache](#configuration).
-- `includeSoftDeleted`: Include soft deleted models in the value.
-
-Similarly, you can use `computedModel` for values that return a single model:
-
-```ts
-const props = defineProps<{ url: string }>();
-const { models: tasks } = useModels(Task);
-const task = computedModel(() => {
-    return tasks.value.find((task) => task.url === props.url) ?? null;
-});
-```
-
-And `computedModelAttribute` to watch the value of a computed attribute:
-
-```ts
-const postTitles = computedModelAttribute(() => props.user, 'postTitles');
-```
+Other model instances aren't reactive out of the box. Use [`useModel()`](#usemodel) in components, or `reactiveModel(model)` to get a reactive version of a model anywhere else.
 
 ## Local-first
 
@@ -190,7 +223,7 @@ setReactivityConfig({
 Available options:
 
 - `reportError`: By default, errors that happen in the background (such as reading collections) are logged in the console. You can use this option to report them somewhere else.
-- `computedModelsCache`: Configures the cache used by the `cacheKey` option of `computedModels`. It's an object with async `get(key)` and `set(key, value)` methods, so you could implement it using IndexedDB or `localStorage`.
+- `modelsCache`: Configures the cache used by the `cacheKey` option of `useModels`. It's an object implementing the `ReactivityCache` interface, with async `get(key)` and `set(key, value)` methods, and `onDeleted(listener)` and `onCleared(listener)` to find out when cached values are removed. You could implement it using IndexedDB or `localStorage`.
 - `createModelsWorker`: When using the `IndexedDBEngine`, large collections (more than 100 documents) can be read in a [Web Worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) to avoid blocking the UI. This option receives a factory that returns an object implementing the `ModelsWorker` interface.
 - `indexedDBSnapshotsEnabled`: When using the `IndexedDBEngine`, collections store a snapshot of their models next to each document, so that they can be loaded much faster next time without reading the documents (in exchange for using more storage). This is enabled by default, and disabling it removes existing snapshots.
 - `syncRefreshInterval`: Tracked collections are refreshed while a synchronization is running, as soon as it updates their documents. To avoid refreshing them once per document, updates are batched and applied every 100 milliseconds by default. Use this option to change that interval, in milliseconds. Any remaining updates are applied when the synchronization finishes.

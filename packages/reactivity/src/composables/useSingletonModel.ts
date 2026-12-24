@@ -1,8 +1,7 @@
-import { computedModel } from '@aerogel/reactivity/composables/computedModel';
 import { useModels } from '@aerogel/reactivity/composables/useModels';
 import type { UseModelsResult, UseModelsState } from '@aerogel/reactivity/composables/useModels';
 import type { Model, ModelConstructor, ModelWithUrl } from 'soukai-bis';
-import { computed, toRaw } from 'vue';
+import { computed } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 
 export type UseSingletonModelState<T extends Model> =
@@ -19,12 +18,7 @@ export function useSingletonModel<T extends Model>(
     options: { includeSoftDeleted?: boolean } = {},
 ): UseSingletonModelResult<T> {
     const { models, state, ...result } = useModels(modelClass, options);
-    const deferredModel = computedModel(() => models.value[0] ?? null);
-    const model = computed(() => {
-        const currentModel = models.value[0] ?? null;
-
-        return toRaw(deferredModel.value) === toRaw(currentModel) ? deferredModel.value : currentModel;
-    });
+    const model = computed(() => models.value[0] ?? null);
 
     return {
         ...result,

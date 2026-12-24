@@ -1,8 +1,8 @@
 import { trackSyncedModels } from '@aerogel/reactivity';
 import { facade } from '@noeldemartin/utils';
+import type { SetupContainerUrls } from 'soukai-bis';
 
 import { LocalFirstService } from './LocalFirst';
-import type { SetupContainerUrls } from './LocalFirst';
 
 export class FakeLocalFirstService extends LocalFirstService {
     public fakeSetupContainerUrls: SetupContainerUrls = {

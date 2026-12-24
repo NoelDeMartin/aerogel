@@ -126,6 +126,10 @@ export const RELATIONS_RESTORE_CONCURRENCY = 10;
 
 export type UpdatedRelationModelsCache = Map<string, Promise<{ models: Model[]; hasError: boolean }>>;
 
+export function hasRelation(modelClass: ModelConstructor, name: string): boolean {
+    return Object.hasOwn(modelClass.getRelations(), name);
+}
+
 export function inheritComputedValues(source: Model, target: Model): void {
     if (source === target) {
         return;

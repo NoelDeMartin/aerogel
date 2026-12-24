@@ -1,6 +1,6 @@
 import { Events, NetworkCache } from '@aerogel/core';
 import Gallery from '@aerogel/plugin-solid/testing/stubs/models/Gallery';
-import { computedModelAttribute, getTrackedModels, trackModels } from '@aerogel/reactivity';
+import { getTrackedModels, trackModels, useModel } from '@aerogel/reactivity';
 import { invade } from '@noeldemartin/utils';
 import {
     Container,
@@ -89,16 +89,17 @@ describe('Solid files', () => {
 
         const gallery = getTrackedModels(Gallery)[0];
         const scope = effectScope();
-        const imageUrls = scope.run(() => computedModelAttribute(gallery, 'imageUrls'));
+        const result = scope.run(() => useModel(gallery, { load: { imageUrls: true } }));
+        const imageUrls = () => result?.model.value?.imageUrls.value;
 
-        await vi.waitFor(() => expect(imageUrls?.value).toEqual([]));
+        await vi.waitFor(() => expect(imageUrls()).toEqual([]));
         await gallery?.loadRelation('container');
 
         // Act
         const url = await gallery?.relatedContainer.uploadFile(new File(['image'], 'image.png', { type: 'image/png' }));
 
         // Assert
-        await vi.waitFor(() => expect(imageUrls?.value).toEqual([url]));
+        await vi.waitFor(() => expect(imageUrls()).toEqual([url]));
 
         scope.stop();
     });

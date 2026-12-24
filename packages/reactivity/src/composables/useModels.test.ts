@@ -330,11 +330,13 @@ describe('useModels', () => {
 
         // Assert
         expect(error.value).toBe(readError);
+        expect(loading.value).toBe(true);
         expect(refreshing.value).toBe(true);
 
         await retry;
 
         expect(error.value).toBeNull();
+        expect(loading.value).toBe(false);
         expect(loaded.value).toBe(true);
         expect(users.value.map((user) => user.name)).toEqual(['Alice']);
     });

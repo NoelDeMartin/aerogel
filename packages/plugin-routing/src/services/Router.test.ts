@@ -10,6 +10,7 @@ import { PromisedValue, Storage, noop } from '@noeldemartin/utils';
 import { InMemoryEngine, remote, setRemoteEngine } from 'soukai-bis';
 import type { SolidEngine } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { computed } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { RouterService } from './Router';
@@ -114,6 +115,31 @@ describe('Router', () => {
         expect(
             (router.routesParams.value[`/books/${bookSlug}/${chapterSlug}`]?.chapter as Chapter | undefined)?.url,
         ).toEqual(chapter.url);
+    });
+
+    it('reacts to changes in bound models and their relations', async () => {
+        // Arrange
+        trackModels(Book);
+
+        const book = await Book.create({});
+        const router = createTestRouter('/books/:book', { book: Book });
+        const boundBook = computed(() => router.currentRoute.value?.params?.book as Book | undefined);
+        const chapterUrls = computed(() => boundBook.value?.chapterUrls.slice());
+        const loadedChapterUrls = computed(() => boundBook.value?.chapters?.map(({ url }) => url));
+
+        await router.push(`/books/${book.requireSlug()}`);
+        await boundBook.value?.loadRelationIfUnloaded('chapters');
+
+        // Assert
+        expect(chapterUrls.value).toEqual([]);
+        expect(loadedChapterUrls.value).toEqual([]);
+
+        // Act - Create
+        const chapter = await boundBook.value?.relatedChapters.create({});
+
+        // Assert - Create
+        expect(chapterUrls.value).toEqual([chapter?.url]);
+        expect(loadedChapterUrls.value).toEqual([chapter?.url]);
     });
 
     it('resolves nested model bindings with a url query for the leaf model', async () => {

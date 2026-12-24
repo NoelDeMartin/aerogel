@@ -4,9 +4,18 @@ import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
 import { computedRouteParams, isNotFoundRoute } from '@aerogel/plugin-routing/utils/internal';
 import { bindingNotFound } from '@aerogel/plugin-routing/utils/routes';
 import { resolveModelBinding } from '@aerogel/plugin-routing/utils/soukai';
-import { computedModel } from '@aerogel/reactivity';
-import { PromisedValue, facade, objectOnly, silenced, toError, urlParse, urlRoot } from '@noeldemartin/utils';
-import { isModelClass } from 'soukai-bis';
+import { reactiveModel } from '@aerogel/reactivity';
+import {
+    PromisedValue,
+    facade,
+    isInstanceOf,
+    objectOnly,
+    silenced,
+    toError,
+    urlParse,
+    urlRoot,
+} from '@noeldemartin/utils';
+import { Model, isModelClass } from 'soukai-bis';
 import type { ModelConstructor } from 'soukai-bis';
 import { computed, ref, shallowRef, unref, watch } from 'vue';
 import type { ComputedRef, Ref, WatchStopHandle } from 'vue';
@@ -227,7 +236,11 @@ export class RouterService extends Service {
 
         const resolvedInitialValue = await initialValue;
 
-        return computedModel(() => computedBinding.value ?? resolvedInitialValue);
+        return computed(() => {
+            const resolvedValue = computedBinding.value ?? resolvedInitialValue;
+
+            return isInstanceOf(resolvedValue, Model) ? reactiveModel(resolvedValue) : resolvedValue;
+        });
     }
 }
 

@@ -7,7 +7,7 @@ export const config: ReactivityConfig = {
 
         return;
     },
-    computedModelsCache: null,
+    modelsCache: null,
     createModelsWorker: null,
     indexedDBSnapshotsEnabled: true,
     syncRefreshInterval: 100,
