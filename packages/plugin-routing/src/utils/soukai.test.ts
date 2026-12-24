@@ -5,8 +5,7 @@ import Post from '@aerogel/plugin-routing/testing/stubs/models/Post';
 import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
 import { getTrackedModels, loadTrackedModels, trackModels } from '@aerogel/reactivity';
 import { PromisedValue, after } from '@noeldemartin/utils';
-import { InMemoryEngine, remote, setRemoteEngine } from 'soukai-bis';
-import type { SolidEngine } from 'soukai-bis';
+import { InMemoryEngine, SolidEngine, remote, setRemoteEngine } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import type { RouteLocationNormalized } from 'vue-router';
 
@@ -98,6 +97,47 @@ describe('Model bindings', () => {
         // Assert
         expect(binding.url).toEqual(remotePost.url);
         expect(getTrackedModels(Post).map((model) => model.url)).toEqual([post.url]);
+    });
+
+    it('resolves remote models by document url using the primary topic', async () => {
+        // Arrange
+        const documentUrl = 'https://bob.example/posts/hello';
+
+        await setRemotePost(documentUrl);
+        trackModels(Post);
+
+        // Act
+        const binding = await resolveModelBinding({
+            modelClass: Post,
+            bindingName: 'post',
+            slug: 'hello',
+            route: routeWithUrl(documentUrl),
+        });
+
+        // Assert
+        expect(binding.url).toEqual(`${documentUrl}#it`);
+        expect(binding.static().remote).toBe(true);
+    });
+
+    it('prefers local models when resolving document urls', async () => {
+        // Arrange
+        const documentUrl = 'https://bob.example/posts/hello';
+
+        await setRemotePost(documentUrl);
+        await Post.create({ url: `${documentUrl}#it` });
+        trackModels(Post);
+
+        // Act
+        const binding = await resolveModelBinding({
+            modelClass: Post,
+            bindingName: 'post',
+            slug: 'hello',
+            route: routeWithUrl(documentUrl),
+        });
+
+        // Assert
+        expect(binding.url).toEqual(`${documentUrl}#it`);
+        expect(binding.static().remote).toBeFalsy();
     });
 
     it('waits for the session to be restored before fetching remote models', async () => {
@@ -246,4 +286,14 @@ describe('Model bindings', () => {
         expect(byUrl.url).toEqual(chapter.url);
         expect(bySlug.url).toEqual(otherChapter.url);
     });
+
+    async function setRemotePost(documentUrl: string): Promise<void> {
+        const post = await new Post({ url: `${documentUrl}#it` }).toTurtle();
+        const fetch = async () =>
+            new Response(`${post}\n<> <http://xmlns.com/foaf/0.1/primaryTopic> <#it> .`, {
+                headers: { 'Content-Type': 'text/turtle' },
+            });
+
+        setRemoteEngine(new SolidEngine({ fetch }));
+    }
 });

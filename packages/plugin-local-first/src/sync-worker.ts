@@ -5,8 +5,9 @@ import type {
     SyncWorkerMainMethods,
 } from '@aerogel/plugin-local-first/workers/SyncWorker';
 import { bootWorkerSoukai, createWorkerFetch, soukaiErrorSerializer } from '@aerogel/plugin-solid/workers-runtime';
+import { serializeHeaders } from '@noeldemartin/solid-utils';
 import { required } from '@noeldemartin/utils';
-import { SolidEngine, runSerializedSyncJob, serializeHeaders, setRemoteEngine } from 'soukai-bis';
+import { SolidEngine, runSerializedSyncJob, setRemoteEngine } from 'soukai-bis';
 import type { IndexedDBEngine, SerializedSyncJobConfig, SerializedSyncJobResult } from 'soukai-bis';
 
 const NULL_BODY_STATUSES = [101, 204, 205, 304];

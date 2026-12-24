@@ -2,14 +2,9 @@ import { WorkerClient } from '@aerogel/core';
 import type { SyncWorkerMethods } from '@aerogel/plugin-local-first/sync-worker';
 import { Solid, soukaiErrorSerializer } from '@aerogel/plugin-solid';
 import type { WorkerCredentials } from '@aerogel/plugin-solid';
+import { serializeHeaders } from '@noeldemartin/solid-utils';
 import { fail, required } from '@noeldemartin/utils';
-import {
-    restoreSyncConflict,
-    restoreSyncJobEvent,
-    restoreSyncJobResult,
-    serializeHeaders,
-    serializeSyncJobConfig,
-} from 'soukai-bis';
+import { restoreSyncConflict, restoreSyncJobEvent, restoreSyncJobResult, serializeSyncJobConfig } from 'soukai-bis';
 import type {
     SerializedModel,
     SerializedSyncConflict,

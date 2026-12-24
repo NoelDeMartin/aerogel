@@ -97,10 +97,14 @@ export async function resolveModelBinding<T extends Model>({
     if (url && !isLocalUrl(url)) {
         await App.service('$solid')?.sessionRestored;
 
-        const remoteModel = await silenced(remote(modelClass).find(url));
+        const remoteModel = await silenced(remote(modelClass).find(url, { followMainResource: true }));
 
         if (remoteModel) {
-            return remoteModel;
+            if (remoteModel.url === url) {
+                return remoteModel;
+            }
+
+            return (await findTrackedModel(modelClass, remoteModel.url)) ?? remoteModel;
         }
 
         if (modelClass.slugFromUrl(url) === slug) {
