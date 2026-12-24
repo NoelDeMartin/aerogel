@@ -1,6 +1,6 @@
-import { withoutProxies } from '@aerogel/core/workers/proxies';
 import { createRpcEndpoint } from '@aerogel/core/workers/rpc';
 import type { RpcEndpoint, RpcErrorSerializer, RpcMethods } from '@aerogel/core/workers/rpc';
+import { withoutProxies } from '@aerogel/reactivity';
 import { toError } from '@noeldemartin/utils';
 
 export type WorkerMethods = RpcMethods & { boot(namespace: string): unknown };

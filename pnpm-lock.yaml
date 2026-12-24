@@ -464,6 +464,9 @@ importers:
         specifier: ^2.2.8
         version: 2.2.12
     devDependencies:
+      '@aerogel/reactivity':
+        specifier: workspace:*
+        version: link:../reactivity
       '@aerogel/vite':
         specifier: workspace:*
         version: link:../vite

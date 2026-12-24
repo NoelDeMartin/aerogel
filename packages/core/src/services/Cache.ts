@@ -2,6 +2,7 @@ import Errors from '@aerogel/core/errors/Errors';
 import Events from '@aerogel/core/services/Events';
 import Service from '@aerogel/core/services/Service';
 import { appNamespace } from '@aerogel/core/utils/app';
+import { withoutProxies } from '@aerogel/reactivity';
 import {
     DAY_MILLISECONDS,
     IndexedDBMap,
@@ -92,11 +93,14 @@ export class CacheService extends Service {
     }
 
     public async set(key: string, value: unknown, options: CacheSetOptions = {}): Promise<void> {
+        const rawValue = withoutProxies(value);
         const updatedAt = new Date();
         const expiresAt =
             options.expiresAt ??
             (options.maxAge !== undefined ? new Date(updatedAt.getTime() + options.maxAge) : undefined);
-        const entry: CacheEntry = expiresAt ? { value, updatedAt, expiresAt } : { value, updatedAt };
+        const entry: CacheEntry = expiresAt
+            ? { value: rawValue, updatedAt, expiresAt }
+            : { value: rawValue, updatedAt };
 
         await this.getStorage().set(key, entry);
         await this.cacheListeners.emit('onUpdated', key, entry);

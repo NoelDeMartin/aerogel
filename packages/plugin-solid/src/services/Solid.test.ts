@@ -277,6 +277,9 @@ describe('Solid', () => {
         expect(createPrivate).not.toHaveBeenCalled();
         expect(solid.profiles[webId]?.publicTypeIndexUrls).toEqual([typeIndex.url]);
         expect(solid.profiles[webId]?.privateTypeIndexUrls).toEqual(fullProfile.privateTypeIndexUrls);
+        await vi.waitFor(async () =>
+            expect(await Cache.get(`solid:profile:${webId}`)).toMatchObject({ publicTypeIndexUrls: [typeIndex.url] }),
+        );
     });
 
     it('finds registered containers in all type indexes', async () => {

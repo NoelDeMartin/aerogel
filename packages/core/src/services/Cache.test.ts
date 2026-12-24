@@ -1,5 +1,6 @@
 import { DAY_MILLISECONDS, HOUR_MILLISECONDS, PromisedValue, WEEK_MILLISECONDS, after } from '@noeldemartin/utils';
 import { describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
+import { reactive, ref } from 'vue';
 
 import Cache from './Cache';
 import Events from './Events';
@@ -240,6 +241,22 @@ describe('Cache', () => {
         // Assert
         expect(await getPromise).toEqual('stale-result');
         expect(await Cache.get('foo')).toBeUndefined();
+    });
+
+    it('stores reactive values', async () => {
+        // Arrange
+        const urls = ref(['https://alice.example/']);
+        const user = reactive({ name: 'Alice', storage: { urls: ['https://alice.example/'] } });
+
+        // Act
+        await Cache.set('user', user);
+        await Cache.set('nested', { user, urls: urls.value });
+
+        // Assert
+        const expectedUser = { name: 'Alice', storage: { urls: ['https://alice.example/'] } };
+
+        expect(await Cache.get('user')).toEqual(expectedUser);
+        expect(await Cache.get('nested')).toEqual({ user: expectedUser, urls: ['https://alice.example/'] });
     });
 
     it('stores expiration dates for values with maxAge', async () => {
