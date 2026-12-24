@@ -8,7 +8,7 @@ import Mustache from 'mustache';
 
 import splashHTML from '../templates/splash.html';
 
-const DEFAULT_SPLASH_DELAY = 1500;
+const DEFAULT_SPLASH_DELAY = 3000;
 const DEFAULT_SPLASH_MIN_DURATION = 800;
 
 function imageMeta(path: string): string {
