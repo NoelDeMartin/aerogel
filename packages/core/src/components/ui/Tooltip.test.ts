@@ -1,5 +1,5 @@
 import Browser from '@aerogel/core/services/Browser';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { PopoverRoot, TooltipProvider, TooltipRoot } from 'reka-ui';
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 
@@ -68,6 +68,27 @@ describe('Tooltip', () => {
         expect(wrapper.findComponent(PopoverRoot).exists()).toBe(true);
         expect(wrapper.findComponent(TooltipRoot).exists()).toBe(false);
         expect(wrapper.findComponent(TooltipProvider).exists()).toBe(false);
+    });
+
+    it.each([
+        { markdown: true, html: '<strong>bold</strong>' },
+        { markdown: false, html: '**bold**' },
+    ])('renders text with markdown set to $markdown', async ({ markdown, html }) => {
+        // Arrange
+        Browser.setState({ supportsHover: false });
+
+        const wrapper = mount(Tooltip, {
+            attachTo: document.body,
+            props: { text: 'Some **bold** text', markdown },
+            slots: { default: '<button type="button">Trigger</button>' },
+        });
+
+        // Act
+        await wrapper.find('button').trigger('click');
+        await flushPromises();
+
+        // Assert
+        expect(document.querySelector('[role="dialog"]')?.innerHTML).toContain(html);
     });
 
     it('renders when only a content slot is provided', () => {

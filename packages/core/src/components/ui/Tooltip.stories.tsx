@@ -7,6 +7,7 @@ type Story = StoryObj<typeof meta>;
 
 type StoryArgs = {
     text: string;
+    markdown?: boolean;
     side?: 'top' | 'right' | 'bottom' | 'left';
     align?: 'start' | 'center' | 'end';
 };
@@ -16,6 +17,7 @@ const meta: Meta<StoryArgs> = {
     component: Tooltip,
     argTypes: {
         text: { control: 'text' },
+        markdown: { control: 'boolean' },
         side: { control: 'select', options: ['top', 'right', 'bottom', 'left'] },
         align: { control: 'select', options: ['start', 'center', 'end'] },
     },
@@ -27,7 +29,7 @@ const meta: Meta<StoryArgs> = {
         setup() {
             return () => (
                 <div class="flex items-center justify-center p-16">
-                    <Tooltip text={args.text} side={args.side} align={args.align}>
+                    <Tooltip text={args.text} markdown={args.markdown} side={args.side} align={args.align}>
                         <Button>Hover or focus me</Button>
                     </Tooltip>
                 </div>
@@ -40,6 +42,13 @@ export const Default: Story = {};
 
 export const Bottom: Story = {
     args: { side: 'bottom' },
+};
+
+export const Markdown: Story = {
+    args: {
+        markdown: true,
+        text: 'Supports **bold**, *italics*, and [links](https://example.com).\n\n- First item\n- Second item\n\n> And quotes.',
+    },
 };
 
 export const RichContent: Story = {

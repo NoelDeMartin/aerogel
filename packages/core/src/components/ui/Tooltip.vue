@@ -14,7 +14,10 @@
                     :collision-padding
                     :class="renderedContentClasses"
                 >
-                    <slot name="content">{{ text }}</slot>
+                    <slot name="content">
+                        <Markdown v-if="markdown && text" :text :class="renderedMarkdownClasses" />
+                        <template v-else>{{ text }}</template>
+                    </slot>
                     <component :is="primitives.Arrow" :class="renderedArrowClasses" />
                 </component>
             </component>
@@ -23,6 +26,7 @@
 </template>
 
 <script setup lang="ts">
+import Markdown from '@aerogel/core/components/ui/Markdown.vue';
 import Browser from '@aerogel/core/services/Browser';
 import { classes } from '@aerogel/core/utils';
 import {
@@ -47,6 +51,7 @@ import { TOOLTIP_DELAY_DURATION } from './Tooltip';
 
 const {
     text,
+    markdown,
     side = 'top',
     align,
     sideOffset = 8,
@@ -56,6 +61,7 @@ const {
     arrowClass,
 } = defineProps<{
     text?: string | null;
+    markdown?: boolean;
     side?: TooltipContentProps['side'];
     align?: TooltipContentProps['align'];
     sideOffset?: number;
@@ -94,6 +100,12 @@ const renderedContentClasses = computed(() =>
         'z-50 max-w-56 rounded-md bg-gray-900 px-2.5 py-1.5 text-xs leading-snug text-white shadow-md focus:outline-hidden dark:bg-gray-800',
         contentClass,
     ),
+);
+
+const renderedMarkdownClasses = classes(
+    'prose-invert max-h-60 max-w-none overflow-y-auto wrap-break-word text-xs leading-snug text-white [--color-links:currentColor] [&_a]:underline!',
+    'prose-headings:my-1 prose-headings:text-xs prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0 prose-blockquote:my-1 prose-pre:my-1 prose-hr:my-2',
+    '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
 );
 
 const renderedArrowClasses = computed(() => classes('fill-gray-900 dark:fill-gray-800', arrowClass));
