@@ -20,19 +20,19 @@ interface DeclaredRelation {
     nested: DeclaredRelations;
 }
 
-export type LoadTree = { [name: string]: true | LoadTree | undefined };
-
 export default class DeclaredRelations {
     private relations: DeclaredRelation[] = [];
     private computedAttributes: string[] = [];
 
-    constructor(modelClasses: ModelConstructor[], tree: LoadTree) {
-        for (const [name, nested] of Object.entries(tree)) {
-            if (!nested) {
-                continue;
-            }
-
+    constructor(modelClasses: ModelConstructor[], paths: readonly string[]) {
+        for (const [name, nestedPaths] of this.groupPaths(paths)) {
             if (modelClasses.some((modelClass) => modelClass.hasComputedAttribute(name))) {
+                if (nestedPaths.length > 0) {
+                    throw new Error(
+                        `Can't load '${name}.${nestedPaths[0]}' because '${name}' is a computed attribute in the ${modelClasses[0]?.modelName} model.`,
+                    );
+                }
+
                 this.computedAttributes.push(name);
 
                 continue;
@@ -50,7 +50,7 @@ export default class DeclaredRelations {
 
             this.relations.push({
                 observer,
-                nested: new DeclaredRelations(observer.relatedClasses, nested === true ? {} : nested),
+                nested: new DeclaredRelations(observer.relatedClasses, nestedPaths),
             });
         }
     }
@@ -125,6 +125,23 @@ export default class DeclaredRelations {
                 .filter(({ observer }) => hasRelation(rawModel.static(), observer.name))
                 .map((relation) => this.loadRelationTree(rawModel, relation)),
         ]);
+    }
+
+    private groupPaths(paths: readonly string[]): Map<string, string[]> {
+        const groups = new Map<string, string[]>();
+
+        for (const path of paths) {
+            const [name = '', ...nestedNames] = path.split('.');
+            const nestedPaths = groups.get(name) ?? [];
+
+            if (nestedNames.length > 0) {
+                nestedPaths.push(nestedNames.join('.'));
+            }
+
+            groups.set(name, nestedPaths);
+        }
+
+        return groups;
     }
 
     private async loadRelationTree(parent: Model, { observer, nested }: DeclaredRelation): Promise<void> {

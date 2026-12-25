@@ -1,5 +1,4 @@
 import DeclaredRelations from '@aerogel/reactivity/internals/DeclaredRelations';
-import type { LoadTree } from '@aerogel/reactivity/internals/DeclaredRelations';
 import { trackModel } from '@aerogel/reactivity/internals/reactive-models';
 import { untracked } from '@aerogel/reactivity/internals/reactivity';
 import RelationsLoader from '@aerogel/reactivity/internals/RelationsLoader';
@@ -65,7 +64,7 @@ export interface QueryOptions<T extends Model, TItem> {
     modelClass: ModelConstructor<T>;
     source: QuerySource<T>;
     includeSoftDeleted?: boolean;
-    load?: LoadTree;
+    load?: readonly string[];
     where?: (model: T) => boolean;
     orderBy?: (model: T) => unknown;
     direction?: 'asc' | 'desc';
@@ -93,7 +92,7 @@ export function createQuery<T extends Model, TItem = T>(options: QueryOptions<T,
 
     const { source, where, orderBy, map } = options;
     const directionSign = options.direction === 'desc' ? -1 : 1;
-    const declaredRelations = new DeclaredRelations([options.modelClass], options.load ?? {});
+    const declaredRelations = new DeclaredRelations([options.modelClass], options.load ?? []);
     const hasDeclaredRelations = !declaredRelations.isEmpty();
     const version = shallowRef(null);
     const entries = new Map<unknown, Entry>();

@@ -1,11 +1,10 @@
 import { useCachedItems } from '@aerogel/reactivity/internals/cached-value';
-import type { LoadTree } from '@aerogel/reactivity/internals/DeclaredRelations';
 import { createDocumentsError } from '@aerogel/reactivity/internals/failures';
 import { createQuery } from '@aerogel/reactivity/internals/query';
 import type { QuerySource } from '@aerogel/reactivity/internals/query';
 import { untracked } from '@aerogel/reactivity/internals/reactivity';
 import { getTrackedModelsData } from '@aerogel/reactivity/internals/tracking';
-import type { LoadOptions, LoadedModel, SortableFieldName, StrictLoadOptions } from '@aerogel/reactivity/lib/models';
+import type { LoadPaths, LoadedModel, SortableFieldName } from '@aerogel/reactivity/lib/models';
 import { arrayEquals } from '@noeldemartin/utils';
 import type { Model, ModelConstructor, ModelWithUrl } from 'soukai-bis';
 import { computed, getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue';
@@ -152,11 +151,15 @@ export interface UseModelsResult<T extends Model, TItem = ModelWithUrl<T>> {
     refresh(): Promise<void>;
 }
 
-export interface UseModelsOptions<T extends Model, TLoad = {}, TItem = ModelWithUrl<LoadedModel<T, TLoad>>> {
+export interface UseModelsOptions<
+    T extends Model,
+    TLoad extends readonly string[] = [],
+    TItem = ModelWithUrl<LoadedModel<T, TLoad>>,
+> {
     includeSoftDeleted?: boolean;
     depth?: number;
     only?: MaybeRefOrGetter<string[]>;
-    load?: TLoad & StrictLoadOptions<T, TLoad>;
+    load?: LoadPaths<T, TLoad>;
     where?: (model: ModelWithUrl<LoadedModel<T, TLoad>>) => boolean;
     orderBy?: SortableFieldName<T> | ((model: ModelWithUrl<LoadedModel<T, TLoad>>) => unknown);
     direction?: 'asc' | 'desc';
@@ -167,7 +170,7 @@ export interface UseModelsOptions<T extends Model, TLoad = {}, TItem = ModelWith
 
 export function useModels<
     T extends Model,
-    const TLoad extends LoadOptions<T> = {},
+    const TLoad extends readonly string[] = [],
     TItem = ModelWithUrl<LoadedModel<T, TLoad>>,
 >(
     modelClass: ModelConstructor<T>,
@@ -182,7 +185,7 @@ export function useModels<
         modelClass: modelClass as unknown as ModelConstructor<TModel>,
         source: reader.source,
         includeSoftDeleted,
-        load: load as LoadTree | undefined,
+        load,
         where: options.where as ((model: TModel) => boolean) | undefined,
         orderBy: (typeof orderBy === 'string' ? (model: TModel) => model[orderBy as keyof TModel] : orderBy) as
             | ((model: TModel) => unknown)

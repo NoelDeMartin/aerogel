@@ -492,7 +492,7 @@ describe('Sync', () => {
         await Chapter.create({ url: featuredChapterUrl, name: 'Prologue', bookUrl: book.url });
 
         const { models: books, loaded } = useModels(Book, {
-            load: { featuredChapter: { book: { chapters: true } } },
+            load: ['featuredChapter.book.chapters'],
         });
         const chapters = computed(() => books.value[0]?.featuredChapter?.book?.chapters.map(({ name }) => name).sort());
 

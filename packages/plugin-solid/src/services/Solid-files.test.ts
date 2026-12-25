@@ -89,7 +89,7 @@ describe('Solid files', () => {
 
         const gallery = getTrackedModels(Gallery)[0];
         const scope = effectScope();
-        const result = scope.run(() => useModel(gallery, { load: { imageUrls: true } }));
+        const result = scope.run(() => useModel(gallery, { load: ['imageUrls'] }));
         const imageUrls = () => result?.model.value?.imageUrls.value;
 
         await vi.waitFor(() => expect(imageUrls()).toEqual([]));

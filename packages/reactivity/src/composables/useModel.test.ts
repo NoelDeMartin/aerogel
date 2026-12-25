@@ -33,7 +33,7 @@ describe('useModel', () => {
         const shelf = await createShelf('Fruits', ['Apple']);
 
         // Act
-        const { model, status, loading } = useModel(() => shelf, { load: { items: true } });
+        const { model, status, loading } = useModel(() => shelf, { load: ['items'] });
         const names = computed(() => model.value?.items.map(({ name }) => name).sort());
 
         // Assert - Loading
@@ -62,15 +62,18 @@ describe('useModel', () => {
     it('Only types relations as loaded when they are always loaded', async () => {
         // Arrange
         const shelf = await Shelf.create({ name: 'Fruits' });
-        const load = { items: true } as { items: true | undefined };
+        const dynamicPaths = ['items'] as 'items'[];
+        const uncertainPath = 'items' as 'items' | 'itemCount';
 
         // Act
-        const { model: loadedShelf } = useModel(() => shelf, { load: { items: true } });
-        const { model: optionalShelf } = useModel(() => shelf, { load });
+        const { model: loadedShelf } = useModel(() => shelf, { load: ['items'] });
+        const { model: dynamicShelf } = useModel(() => shelf, { load: dynamicPaths });
+        const { model: uncertainShelf } = useModel(() => shelf, { load: [uncertainPath] });
 
         // Assert
         expectTypeOf(loadedShelf.value).exclude(null).toHaveProperty('items').not.toBeNullable();
-        expectTypeOf(optionalShelf.value).exclude(null).toHaveProperty('items').toBeNullable();
+        expectTypeOf(dynamicShelf.value).exclude(null).toHaveProperty('items').toBeNullable();
+        expectTypeOf(uncertainShelf.value).exclude(null).toHaveProperty('items').toBeNullable();
     });
 
     it('Stops loading relations after its scope is disposed', async () => {
@@ -78,7 +81,7 @@ describe('useModel', () => {
         const shelf = await createShelf('Fruits', ['Apple']);
         const scope = effectScope();
         const source = shallowRef<Shelf | null>(null);
-        const { model } = scope.run(() => useModel(source, { load: { items: true } }))!;
+        const { model } = scope.run(() => useModel(source, { load: ['items'] }))!;
 
         scope.stop();
 
@@ -99,7 +102,7 @@ describe('useModel', () => {
         const fruits = await createShelf('Fruits', ['Apple']);
         const vegetables = await createShelf('Vegetables', ['Carrot']);
         const source = shallowRef<Shelf | null>(null);
-        const { model, status, loading } = useModel(source, { load: { items: true } });
+        const { model, status, loading } = useModel(source, { load: ['items'] });
         const names = () => model.value?.items.map(({ name }) => name);
 
         expect(model.value).toBeNull();
@@ -153,7 +156,7 @@ describe('useModel', () => {
         vi.spyOn(Item, 'all').mockRejectedValueOnce(new Error('Read failed'));
 
         // Act
-        const { model, status, loading, error, retry } = useModel(shelf, { load: { items: true } });
+        const { model, status, loading, error, retry } = useModel(shelf, { load: ['items'] });
 
         // Assert
         await vi.waitFor(() => expect(status.value).toBe('error'));

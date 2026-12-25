@@ -20,7 +20,7 @@ describe('useModels relations', () => {
         await createShelf('Empty');
 
         // Act
-        const { models: shelves, loading, loaded } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves, loading, loaded } = useModels(Shelf, { load: ['items'] });
         const incomplete: boolean[] = [];
 
         watchEffect(() => incomplete.push(shelves.value.some((shelf) => !shelf.isRelationLoaded('items'))), {
@@ -45,9 +45,9 @@ describe('useModels relations', () => {
         await createShelf('Fruits', ['Apple']);
         await createShelf('Vegetables', ['Carrot']);
 
-        const { models: shelves, loaded } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves, loaded } = useModels(Shelf, { load: ['items'] });
         const { models: shelvesWithMeat, loaded: loadedShelvesWithMeat } = useModels(Shelf, {
-            load: { items: true },
+            load: ['items'],
             where: (shelf) => shelf.items.some(({ name }) => name.includes('Meat')),
             map: (shelf) => shelf.name,
         });
@@ -119,7 +119,7 @@ describe('useModels relations', () => {
         const readItems = vi.spyOn(Item, 'all');
 
         // Act
-        const { models: shelves, loaded } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves, loaded } = useModels(Shelf, { load: ['items'] });
 
         await vi.waitFor(() => expect(loaded.value).toBe(true));
 
@@ -169,7 +169,7 @@ describe('useModels relations', () => {
             return models;
         });
 
-        const { models: shelves, loaded } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves, loaded } = useModels(Shelf, { load: ['items'] });
 
         shelves.value;
 
@@ -193,7 +193,7 @@ describe('useModels relations', () => {
     it('Ignores related models from other containers', async () => {
         // Arrange
         const shelf = await createShelf('Shelf', ['Item']);
-        const { models: shelves, loaded } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves, loaded } = useModels(Shelf, { load: ['items'] });
 
         await vi.waitFor(() => expect(loaded.value).toBe(true));
 
@@ -212,7 +212,7 @@ describe('useModels relations', () => {
         await Book.create({ title: 'Book', featuredChapterUrl: chapter.url });
         await Book.create({ title: 'Other book' });
 
-        const { models: books, loaded } = useModels(Book, { load: { featuredChapter: true } });
+        const { models: books, loaded } = useModels(Book, { load: ['featuredChapter'] });
         const featured = computed(() => books.value.map(({ featuredChapter }) => featuredChapter?.name ?? null));
 
         await vi.waitFor(() => expect(loaded.value).toBe(true));
@@ -246,7 +246,7 @@ describe('useModels relations', () => {
         await book.update({ featuredChapterUrl: first.url });
 
         const { models: books, loaded } = useModels(Book, {
-            load: { featuredChapter: { book: { chapters: true } } },
+            load: ['featuredChapter.book.chapters'],
         });
         const chapters = computed(() => books.value[0]?.featuredChapter?.book?.chapters.map(({ name }) => name).sort());
 
@@ -287,7 +287,7 @@ describe('useModels relations', () => {
         await first?.setRelationModels('featuredChapter', chapter);
         await second?.setRelationModels('featuredChapter', chapter);
 
-        const { models: books, loaded } = useModels(Book, { load: { featuredChapter: { book: true } } });
+        const { models: books, loaded } = useModels(Book, { load: ['featuredChapter.book'] });
         const originalTitle = () => books.value.find(({ title }) => title === 'Second')?.featuredChapter?.book?.title;
 
         await vi.waitFor(() => expect(loaded.value).toBe(true));
@@ -318,7 +318,7 @@ describe('useModels relations', () => {
             loaded,
             refreshing,
         } = useModels(Book, {
-            load: { featuredChapter: { book: true } },
+            load: ['featuredChapter.book'],
             map: ({ title }) => `${prefix.value} ${title}`,
         });
 
@@ -361,7 +361,7 @@ describe('useModels relations', () => {
         await Book.create({ title: 'Book' });
 
         // Act
-        const { models: books, loaded } = useModels(Book, { load: { featuredChapter: true } });
+        const { models: books, loaded } = useModels(Book, { load: ['featuredChapter'] });
         const featuredChapters = computed<(Chapter | null)[]>(() =>
             books.value.map(({ featuredChapter }) => featuredChapter),
         );
@@ -381,7 +381,7 @@ describe('useModels relations', () => {
         const scope = effectScope();
         const shelf = await createShelf('Fruits', ['Apple']);
         const [apple] = await Item.all();
-        const previousResult = scope.run(() => useModels(Shelf, { load: { items: true } }));
+        const previousResult = scope.run(() => useModels(Shelf, { load: ['items'] }));
 
         await vi.waitFor(() => expect(previousResult?.loaded.value).toBe(true));
 
@@ -392,7 +392,7 @@ describe('useModels relations', () => {
         // Act
         await change(shelf, apple);
 
-        const { models: shelves } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves } = useModels(Shelf, { load: ['items'] });
         const names = () => shelves.value.flatMap(({ items }) => items.map(({ name }) => name)).sort();
 
         // Assert
@@ -406,7 +406,7 @@ describe('useModels relations', () => {
         await createShelf('Fruits', ['Apple']);
 
         const vegetables = await Shelf.create({ name: 'Vegetables' });
-        const { models: items } = useModels(Item, { load: { shelf: true } });
+        const { models: items } = useModels(Item, { load: ['shelf'] });
 
         await vi.waitFor(() => expect(items.value).toHaveLength(1));
 
@@ -425,7 +425,7 @@ describe('useModels relations', () => {
         // Arrange
         await createShelf('Fruits', ['Apple']);
 
-        const { models: shelves, loaded } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves, loaded } = useModels(Shelf, { load: ['items'] });
         const names = () => shelves.value.flatMap(({ items }) => items.map(({ name }) => name));
 
         await vi.waitFor(() => expect(loaded.value).toBe(true));
@@ -445,7 +445,7 @@ describe('useModels relations', () => {
         // Arrange
         await createShelf('Fruits', ['Apple']);
 
-        const { models: shelves, loaded } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves, loaded } = useModels(Shelf, { load: ['items'] });
 
         await vi.waitFor(() => expect(loaded.value).toBe(true));
 
@@ -473,7 +473,7 @@ describe('useModels relations', () => {
         await Post.create({ title: 'Hi' });
 
         const { models: titles, loaded } = useModels(Post, {
-            load: { titleLength: true },
+            load: ['titleLength'],
             where: (post) => post.titleLength.value > 5,
             map: (post) => post.title,
         });
@@ -499,7 +499,7 @@ describe('useModels relations', () => {
         await fruits.relatedItems.save(fruits.items ?? []);
 
         const { models: counts, loaded } = useModels(Shelf, {
-            load: { itemCount: true },
+            load: ['itemCount'],
             map: (shelf) => shelf.itemCount.value,
         });
 
@@ -529,8 +529,8 @@ describe('useModels relations', () => {
 
         await item.setRelationModels('shelf', shelf);
 
-        const { model: reactiveShelf } = useModel(shelf, { load: { items: true } });
-        const { model: reactiveItem } = useModel(item, { load: { shelf: { items: true } } });
+        const { model: reactiveShelf } = useModel(shelf, { load: ['items'] });
+        const { model: reactiveItem } = useModel(item, { load: ['shelf.items'] });
         const itemsCounts = () => [reactiveShelf.value?.items.length, reactiveItem.value?.shelf?.items.length];
         const itemsCountsWhileComputing: unknown[] = [];
 
@@ -558,7 +558,7 @@ describe('useModels relations', () => {
         vi.spyOn(getTrackedModels(Item)[1] as Item, 'loadRelation').mockRejectedValueOnce(readError);
 
         // Act
-        const { models: items, status, loading, error, refresh } = useModels(Item, { load: { shelf: true } });
+        const { models: items, status, loading, error, refresh } = useModels(Item, { load: ['shelf'] });
         const names = () => items.value.map(({ name }) => name);
 
         // Assert
@@ -595,7 +595,7 @@ describe('useModels relations', () => {
         vi.spyOn(carrot, 'isSoftDeleted').mockReturnValue(true);
 
         // Act
-        const { models: items, loaded } = useModels(Item, { load: { shelf: true } });
+        const { models: items, loaded } = useModels(Item, { load: ['shelf'] });
 
         // Assert
         await vi.waitFor(() => expect(loaded.value).toBe(true));
@@ -621,7 +621,7 @@ describe('useModels relations', () => {
                 return loadRelation(...args);
             });
 
-        const { models: items, status, error, refresh } = useModels(Item, { load: { shelf: true } });
+        const { models: items, status, error, refresh } = useModels(Item, { load: ['shelf'] });
 
         await vi.waitFor(() => expect(status.value).toBe('error'));
 
@@ -638,7 +638,7 @@ describe('useModels relations', () => {
         // Arrange
         await createShelf('Fruits', ['Apple']);
 
-        const { models: shelves, loaded } = useModels(Shelf, { load: { items: true } });
+        const { models: shelves, loaded } = useModels(Shelf, { load: ['items'] });
         const statuses: boolean[] = [];
 
         await vi.waitFor(() => expect(loaded.value).toBe(true));
@@ -653,11 +653,35 @@ describe('useModels relations', () => {
         expect(statuses).not.toContain(false);
     });
 
+    it('Merges paths with the same relations', async () => {
+        // Arrange
+        const book = await Book.create({ title: 'Book' });
+        const chapter = await Chapter.create({ name: 'First', bookUrl: book.url });
+
+        await book.update({ featuredChapterUrl: chapter.url });
+
+        // Act
+        const { models: books, loaded } = useModels(Book, {
+            load: ['featuredChapter.book.chapters', 'featuredChapter', 'chapters.book', 'featuredChapter.book'],
+        });
+
+        await vi.waitFor(() => expect(loaded.value).toBe(true));
+
+        // Assert
+        const [loadedBook] = books.value;
+
+        expect(loadedBook?.featuredChapter?.book?.chapters.map(({ name }) => name)).toEqual(['First']);
+        expect(loadedBook?.chapters.map((bookChapter) => bookChapter.book?.title)).toEqual(['Book']);
+    });
+
     it('Rejects unknown relations', () => {
         // @ts-expect-error unknown relation
-        expect(() => useModels(Shelf, { load: { books: true } })).toThrow("Can't load 'books'");
+        expect(() => useModels(Shelf, { load: ['books'] })).toThrow("Can't load 'books'");
 
         // @ts-expect-error unknown nested relation
-        expect(() => useModels(Shelf, { load: { items: { books: true } } })).toThrow("Can't load 'books'");
+        expect(() => useModels(Shelf, { load: ['items.books'] })).toThrow("Can't load 'books'");
+
+        // @ts-expect-error path nested in a computed attribute
+        expect(() => useModels(Shelf, { load: ['itemCount.foo'] })).toThrow("Can't load 'itemCount.foo'");
     });
 });

@@ -72,7 +72,7 @@ describe('useModels cache', () => {
         const resolveItems = deferModels(Item);
 
         // Act
-        const { models: shelves, stale, loaded } = useModels(Shelf, { load: { items: true }, cacheKey: 'shelves' });
+        const { models: shelves, stale, loaded } = useModels(Shelf, { load: ['items'], cacheKey: 'shelves' });
         const items = () => shelves.value.map((model) => model.items.map(({ name }) => name));
 
         // Assert
@@ -104,7 +104,7 @@ describe('useModels cache', () => {
         await change(shelf, apple);
 
         const resolveShelves = deferModels(Shelf);
-        const { models: shelves, stale, loaded } = useModels(Shelf, { load: { items: true }, cacheKey: 'shelves' });
+        const { models: shelves, stale, loaded } = useModels(Shelf, { load: ['items'], cacheKey: 'shelves' });
         const names = () => shelves.value.flatMap(({ items }) => items.map(({ name }) => name)).sort();
 
         await vi.waitFor(() => expect(stale.value).toBe(true));
@@ -128,7 +128,7 @@ describe('useModels cache', () => {
         deferModels(Post);
 
         // Act
-        const { models: posts, stale } = useModels(Post, { load: { titleLength: true }, cacheKey: 'posts' });
+        const { models: posts, stale } = useModels(Post, { load: ['titleLength'], cacheKey: 'posts' });
 
         // Assert
         await vi.waitFor(() => expect(stale.value).toBe(true));
@@ -146,7 +146,7 @@ describe('useModels cache', () => {
         const resolveShelves = deferModels(Shelf);
 
         // Act
-        const { models: shelves, stale, loaded } = useModels(Shelf, { load: { items: true }, cacheKey: 'shelves' });
+        const { models: shelves, stale, loaded } = useModels(Shelf, { load: ['items'], cacheKey: 'shelves' });
 
         await after(50);
 

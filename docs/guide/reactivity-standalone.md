@@ -111,14 +111,11 @@ When a model changes, these functions are called again only for that model. They
 
 ### Loading relations
 
-Use `load` to declare the relations and [computed attributes](https://soukai.js.org/next/guide/advanced/caching.html) you need. Relations can be nested:
+Use `load` to declare the relations and [computed attributes](https://soukai.js.org/next/guide/advanced/caching.html) you need. Use dots for nested relations:
 
 ```ts
 const { models: shows } = useModels(Show, {
-    load: {
-        seasons: { episodes: true },
-        watchProgress: true,
-    },
+    load: ['seasons.episodes', 'watchProgress'],
     where: (show) => show.seasons.length > 1,
 });
 ```
@@ -148,7 +145,7 @@ If you already have a model, for example in a component prop, you can use `useMo
 ```ts
 const props = defineProps<{ show: Show }>();
 const { model: show, loading } = useModel(() => props.show, {
-    load: { seasons: { episodes: true } },
+    load: ['seasons.episodes'],
 });
 ```
 

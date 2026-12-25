@@ -1,14 +1,13 @@
 import type { UseModelsStatus } from '@aerogel/reactivity/composables/useModels';
-import type { LoadTree } from '@aerogel/reactivity/internals/DeclaredRelations';
 import { createQuery } from '@aerogel/reactivity/internals/query';
 import type { Query } from '@aerogel/reactivity/internals/query';
-import type { LoadOptions, LoadedModel, StrictLoadOptions } from '@aerogel/reactivity/lib/models';
+import type { LoadPaths, LoadedModel } from '@aerogel/reactivity/lib/models';
 import type { Model, ModelConstructor } from 'soukai-bis';
 import { computed, effectScope, getCurrentScope, onScopeDispose, toRaw, toValue } from 'vue';
 import type { ComputedRef, EffectScope, MaybeRefOrGetter } from 'vue';
 
-export interface UseModelOptions<T extends Model, TLoad = {}> {
-    load?: TLoad & StrictLoadOptions<T, TLoad>;
+export interface UseModelOptions<T extends Model, TLoad extends readonly string[] = []> {
+    load?: LoadPaths<T, TLoad>;
 }
 
 export interface UseModelResult<T extends Model> {
@@ -24,11 +23,11 @@ export function useModel<T extends Model>(
     source: MaybeRefOrGetter<T>,
     options?: { load?: undefined },
 ): UseModelResult<T> & { model: ComputedRef<T> };
-export function useModel<T extends Model, const TLoad extends LoadOptions<T> = {}>(
+export function useModel<T extends Model, const TLoad extends readonly string[] = []>(
     source: MaybeRefOrGetter<T | null | undefined>,
     options?: UseModelOptions<T, TLoad>,
 ): UseModelResult<LoadedModel<T, TLoad>>;
-export function useModel<T extends Model, const TLoad extends LoadOptions<T> = {}>(
+export function useModel<T extends Model, const TLoad extends readonly string[] = []>(
     source: MaybeRefOrGetter<T | null | undefined>,
     options: UseModelOptions<T, TLoad> = {},
 ): UseModelResult<LoadedModel<T, TLoad>> {
@@ -54,7 +53,7 @@ export function useModel<T extends Model, const TLoad extends LoadOptions<T> = {
                     isLoaded: () => !!rawModel.value,
                 },
                 includeSoftDeleted: true,
-                load: options.load as LoadTree | undefined,
+                load: options.load,
             }),
         ) as Query<T>;
 
