@@ -76,6 +76,25 @@ describe('useModel', () => {
         expectTypeOf(uncertainShelf.value).exclude(null).toHaveProperty('items').toBeNullable();
     });
 
+    it('Loads relations without reading the result', async () => {
+        // Arrange
+        const fruits = await createShelf('Fruits', ['Apple']);
+        const vegetables = await createShelf('Vegetables', ['Carrot']);
+        const source = shallowRef(fruits);
+
+        // Act
+        useModel(source, { load: ['items'] });
+
+        // Assert
+        await vi.waitFor(() => expect(fruits.items).toHaveLength(1));
+
+        // Act - Change
+        source.value = vegetables;
+
+        // Assert - Change
+        await vi.waitFor(() => expect(vegetables.items).toHaveLength(1));
+    });
+
     it('Stops loading relations after its scope is disposed', async () => {
         // Arrange
         const shelf = await createShelf('Fruits', ['Apple']);

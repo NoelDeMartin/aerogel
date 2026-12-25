@@ -3,7 +3,7 @@ import { createQuery } from '@aerogel/reactivity/internals/query';
 import type { Query } from '@aerogel/reactivity/internals/query';
 import type { LoadPaths, LoadedModel } from '@aerogel/reactivity/lib/models';
 import type { Model, ModelConstructor } from 'soukai-bis';
-import { computed, effectScope, getCurrentScope, onScopeDispose, toRaw, toValue } from 'vue';
+import { computed, effectScope, getCurrentScope, onScopeDispose, toRaw, toValue, watchEffect } from 'vue';
 import type { ComputedRef, EffectScope, MaybeRefOrGetter } from 'vue';
 
 export interface UseModelOptions<T extends Model, TLoad extends readonly string[] = []> {
@@ -71,6 +71,8 @@ export function useModel<T extends Model, const TLoad extends readonly string[] 
 
         return model.value ? 'success' : 'pending';
     });
+
+    options.load && watchEffect(() => query.value?.result.value);
 
     getCurrentScope() &&
         onScopeDispose(() => {
