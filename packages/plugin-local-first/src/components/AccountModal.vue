@@ -55,6 +55,10 @@
                     </Link>
                 </div>
             </div>
+            <div v-else-if="canResumeSync" class="mt-4 flex items-center gap-2">
+                <IconPause class="mt-0.5 size-6 shrink-0 self-start text-gray-500 dark:text-gray-400" />
+                <Markdown lang-key="localFirst.info.paused" lang-default="Synchronization paused" />
+            </div>
             <div v-else-if="!$localFirst.ready" class="mt-4 flex items-center gap-2">
                 <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-yellow-500" />
                 <Markdown lang-key="localFirst.info.setup" lang-default="Your data is not backed up yet." />
@@ -94,6 +98,7 @@
                     lang-default="You are disconnected from your Solid account, all the changes you make will remain in your device."
                 />
             </div>
+            <AccountModalCustomSync v-for="(status, index) of customSyncStatuses" :key="index" :status />
             <AdvancedOptions class="mt-2">
                 <ul class="flex flex-col gap-2">
                     <li>
@@ -108,6 +113,13 @@
                             v-model="$localFirst.startupSync"
                             label-class="text-base"
                             :label="$td('localFirst.advanced.startupSync', 'Synchronize on startup')"
+                        />
+                    </li>
+                    <li v-for="(option, index) of customSyncOptions" :key="index">
+                        <Checkbox
+                            v-model="option.enabled.value"
+                            label-class="text-base"
+                            :label="translate(option.langKey)"
                         />
                     </li>
                     <li>
@@ -136,18 +148,36 @@
             </AdvancedOptions>
         </div>
 
-        <div v-if="!$solid.loginOngoing" class="mt-4 flex flex-row-reverse justify-start gap-2">
-            <Button v-if="$localFirst.syncing" variant="secondary" :disabled="pausingSync" @click="pauseSync()">
-                <IconPause class="size-5" />
-                <span>{{
-                    pausingSync
-                        ? $td('localFirst.pausing', 'Pausing...')
-                        : $td('localFirst.pause', 'Pause synchronization')
-                }}</span>
+        <div v-if="!$solid.loginOngoing" class="mt-4 flex flex-row-reverse flex-wrap justify-start gap-2">
+            <Button v-if="running || pausing" variant="secondary" :disabled="pausing" @click="pause()">
+                <template v-if="$solid.isLoggedIn()">
+                    <IconPause class="size-5" />
+                    <span>{{
+                        pausing
+                            ? $td('localFirst.pausing', 'Pausing...')
+                            : $td('localFirst.pause', 'Pause synchronization')
+                    }}</span>
+                </template>
+                <template v-else>
+                    <IconStop class="size-5" />
+                    <span>{{
+                        pausing
+                            ? $td('localFirst.stopping', 'Stopping...')
+                            : $td('localFirst.stop', 'Stop synchronization')
+                    }}</span>
+                </template>
             </Button>
-            <Button v-else-if="!$solid.isLoggedIn()" @click="$solid.reconnect({ force: true })">
+            <Button v-else-if="!$solid.isLoggedIn()" :disabled="reconnecting" @click="reconnect()">
                 <IconRefresh class="size-5" />
                 <span>{{ $td('localFirst.reconnect', 'Reconnect') }}</span>
+            </Button>
+            <Button
+                v-else-if="canResumeSync || customSyncStatuses.length > 0"
+                :disabled="$localFirst.offline"
+                @click="resume()"
+            >
+                <IconRefresh class="size-5" />
+                <span>{{ $td('localFirst.resume', 'Resume synchronization') }}</span>
             </Button>
             <Button
                 v-else-if="$localFirst.ready"
@@ -157,11 +187,11 @@
                 <IconRefresh class="size-5" />
                 <span>{{ $td('localFirst.sync', 'Synchronize') }}</span>
             </Button>
-            <Button v-else @click="(($localFirst.setupDismissed = false), close())">
+            <Button v-if="canSetup" @click="(($localFirst.setupDismissed = false), close())">
                 <IconCloudUpload class="size-5" />
                 <span>{{ $td('localFirst.setup.submit', 'Back up now') }}</span>
             </Button>
-            <Button v-if="!$localFirst.syncing" variant="secondary" @click="$solid.logout()">
+            <Button v-if="!running && !pausing" variant="secondary" @click="$solid.logout()">
                 <IconLogout class="size-5" />
                 <span>
                     {{
@@ -186,14 +216,18 @@ import {
     Modal,
     ProgressBar,
     SettingsModal,
+    translate,
     translateWithDefault,
     useEvent,
     useModal,
 } from '@aerogel/core';
+import { useCustomSyncs } from '@aerogel/plugin-local-first/composables/useCustomSyncs';
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
 import { ProfileCard, Solid, getAuthenticator } from '@aerogel/plugin-solid';
+import { arrayFilter } from '@noeldemartin/utils';
 import { computed, ref } from 'vue';
 import IconPause from '~icons/ic/baseline-pause';
+import IconStop from '~icons/ic/baseline-stop';
 import IconCloudUpload from '~icons/ic/sharp-cloud-upload';
 import IconWarning from '~icons/ion/warning';
 import IconLogout from '~icons/material-symbols/logout-rounded';
@@ -201,8 +235,19 @@ import IconCheckmarkOutline from '~icons/zondicons/checkmark-outline';
 import IconCog from '~icons/zondicons/cog';
 import IconRefresh from '~icons/zondicons/refresh';
 
+import AccountModalCustomSync from './AccountModalCustomSync.vue';
+
 const { close } = useModal();
-const pausingSync = ref(false);
+const customSyncs = useCustomSyncs();
+const customSyncStatuses = customSyncs.statuses;
+const customSyncOptions = arrayFilter(LocalFirst.customSyncs.map(({ advancedOption }) => advancedOption));
+const running = computed(() => LocalFirst.syncing || customSyncs.running.value);
+const pausing = ref(false);
+const reconnecting = ref(false);
+const canResumeSync = computed(() => LocalFirst.syncPaused && Solid.isLoggedIn());
+const canSetup = computed(
+    () => Solid.isLoggedIn() && !LocalFirst.ready && !canResumeSync.value && !running.value && !pausing.value,
+);
 const pollingText = translateWithDefault('localFirst.advanced.polling', 'Synchronize every {minutes} minutes', {
     minutes: '%%separator%%',
 }).split('%%separator%%');
@@ -292,16 +337,29 @@ const errorDescription = computed(() => {
 const showSolidErrorDetails = computed(() => Boolean(Solid.error && typeof Solid.error !== 'string'));
 const showErrorDetails = computed(() => error.value && typeof error.value !== 'string');
 
-async function pauseSync() {
-    if (!LocalFirst.syncJob) {
-        return;
+async function pause() {
+    pausing.value = true;
+
+    try {
+        await Promise.all([Solid.isLoggedIn() ? customSyncs.pause() : customSyncs.stop(), LocalFirst.pauseSync()]);
+    } finally {
+        pausing.value = false;
     }
+}
 
-    pausingSync.value = true;
+async function reconnect() {
+    reconnecting.value = true;
 
-    await Promise.race([LocalFirst.syncJob.cancel(), LocalFirst.syncJob.completed]);
+    await customSyncs.pause();
 
-    pausingSync.value = false;
+    reconnecting.value = false;
+
+    await Solid.reconnect({ force: true });
+}
+
+function resume() {
+    void customSyncs.resume();
+    void LocalFirst.sync({ refreshUserProfile: true });
 }
 
 useEvent('auth:logout', close);

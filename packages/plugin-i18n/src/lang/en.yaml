@@ -102,6 +102,9 @@ account:
 localFirst:
     pause: Pause synchronization
     pausing: Pausing...
+    resume: Resume synchronization
+    stop: Stop synchronization
+    stopping: Stopping...
     reconnect: Reconnect
     sync: Synchronize
     syncFailed: Sync failed
@@ -141,6 +144,7 @@ localFirst:
         submit: Log in
     info:
         syncing: Synchronizing...
+        paused: Synchronization paused
         reconnecting: Reconnecting...
         error: There has been an error connecting.
         disconnected: You are disconnected from your Solid account, all the changes you make will remain in your device.

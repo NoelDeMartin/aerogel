@@ -1,25 +1,36 @@
+import LocalFirstFake from '@aerogel/plugin-local-first/services/LocalFirst.fake';
 import {
     accountStoryArgTypes,
     accountStoryArgs,
+    customSyncsStoryArgTypes,
+    customSyncsStoryArgs,
     useAccountState,
+    useCustomSyncsState,
     type AccountStoryArgs,
+    type CustomSyncsStoryArgs,
 } from '@aerogel/plugin-local-first/testing/storybook';
+import StorySyncJob from '@aerogel/plugin-local-first/testing/stubs/StorySyncJob';
+import { SolidFake } from '@aerogel/plugin-solid';
 import { ModalStory, modalStoryParameters } from '@aerogel/storybook';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { SyncStatuses } from 'soukai-bis';
+import { screen, userEvent } from 'storybook/test';
+import { onUnmounted, watch } from 'vue';
 
 import AccountModal from './AccountModal.vue';
 
+type StoryArgs = AccountStoryArgs & CustomSyncsStoryArgs;
 type Story = StoryObj<typeof meta>;
 
-const meta: Meta<AccountStoryArgs> = {
+const meta: Meta<StoryArgs> = {
     title: 'Local First/AccountModal',
     component: AccountModal,
     tags: ['!autodocs'],
     parameters: modalStoryParameters,
-    argTypes: accountStoryArgTypes,
+    argTypes: { ...accountStoryArgTypes, ...customSyncsStoryArgTypes },
     args: {
         ...accountStoryArgs,
+        ...customSyncsStoryArgs,
         session: 'logged-in',
         syncStatus: SyncStatuses.Online,
         syncReady: true,
@@ -27,8 +38,23 @@ const meta: Meta<AccountStoryArgs> = {
     render: (args) => ({
         setup() {
             useAccountState(args);
+            useCustomSyncsState(args);
+            watch(
+                () => args.syncStatus,
+                (syncStatus) => {
+                    LocalFirstFake.syncJob =
+                        syncStatus === SyncStatuses.Syncing
+                            ? new StorySyncJob({
+                                  userProfile: SolidFake.fakeProfile(args.userName),
+                                  applicationModels: [],
+                              })
+                            : null;
+                },
+                { immediate: true },
+            );
+            onUnmounted(() => (LocalFirstFake.syncJob = null));
 
-            return () => <ModalStory component={AccountModal} />;
+            return () => <ModalStory key={`${args.customSyncs}-${args.customSyncStatus}`} component={AccountModal} />;
         },
     }),
 };
@@ -41,6 +67,10 @@ export const LocalChanges: Story = {
 
 export const Syncing: Story = {
     args: { syncStatus: SyncStatuses.Syncing },
+};
+
+export const Paused: Story = {
+    args: { syncPaused: true },
 };
 
 export const Offline: Story = {
@@ -69,6 +99,33 @@ export const SessionExpired: Story = {
 
 export const ConnectionError: Story = {
     args: { session: 'error', syncStatus: SyncStatuses.Disconnected },
+};
+
+export const WithCustomSync: Story = {
+    args: { customSyncs: 1, customSyncStatus: 'running' },
+};
+
+export const WithCustomSyncWhileSyncing: Story = {
+    args: { ...Syncing.args, customSyncs: 1, customSyncStatus: 'running' },
+};
+
+export const WithMultipleCustomSyncs: Story = {
+    args: { customSyncs: 2, customSyncStatus: 'running' },
+};
+
+export const WithCustomSyncPaused: Story = {
+    args: { ...Paused.args, customSyncs: 1, customSyncStatus: 'paused' },
+};
+
+export const WithCustomSyncWhileDisconnected: Story = {
+    args: { ...SessionExpired.args, customSyncs: 1, customSyncStatus: 'running' },
+};
+
+export const WithCustomSyncAdvancedOption: Story = {
+    args: { customSyncs: 1, customSyncStatus: 'idle' },
+    async play() {
+        await userEvent.click(await screen.findByText('Advanced options'));
+    },
 };
 
 export default meta;

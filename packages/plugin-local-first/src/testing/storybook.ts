@@ -1,10 +1,12 @@
 import { AppFake } from '@aerogel/core';
+import type { CustomSync } from '@aerogel/plugin-local-first/services/LocalFirst';
 import LocalFirstFake from '@aerogel/plugin-local-first/services/LocalFirst.fake';
 import { SolidFake } from '@aerogel/plugin-solid';
+import { range } from '@noeldemartin/utils';
 import type { ArgTypes } from '@storybook/vue3-vite';
 import { SyncSetupStatuses, SyncStatuses } from 'soukai-bis';
 import type { SyncSetupPhase, SyncSetupStatus, SyncStatus } from 'soukai-bis';
-import { watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 
 const disconnectedReasons = {
     disconnected: 'login-required',
@@ -20,6 +22,34 @@ function getSetupPhase(ready: boolean, ongoing: boolean): SyncSetupPhase | null 
     return ongoing ? 'started' : null;
 }
 
+function createStoryCustomSync(args: CustomSyncsStoryArgs): CustomSync {
+    const status = ref(args.customSyncStatus);
+
+    return {
+        status: computed(() => {
+            if (status.value === 'idle') {
+                return null;
+            }
+
+            const paused = status.value === 'paused';
+
+            return {
+                label: paused ? 'Recipes synchronization paused' : args.customSyncLabel,
+                details: args.customSyncDetails,
+                progress: args.customSyncProgress,
+                paused,
+            };
+        }),
+        pause: () => (status.value = 'paused'),
+        resume: () => (status.value = 'running'),
+        stop: () => (status.value = 'idle'),
+        advancedOption: {
+            langKey: 'Synchronize recipes on startup',
+            enabled: ref(true),
+        },
+    };
+}
+
 export const AccountSessions = ['logged-out', 'logged-in', 'disconnected', 'expired', 'error'] as const;
 
 export type AccountSession = (typeof AccountSessions)[number];
@@ -33,6 +63,7 @@ export interface AccountStoryArgs {
     syncReady: boolean;
     localChangesCount: number;
     syncError: string;
+    syncPaused: boolean;
     setupStatus: SyncSetupStatus;
     setupOngoing: boolean;
     setupPaused: boolean;
@@ -49,6 +80,7 @@ export const accountStoryArgs: AccountStoryArgs = {
     syncReady: false,
     localChangesCount: 0,
     syncError: '',
+    syncPaused: false,
     setupStatus: SyncSetupStatuses.Pending,
     setupOngoing: false,
     setupPaused: false,
@@ -74,6 +106,7 @@ export const accountStoryArgTypes = {
     syncReady: { control: 'boolean', description: 'Whether data has been backed up to the Solid POD.' },
     localChangesCount: { control: { type: 'number', min: 0 } },
     syncError: { control: 'text' },
+    syncPaused: { control: 'boolean', description: 'Whether the user paused the synchronization.' },
     setupStatus: { control: 'select', options: Object.values(SyncSetupStatuses) },
     setupOngoing: {
         control: 'boolean',
@@ -125,6 +158,7 @@ export function useAccountState(args: Partial<AccountStoryArgs>): void {
                 syncSetupStatus: arg('setupStatus'),
                 localChangesCount: arg('localChangesCount'),
                 syncError: syncErrorMessage ? new Error(syncErrorMessage) : null,
+                syncPaused: arg('syncPaused'),
                 setupPaused: arg('setupPaused'),
                 setupDismissed: arg('setupDismissed'),
                 setupError: setupErrorMessage ? new Error(setupErrorMessage) : null,
@@ -132,4 +166,45 @@ export function useAccountState(args: Partial<AccountStoryArgs>): void {
         },
         { immediate: true },
     );
+}
+
+export const CustomSyncStoryStatuses = ['idle', 'running', 'paused'] as const;
+
+export type CustomSyncStoryStatus = (typeof CustomSyncStoryStatuses)[number];
+
+export interface CustomSyncsStoryArgs {
+    customSyncs: number;
+    customSyncStatus: CustomSyncStoryStatus;
+    customSyncLabel: string;
+    customSyncDetails: string;
+    customSyncProgress: number;
+}
+
+export const customSyncsStoryArgs: CustomSyncsStoryArgs = {
+    customSyncs: 0,
+    customSyncStatus: 'idle',
+    customSyncLabel: 'Synchronizing recipes...',
+    customSyncDetails: '3 of 12 recipes',
+    customSyncProgress: 0.25,
+};
+
+export const customSyncsStoryArgTypes = {
+    customSyncs: {
+        control: { type: 'number', min: 0 },
+        description: 'Number of syncs specific to the app, configured with the `syncs` option of the plugin.',
+    },
+    customSyncStatus: { control: 'inline-radio', options: CustomSyncStoryStatuses },
+    customSyncLabel: { control: 'text' },
+    customSyncDetails: { control: 'text' },
+    customSyncProgress: { control: { type: 'range', min: 0, max: 1, step: 0.05 } },
+} satisfies ArgTypes<CustomSyncsStoryArgs>;
+
+export function useCustomSyncsState(args: CustomSyncsStoryArgs): void {
+    watch(
+        [() => args.customSyncs, () => args.customSyncStatus],
+        () => (LocalFirstFake.customSyncs = range(args.customSyncs).map(() => createStoryCustomSync(args))),
+        { immediate: true },
+    );
+
+    onUnmounted(() => (LocalFirstFake.customSyncs = []));
 }

@@ -51,6 +51,7 @@
         "fake-indexeddb": "catalog:",
         "publint": "catalog:",
         "soukai-bis": "catalog:",
+        "storybook": "catalog:",
         "zod": "catalog:"
     },
     "peerDependencies": {

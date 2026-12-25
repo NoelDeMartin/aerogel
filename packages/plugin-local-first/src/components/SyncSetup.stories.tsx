@@ -6,21 +6,16 @@ import {
     useAccountState,
     type AccountStoryArgs,
 } from '@aerogel/plugin-local-first/testing/storybook';
+import StorySyncJob from '@aerogel/plugin-local-first/testing/stubs/StorySyncJob';
 import { SolidFake } from '@aerogel/plugin-solid';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
-import { SyncJob, SyncSetupStatuses, SyncStatuses } from 'soukai-bis';
+import { SyncSetupStatuses, SyncStatuses } from 'soukai-bis';
 import { onUnmounted, watch } from 'vue';
 
 import SyncSetup from './SyncSetup.vue';
 
 type StoryArgs = AccountStoryArgs & { customIcon: boolean; showProgress: boolean };
 type Story = StoryObj<typeof meta>;
-
-class StorySyncJob extends SyncJob {
-    public override get progress(): number {
-        return 0.6;
-    }
-}
 
 const meta: Meta<StoryArgs> = {
     title: 'Local First/SyncSetup',

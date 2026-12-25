@@ -8,9 +8,10 @@
         >
             <SolidAvatar class="size-full" />
             <div
-                v-if="accountStatus.spinnerClasses"
+                v-if="spinnerClasses"
+                aria-hidden="true"
                 class="absolute -inset-1 animate-spin rounded-full border-2 border-[currentColor_transparent]"
-                :class="accountStatus.spinnerClasses"
+                :class="spinnerClasses"
             />
             <span class="sr-only">{{ $td('account.open', 'Open account') }}</span>
         </button>
@@ -20,11 +21,13 @@
         >
             <span class="sr-only">{{ accountStatus.message }}</span>
         </div>
+        <span role="status" class="sr-only">{{ customSyncLabels }}</span>
     </div>
 </template>
 
 <script setup lang="ts">
 import { translateWithDefault } from '@aerogel/core';
+import { useCustomSyncs } from '@aerogel/plugin-local-first/composables/useCustomSyncs';
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
 import { Solid, SolidAvatar } from '@aerogel/plugin-solid';
 import { SyncStatuses } from 'soukai-bis';
@@ -38,6 +41,8 @@ interface AccountStatus {
     spinnerClasses?: string;
 }
 
+const { statuses: customSyncStatuses, running: customSyncsRunning } = useCustomSyncs();
+const customSyncLabels = computed(() => customSyncStatuses.value.map(({ label }) => label).join(', '));
 const accountStatus = computed((): AccountStatus => {
     if (LocalFirst.syncing) {
         return {
@@ -94,6 +99,9 @@ const accountStatus = computed((): AccountStatus => {
         message: getAccountStatusMessage() ?? '',
     };
 });
+const spinnerClasses = computed(
+    () => accountStatus.value.spinnerClasses ?? (customSyncsRunning.value ? 'text-green-500' : null),
+);
 
 function getAccountStatusMessage(): string | undefined {
     switch (LocalFirst.status) {

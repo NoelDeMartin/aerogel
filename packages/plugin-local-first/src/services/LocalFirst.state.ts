@@ -66,6 +66,7 @@ export default defineServiceState({
         syncSetupStatus: SyncSetupStatuses.Pending as SyncSetupStatus,
         syncError: null as Nullable<ErrorSource>,
         syncJob: null as Nullable<SyncJob>,
+        syncPaused: false,
     }),
     computed: {
         ready: ({ setupPhase }) => isSetupPhaseReady(setupPhase),

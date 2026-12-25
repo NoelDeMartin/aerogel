@@ -19,7 +19,7 @@ export class FakeLocalFirstService extends LocalFirstService {
     }
 
     public override async sync(): Promise<void> {
-        // Synchronizing is not supported.
+        this.syncPaused = false;
     }
 
     protected override async boot(): Promise<void> {

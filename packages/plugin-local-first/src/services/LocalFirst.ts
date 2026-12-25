@@ -16,6 +16,7 @@ import SyncWorker from '@aerogel/plugin-local-first/workers/SyncWorker';
 import { Solid, fileResponse } from '@aerogel/plugin-solid';
 import { bootSync, refreshTrackedModels } from '@aerogel/reactivity';
 import {
+    PromisedValue,
     after,
     facade,
     getLocationQueryParameter,
@@ -53,6 +54,7 @@ import type {
     SyncConflict,
     SyncConflictResolution,
     SyncFailuresError,
+    SyncJob,
     SyncSession,
     SyncSetupPhase,
     SyncSetupStatus,
@@ -60,6 +62,7 @@ import type {
     SyncState,
 } from 'soukai-bis';
 import { watch } from 'vue';
+import type { Ref } from 'vue';
 
 import Service, { isSetupPhaseOngoing, isSetupPhaseReady } from './LocalFirst.state';
 
@@ -97,16 +100,39 @@ export interface SyncCompletedPayload {
     succeeded: boolean;
 }
 
+export interface CustomSyncStatus {
+    label: string;
+    details?: string;
+    progress: number;
+    paused?: boolean;
+}
+
+export interface CustomSyncOption {
+    langKey: string;
+    enabled: Ref<boolean>;
+}
+
+export interface CustomSync {
+    status: Readonly<Ref<CustomSyncStatus | null>>;
+    pause(): unknown;
+    resume(): unknown;
+    stop(): unknown;
+    advancedOption?: CustomSyncOption;
+}
+
 export class LocalFirstService extends Service {
+    public customSyncs: CustomSync[] = [];
     public conflictHandler: ConflictHandler | null = null;
     public maxErrors?: number;
     public maxExternalErrors?: number;
     public syncWorkerEnabled = true;
     private syncStartedAt: number | null = null;
+    private pendingPause: PromisedValue<SyncJob | null> | null = null;
     private setupScreenLockAcquired = false;
 
     public async setup(options: SetupOptions = {}): Promise<void> {
         this.setupDismissed = false;
+        this.syncPaused = false;
 
         await silenced(this.requireSyncSession().setup(options));
     }
@@ -132,6 +158,8 @@ export class LocalFirstService extends Service {
             return;
         }
 
+        this.syncPaused = false;
+
         if (options.refreshUserProfile) {
             await Solid.refreshUserProfile();
         }
@@ -140,6 +168,22 @@ export class LocalFirstService extends Service {
 
         if (isTesting() && this.syncError) {
             throw this.syncError;
+        }
+    }
+
+    public async pauseSync(): Promise<void> {
+        this.syncPaused = true;
+
+        let job = this.syncJob ?? (await this.waitForSyncJob());
+
+        while (job) {
+            await Promise.race([job.cancel(), silenced(job.completed)]);
+
+            if (job.cancelled) {
+                return;
+            }
+
+            job = await this.waitForSyncJob();
         }
     }
 
@@ -187,8 +231,20 @@ export class LocalFirstService extends Service {
             { flush: 'sync' },
         );
 
+        this.watchSyncSettings();
+
+        Events.on('auth:login', () => this.login());
+        Events.on('auth:before-logout', () => this.beforeLogout());
+        Events.on('auth:logout', () => this.logout());
+        Events.on('auth:after-logout', () => this.refreshTrackedModels());
+        Events.on('purge-storage', { priority: EventListenerPriorities.Low }, () => this.refreshTrackedModels());
+        Events.on('purge-storage', { priority: EventListenerPriorities.Low }, () => Sync.refreshLocalChanges());
+        Events.once('application-mounted', () => this.onApplicationMounted());
+    }
+
+    protected watchSyncSettings(): void {
         watch(
-            () => this.autoPush,
+            () => this.autoPush && !this.syncPaused,
             (autoPush) => Sync.session?.setAutoPush(autoPush),
             { flush: 'sync' },
         );
@@ -204,14 +260,6 @@ export class LocalFirstService extends Service {
             (pollingInterval) => Sync.session?.setPollingInterval(pollingInterval),
             { flush: 'sync' },
         );
-
-        Events.on('auth:login', () => this.login());
-        Events.on('auth:before-logout', () => this.beforeLogout());
-        Events.on('auth:logout', () => this.logout());
-        Events.on('auth:after-logout', () => this.refreshTrackedModels());
-        Events.on('purge-storage', { priority: EventListenerPriorities.Low }, () => this.refreshTrackedModels());
-        Events.on('purge-storage', { priority: EventListenerPriorities.Low }, () => Sync.refreshLocalChanges());
-        Events.once('application-mounted', () => this.onApplicationMounted());
     }
 
     protected async resolveConflict(conflict: SyncConflict): Promise<SyncConflictResolution> {
@@ -266,6 +314,9 @@ export class LocalFirstService extends Service {
 
     protected async login(): Promise<void> {
         await Sync.session?.disconnect();
+
+        this.syncPaused = false;
+
         await Sync.connect({
             networkConnectionManager: this.createNetworkConnectionManager(),
             autoPush: this.autoPush,
@@ -348,6 +399,10 @@ export class LocalFirstService extends Service {
             this.syncJob = changes.activeJob;
         }
 
+        if (changes.activeJob || changes.syncing === false) {
+            this.resolvePendingPause(changes.activeJob ?? null);
+        }
+
         if ('error' in changes) {
             this.syncError = changes.error as Nullable<ErrorSource>;
         }
@@ -366,6 +421,27 @@ export class LocalFirstService extends Service {
             this.status = Sync.status;
             this.syncSetupStatus = Sync.setupStatus;
         }
+    }
+
+    private async waitForSyncJob(): Promise<SyncJob | null> {
+        if (!Sync.session?.syncing) {
+            return null;
+        }
+
+        this.pendingPause ??= new PromisedValue();
+
+        return this.pendingPause;
+    }
+
+    private resolvePendingPause(job: SyncJob | null): void {
+        if (!this.pendingPause) {
+            return;
+        }
+
+        void job?.cancel();
+
+        this.pendingPause.resolve(job);
+        this.pendingPause = null;
     }
 
     private updateSetupRunning(setupRunning: boolean): void {
@@ -503,7 +579,7 @@ export class LocalFirstService extends Service {
     }
 
     private getPollingInterval(): number | null {
-        return this.pollingEnabled ? this.pollingMinutes * 60 * 1000 : null;
+        return this.pollingEnabled && !this.syncPaused ? this.pollingMinutes * 60 * 1000 : null;
     }
 
     private requireSyncSession(): SyncSession {

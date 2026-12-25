@@ -27,6 +27,7 @@ const invadedMethods = [
     'onApplicationMounted',
     'resolveConflict',
     'serializePersistedState',
+    'watchSyncSettings',
 ] as const;
 
 function addFakeFailure(failures: Map<string, unknown[]>, { url, error }: { url: string; error: unknown }): void {
@@ -78,6 +79,10 @@ export async function connect(
 
     await localFirst.bootSync();
     await localFirst.login();
+}
+
+export function modelContainerUrls(defaultContainerUrl: string): ModelContainerUrls {
+    return { default: defaultContainerUrl, registered: [], unlisted: [], instances: [] };
 }
 
 export function fakeTypeIndex(registrations: [ModelConstructor, string][] = []): ModelWithUrl<TypeIndex> {

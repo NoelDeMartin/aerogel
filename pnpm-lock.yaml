@@ -630,6 +630,9 @@ importers:
       soukai-bis:
         specifier: next
         version: 0.0.0-next.d7379ee8a305da31f448a6c079377da558844eea(@noeldemartin/testing@0.0.0-next.c6c2d92cd45ae9e2e721dcd499d5c5d9c460a748(vitest@5.1.2)(vue@3.5.48(typescript@5.9.3)))(fake-indexeddb@6.2.9)(vitest@5.1.2)(vue@3.5.48(typescript@5.9.3))(zod@4.6.7)
+      storybook:
+        specifier: 'catalog:'
+        version: 10.6.11(@types/react@19.3.4)(react@19.3.1)(vite-plus@1.11.1(@arethetypeswrong/core@0.18.5)(@types/node@26.6.12)(@vitest/ui@5.1.2)(@volar/typescript@2.4.36(typescript@5.9.3))(@vue/language-core@3.4.4)(esbuild@0.28.2)(happy-dom@20.14.6)(jiti@2.7.0)(playwright@1.66.1)(publint@0.3.25)(terser@5.51.4)(typescript@5.9.3)(vue-tsc@3.4.4(typescript@5.9.3))(yaml@2.9.1))
       zod:
         specifier: ^4.3.4
         version: 4.6.7

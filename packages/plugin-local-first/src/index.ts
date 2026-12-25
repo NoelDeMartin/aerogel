@@ -1,7 +1,7 @@
 import { App, UI, bootServices, registerFakeService } from '@aerogel/core';
 import type { Plugin } from '@aerogel/core';
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
-import type { ConflictHandler } from '@aerogel/plugin-local-first/services/LocalFirst';
+import type { ConflictHandler, CustomSync } from '@aerogel/plugin-local-first/services/LocalFirst';
 import LocalFirstFake from '@aerogel/plugin-local-first/services/LocalFirst.fake';
 
 import settings from './components/settings';
@@ -18,6 +18,7 @@ export interface Options {
     maxErrors?: number;
     maxExternalErrors?: number;
     handleConflict?: ConflictHandler;
+    syncs?: CustomSync[];
     syncWorker?: boolean;
 }
 
@@ -36,6 +37,7 @@ export default function localFirst(options: Options = {}): Plugin {
             settings.forEach((setting) => App.addSetting(setting));
 
             LocalFirst.conflictHandler = options.handleConflict ?? null;
+            LocalFirst.customSyncs = options.syncs ?? [];
             LocalFirst.maxErrors = options.maxErrors;
             LocalFirst.maxExternalErrors = options.maxExternalErrors;
             LocalFirst.syncWorkerEnabled = options.syncWorker ?? true;

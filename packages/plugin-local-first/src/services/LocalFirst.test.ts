@@ -6,6 +6,7 @@ import {
     fakeTypeIndex,
     invadedLocalFirst,
     logIn,
+    modelContainerUrls,
 } from '@aerogel/plugin-local-first/services/testing/helpers';
 import type { InvadedLocalFirst } from '@aerogel/plugin-local-first/services/testing/helpers';
 import Post from '@aerogel/plugin-local-first/testing/stubs/models/Post';
@@ -14,7 +15,7 @@ import { Solid } from '@aerogel/plugin-solid';
 import { useModels } from '@aerogel/reactivity';
 import { SolidDocument } from '@noeldemartin/solid-utils';
 import { Sync, SyncStatuses, isResourceConflict, requireEngine, tracksLocalChanges } from 'soukai-bis';
-import type { ModelContainerUrls, ResourceConflict, SyncSource } from 'soukai-bis';
+import type { ResourceConflict, SyncSource } from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 describe('LocalFirst', () => {
@@ -645,10 +646,6 @@ describe('LocalFirst', () => {
         expect(result).toEqual('done');
         expect(synchronize).toHaveBeenCalledOnce();
     });
-
-    function modelContainerUrls(defaultContainerUrl: string): ModelContainerUrls {
-        return { default: defaultContainerUrl, registered: [], unlisted: [], instances: [] };
-    }
 
     async function createResourceConflict(): Promise<ResourceConflict> {
         const post = await Post.create({ title: 'Hello World' });
