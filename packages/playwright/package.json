@@ -11,6 +11,7 @@
     "files": [
         "src",
         "dist",
+        "config",
         "!src/**/*.test.ts"
     ],
     "type": "module",
