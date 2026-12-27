@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 
 import { generate404Assets } from '@aerogel/vite/lib/404';
+import { bannerMiddleware, generateBannerAsset, resolveBanner } from '@aerogel/vite/lib/banner';
+import type { AppBanner } from '@aerogel/vite/lib/banner';
 import { buildComponentsPlugin } from '@aerogel/vite/lib/components';
 import {
     configureAliases,
@@ -53,7 +55,7 @@ import type { VirtualAerogel } from 'virtual:aerogel';
 import type { Plugin } from 'vite';
 import type { ManifestOptions } from 'vite-plugin-pwa';
 
-export type { Options, AppInfo, ClientIDDocument, ThemeColors };
+export type { Options, AppBanner, AppInfo, ClientIDDocument, ThemeColors };
 
 export * from './resolvers';
 
@@ -124,11 +126,12 @@ export default function Aerogel(options: Options = {}): Plugin[] {
                 await after({ ms: 100 });
 
                 app.baseUrl = options.developmentHost
-                    ? `https://${options.developmentHost}/`
+                    ? `https://${options.developmentHost}${app.basePath}`
                     : (server.resolvedUrls?.network?.[0] ?? server.resolvedUrls?.local?.[0] ?? app.baseUrl);
             });
 
             server.middlewares.use(iconsMiddleware(app));
+            server.middlewares.use(bannerMiddleware(app));
             server.middlewares.use(solidMiddleware(app));
 
             if (!options.lib) {
@@ -154,7 +157,6 @@ export default function Aerogel(options: Options = {}): Plugin[] {
         },
         config: (config, { mode }) => {
             app.root = resolve(config.root ?? app.root);
-            app.basePath = config.base ?? app.basePath;
 
             if (!options.lib && options.generateIcons !== false) {
                 resolveIconSource(app, app.root);
@@ -165,6 +167,7 @@ export default function Aerogel(options: Options = {}): Plugin[] {
             }
 
             if (!options.lib) {
+                resolveBanner(app, options);
                 loadPackageInfo(app, resolve(app.root, 'package.json'));
                 configurePublicDir(config, app.root);
                 configureAliases(config, app.root);
@@ -181,6 +184,7 @@ export default function Aerogel(options: Options = {}): Plugin[] {
             return config;
         },
         configResolved(config) {
+            app.basePath = config.base;
             app.cacheDir = config.cacheDir;
 
             if (!options.lib) {
@@ -189,6 +193,7 @@ export default function Aerogel(options: Options = {}): Plugin[] {
         },
         async generateBundle() {
             await generateIconAssets(this, app);
+            await generateBannerAsset(this, app);
 
             generate404Assets(this, app, options);
             generateSolidAssets(this, app);

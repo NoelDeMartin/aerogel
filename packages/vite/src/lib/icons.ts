@@ -9,6 +9,7 @@ import type { Connect, Plugin, Rollup } from 'vite';
 import type { IconResource } from 'vite-plugin-pwa';
 
 const ICON_BACKGROUND = '#ffffff';
+const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 };
 const CACHE_DIRECTORY = 'aerogel-icons';
 
 const generatedIcons: Record<string, Promise<Record<string, Buffer>>> = {};
@@ -54,23 +55,14 @@ const ICO_SIZES = [16, 32, 48];
 async function renderPNG(source: Buffer, definition: IconDefinition, size: number = definition.size): Promise<Buffer> {
     const { default: sharp } = await import('sharp');
     const contentSize = Math.round(size * (definition.scale ?? 1));
-    const { width, height } = await sharp(source).metadata();
-    const density = Math.max(
-        1,
-        Math.min(100000, (72 * contentSize) / Math.max(width ?? contentSize, height ?? contentSize, 1)),
-    );
-    const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
-    const content = await sharp(source, { density })
-        .resize(contentSize, contentSize, { fit: 'contain', background: transparent })
-        .png()
-        .toBuffer();
+    const content = await rasterizeImage(source, contentSize, contentSize);
 
     if (!definition.background && contentSize === size) {
         return content;
     }
 
     return sharp({
-        create: { width: size, height: size, channels: 4, background: definition.background ?? transparent },
+        create: { width: size, height: size, channels: 4, background: definition.background ?? TRANSPARENT },
     })
         .composite([{ input: content, gravity: 'center' }])
         .png()
@@ -159,6 +151,25 @@ function generateIcons(app: AppInfo): Promise<Record<string, Buffer>> | null {
 
         throw error;
     }));
+}
+
+export async function rasterizeImage(
+    source: Buffer,
+    width: number,
+    height: number,
+    fit: 'contain' | 'cover' = 'contain',
+): Promise<Buffer> {
+    const { default: sharp } = await import('sharp');
+    const metadata = await sharp(source).metadata();
+    const scales = [width / (metadata.width || width), height / (metadata.height || height)];
+    const scale = fit === 'cover' ? Math.max(...scales) : Math.min(...scales);
+    const density = Math.max(1, Math.min(100000, 72 * scale));
+
+    return sharp(source, { density })
+        .autoOrient()
+        .resize(width, height, { fit, background: TRANSPARENT })
+        .png()
+        .toBuffer();
 }
 
 export function resolveIconSource(app: AppInfo, root: string): void {

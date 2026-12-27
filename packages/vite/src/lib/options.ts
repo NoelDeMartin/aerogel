@@ -1,3 +1,4 @@
+import type { AppBanner } from '@aerogel/vite/lib/banner';
 import type { ClientIDDocument } from '@aerogel/vite/lib/solid';
 import type { ManifestEntry } from 'workbox-build';
 
@@ -15,6 +16,7 @@ export interface Options {
     description?: string;
     themeColor?: string | ThemeColors;
     generateIcons?: boolean;
+    banner?: { background?: string } | false;
     baseUrl?: string;
     developmentHost?: string;
     static404Redirect?: boolean | string;
@@ -40,6 +42,7 @@ export interface AppInfo {
     description?: string;
     themeColor?: ThemeColors;
     baseIconPath?: string;
+    banner?: AppBanner;
     baseUrl?: string;
     developmentHost?: string;
     sourceUrl?: string;

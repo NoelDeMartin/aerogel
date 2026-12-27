@@ -1,12 +1,9 @@
+import type { AppBanner } from '@aerogel/vite/lib/banner';
 import type { AppInfo } from '@aerogel/vite/lib/options';
 import { formatCodeBlock } from '@noeldemartin/utils';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { renderHTML } from './html';
-
-vi.mock('image-size', async () => ({
-    default: vi.fn(() => ({ width: 42, height: 23 })),
-}));
 
 describe('HTML helpers', () => {
     const app: AppInfo = {
@@ -19,6 +16,13 @@ describe('HTML helpers', () => {
         themeColor: { light: '#654321', dark: '#123456' },
         sourceHash: '123456',
         additionalManifestEntries: [],
+    };
+    const banner: AppBanner = {
+        sourcePath: '/var/www/src/assets/img/icon.svg',
+        fileName: 'banner.png',
+        mediaType: 'image/png',
+        background: '#fed7d7',
+        custom: false,
     };
 
     it('Evaluates app info', () => {
@@ -57,8 +61,14 @@ describe('HTML helpers', () => {
         // Arrange
         const html = `
             {{ favicons() }}
-            {{ socialMeta({ image: './src/assets/banner.png' }) }}
+            {{ socialMeta() }}
         `;
+        const socialApp: AppInfo = {
+            ...app,
+            description: 'Track "movies" & shows',
+            baseUrl: 'https://example.com/site',
+            banner,
+        };
         const expected = formatCodeBlock(`
             <link rel="apple-touch-icon" sizes="180x180" href="/site/apple-touch-icon-180x180.png" />
             <link rel="icon" type="image/png" sizes="96x96" href="/site/favicon-96x96.png"  />
@@ -74,20 +84,41 @@ describe('HTML helpers', () => {
             <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#123456" />
 
             <meta property="og:title" content="My App" />
+            <meta property="og:site_name" content="My App" />
             <meta property="og:type" content="website" />
+            <meta property="og:url" content="https://example.com/site" />
+
+            <meta property="og:description" content="Track &quot;movies&quot; &amp; shows" />
+            <meta name="description" content="Track &quot;movies&quot; &amp; shows" />
 
 
-
-            <meta property="og:image" content="./src/assets/banner.png" />
-            <meta property="og:image:width" content="42" />
-            <meta property="og:image:height" content="23" />
+            <meta property="og:image" content="https://example.com/site/banner.png?v=HASH" />
+            <meta property="og:image:type" content="image/png" />
+            <meta property="og:image:width" content="1200" />
+            <meta property="og:image:height" content="630" />
+            <meta property="og:image:alt" content="My App" />
+            <meta name="twitter:card" content="summary_large_image" />
         `);
 
         // Act
-        const actual = renderHTML(html, '/var/www/index.html', app);
+        const actual = renderHTML(html, '/var/www/index.html', socialApp).replace(/v=[0-9a-f]{8}/, 'v=HASH');
 
         // Assert
         expect(formatCodeBlock(actual)).toEqual(expected);
+    });
+
+    it('Omits banners from social meta without a base url', () => {
+        // Arrange
+        const socialApp: AppInfo = { ...app, banner };
+
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        // Act
+        const actual = renderHTML('{{ socialMeta() }}', '/var/www/index.html', socialApp);
+
+        // Assert
+        expect(actual).toContain('<meta name="twitter:card" content="summary" />');
+        expect(actual).not.toContain('og:image');
     });
 
     it('Evaluates splash helper', () => {

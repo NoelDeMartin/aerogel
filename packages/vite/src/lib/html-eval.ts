@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
-
+import { BANNER_HEIGHT, BANNER_WIDTH, getBannerUrl } from '@aerogel/vite/lib/banner';
 import { ICONS } from '@aerogel/vite/lib/icons';
 import { DEFAULT_THEME_COLOR } from '@aerogel/vite/lib/options';
 import type { AppInfo } from '@aerogel/vite/lib/options';
-import imageSize from 'image-size';
+import { escapeHtmlEntities } from '@noeldemartin/utils';
 import Mustache from 'mustache';
 
 import splashHTML from '../templates/splash.html';
@@ -11,14 +10,20 @@ import splashHTML from '../templates/splash.html';
 const DEFAULT_SPLASH_DELAY = 3000;
 const DEFAULT_SPLASH_MIN_DURATION = 800;
 
-function imageMeta(path: string): string {
-    const image = readFileSync(path);
-    const size = imageSize(image);
+function bannerMeta(app: AppInfo): string {
+    const url = getBannerUrl(app);
+
+    if (!app.banner || !url) {
+        return '<meta name="twitter:card" content="summary" />';
+    }
 
     return `
-        <meta property="og:image" content="${path}" />
-        <meta property="og:image:width" content="${size.width}" />
-        <meta property="og:image:height" content="${size.height}" />
+        <meta property="og:image" content="${escapeHtmlEntities(url)}" />
+        <meta property="og:image:type" content="${app.banner.mediaType}" />
+        <meta property="og:image:width" content="${BANNER_WIDTH}" />
+        <meta property="og:image:height" content="${BANNER_HEIGHT}" />
+        <meta property="og:image:alt" content="${escapeHtmlEntities(app.name)}" />
+        <meta name="twitter:card" content="summary_large_image" />
     `;
 }
 
@@ -69,24 +74,27 @@ export function js(this: HTMLEvalScope, path: string): string {
     return `<script>${this.readFile(path)}</script>`;
 }
 
-export function socialMeta(this: HTMLEvalScope, options: { image?: string } = {}): string {
-    const urlMeta = this.app.baseUrl && `<meta property="og:url" content="${this.app.baseUrl}" />`;
+export function socialMeta(this: HTMLEvalScope): string {
+    const name = escapeHtmlEntities(this.app.name);
+    const description = this.app.description && escapeHtmlEntities(this.app.description);
+    const urlMeta = this.app.baseUrl && `<meta property="og:url" content="${escapeHtmlEntities(this.app.baseUrl)}" />`;
     const descriptionMeta =
-        this.app.description &&
+        description &&
         `
-            <meta property="og:description" content="${this.app.description}" />
-            <meta name="description" content="${this.app.description}" />
+        <meta property="og:description" content="${description}" />
+        <meta name="description" content="${description}" />
         `;
 
     return `
-        <meta name="apple-mobile-web-app-title" content="${this.app.name}" />
-        <meta name="application-name" content="${this.app.name}" />
+        <meta name="apple-mobile-web-app-title" content="${name}" />
+        <meta name="application-name" content="${name}" />
         ${themeColorMeta(this.app)}
-        <meta property="og:title" content="${this.app.name}" />
+        <meta property="og:title" content="${name}" />
+        <meta property="og:site_name" content="${name}" />
         <meta property="og:type" content="website" />
         ${urlMeta ?? ''}
         ${descriptionMeta ?? ''}
-        ${options.image ? imageMeta(options.image) : ''}
+        ${bannerMeta(this.app)}
     `;
 }
 
