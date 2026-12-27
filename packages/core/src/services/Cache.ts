@@ -2,7 +2,7 @@ import Errors from '@aerogel/core/errors/Errors';
 import Events from '@aerogel/core/services/Events';
 import Service from '@aerogel/core/services/Service';
 import { appNamespace } from '@aerogel/core/utils/app';
-import { withoutProxies } from '@aerogel/reactivity';
+import { withoutProxies } from '@aerogel/core/utils/proxies';
 import {
     DAY_MILLISECONDS,
     IndexedDBMap,

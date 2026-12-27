@@ -48,5 +48,6 @@ export interface AppInfo {
     sourceUrl?: string;
     packages?: string[];
     plugins?: string[];
+    usesSoukai?: boolean;
     locales?: Record<string, string>;
 }

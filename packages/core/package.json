@@ -53,28 +53,32 @@
         "marked": "^15.0.7",
         "pinia": "^2.1.6",
         "reka-ui": "^2.12.0",
-        "soukai-bis": "catalog:",
         "tailwind-merge": "^3.1.0",
         "vue-component-type-helpers": "^2.2.8"
     },
     "devDependencies": {
-        "@aerogel/reactivity": "workspace:*",
         "@aerogel/vite": "workspace:*",
         "@arethetypeswrong/cli": "catalog:",
         "@noeldemartin/scripts": "catalog:",
         "@vue/test-utils": "catalog:",
         "happy-dom": "^20.10.1",
         "publint": "catalog:",
+        "soukai-bis": "catalog:",
         "vitest": "catalog:",
         "zod": "catalog:"
     },
     "peerDependencies": {
-        "@aerogel/reactivity": "*",
         "@tailwindcss/forms": "catalog:",
         "@tailwindcss/typography": "catalog:",
+        "soukai-bis": "*",
         "tailwindcss": "catalog:",
         "vite-plus": "catalog:",
         "vue": "catalog:",
         "zod": "catalog:"
+    },
+    "peerDependenciesMeta": {
+        "soukai-bis": {
+            "optional": true
+        }
     }
 }

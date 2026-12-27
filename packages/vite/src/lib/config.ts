@@ -35,10 +35,16 @@ export function configurePublicDir(config: UserConfig, root: string): void {
     }
 }
 
-export function configureDependencies(config: UserConfig, virtualModules: string[]): void {
+export function configureDependencies(
+    config: UserConfig,
+    options: { virtualModules: string[]; patchZod: boolean },
+): void {
     config.optimizeDeps = config.optimizeDeps ?? {};
-    config.optimizeDeps.exclude = [...(config.optimizeDeps.exclude ?? []), ...virtualModules];
-    config.optimizeDeps.include = [...(config.optimizeDeps.include ?? []), 'soukai-bis/patch-zod'];
+    config.optimizeDeps.exclude = [...(config.optimizeDeps.exclude ?? []), ...options.virtualModules];
+
+    if (options.patchZod) {
+        config.optimizeDeps.include = [...(config.optimizeDeps.include ?? []), 'soukai-bis/patch-zod'];
+    }
 
     config.resolve = {
         ...config.resolve,

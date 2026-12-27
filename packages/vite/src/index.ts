@@ -111,6 +111,7 @@ export default function Aerogel(options: Options = {}): Plugin[] {
         '/_virtual/soukai-bis/patch-zod': () => generatePatchZodVirtualModule(),
         '/_virtual/aerogel-setup-vitest': () => generateSetupVitestVirtualModule(app),
     };
+    const shouldPatchZod = () => !!options.lib || app.usesSoukai !== false;
     const AerogelPlugin: Plugin = {
         name: 'vite:aerogel',
         buildStart(buildOptions) {
@@ -174,7 +175,10 @@ export default function Aerogel(options: Options = {}): Plugin[] {
             }
 
             configureBuild(config);
-            configureDependencies(config, Object.keys(virtualHandlers));
+            configureDependencies(config, {
+                virtualModules: Object.keys(virtualHandlers),
+                patchZod: shouldPatchZod(),
+            });
             configureEnvironment(config, mode);
             configureTests(config, options, app.root);
             configureWorkers(config, AerogelPlugin);
@@ -217,13 +221,13 @@ export default function Aerogel(options: Options = {}): Plugin[] {
             order: 'pre',
             handler: (html, context) => ({
                 html: renderHTML(html, context.filename, app),
-                tags: [
-                    {
+                tags: arrayFilter([
+                    shouldPatchZod() && {
                         tag: 'script',
                         attrs: { type: 'module', src: '/_virtual/soukai-bis/patch-zod' },
                         injectTo: 'head-prepend',
                     },
-                ],
+                ]),
             }),
         },
     };

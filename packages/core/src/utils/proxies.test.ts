@@ -1,6 +1,7 @@
-import { withoutProxies } from '@aerogel/reactivity/lib/proxies';
 import { describe, expect, it } from 'vite-plus/test';
 import { isProxy, reactive, ref } from 'vue';
+
+import { withoutProxies } from './proxies';
 
 describe('Proxies', () => {
     it('removes nested proxies', () => {

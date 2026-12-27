@@ -445,9 +445,6 @@ importers:
       reka-ui:
         specifier: ^2.12.0
         version: 2.12.0(vue@3.5.48(typescript@5.9.3))
-      soukai-bis:
-        specifier: next
-        version: 0.0.0-next.d7379ee8a305da31f448a6c079377da558844eea(@noeldemartin/testing@0.0.0-next.c6c2d92cd45ae9e2e721dcd499d5c5d9c460a748(vitest@5.1.2)(vue@3.5.48(typescript@5.9.3)))(fake-indexeddb@6.2.9)(vitest@5.1.2)(vue@3.5.48(typescript@5.9.3))(zod@4.6.7)
       tailwind-merge:
         specifier: ^3.1.0
         version: 3.7.3
@@ -464,9 +461,6 @@ importers:
         specifier: ^2.2.8
         version: 2.2.12
     devDependencies:
-      '@aerogel/reactivity':
-        specifier: workspace:*
-        version: link:../reactivity
       '@aerogel/vite':
         specifier: workspace:*
         version: link:../vite
@@ -485,6 +479,9 @@ importers:
       publint:
         specifier: 'catalog:'
         version: 0.3.25
+      soukai-bis:
+        specifier: next
+        version: 0.0.0-next.d7379ee8a305da31f448a6c079377da558844eea(@noeldemartin/testing@0.0.0-next.c6c2d92cd45ae9e2e721dcd499d5c5d9c460a748(vitest@5.1.2)(vue@3.5.48(typescript@5.9.3)))(fake-indexeddb@6.2.9)(vitest@5.1.2)(vue@3.5.48(typescript@5.9.3))(zod@4.6.7)
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.4001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.12)(@volar/typescript@2.4.36(typescript@5.9.3))(@vue/language-core@3.4.4)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(terser@5.51.4)(typescript@5.9.3)(vue-tsc@3.4.4(typescript@5.9.3))(yaml@2.9.1))(happy-dom@20.14.6)

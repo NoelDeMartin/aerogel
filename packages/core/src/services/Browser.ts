@@ -1,6 +1,5 @@
 import Errors from '@aerogel/core/errors/Errors';
 import { facade } from '@noeldemartin/utils';
-import { BrowserNetworkConnectionManager } from 'soukai-bis';
 
 import Service, { HOVER_MEDIA_QUERY } from './Browser.state';
 
@@ -93,11 +92,18 @@ export class BrowserService extends Service {
     }
 
     private watchNetwork(): void {
-        const networkManager = new BrowserNetworkConnectionManager();
-        const unsubscribe = networkManager.listen((online) => this.setState({ online }));
+        const onOnline = () => this.setState({ online: true });
+        const onOffline = () => this.setState({ online: false });
 
-        this.setState({ online: networkManager.isOnline() });
-        this.onDestroy(unsubscribe);
+        this.setState({ online: navigator.onLine ?? true });
+
+        globalThis.addEventListener('online', onOnline);
+        globalThis.addEventListener('offline', onOffline);
+
+        this.onDestroy(() => {
+            globalThis.removeEventListener('online', onOnline);
+            globalThis.removeEventListener('offline', onOffline);
+        });
     }
 
     private acquireWakeLock(): void {
