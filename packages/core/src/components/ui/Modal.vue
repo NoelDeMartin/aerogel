@@ -12,7 +12,7 @@
                 hidden: renderFullscreen,
             }"
         />
-        <HeadlessModalContent v-bind="contentProps" :class="renderedWrapperClass">
+        <HeadlessModalContent v-bind="contentProps" :class="renderedWrapperClass" @animationend="onAnimationEnd">
             <div
                 v-if="!persistent && !closeHidden"
                 class="absolute top-0 right-0 pt-3.5 pr-2.5"
@@ -73,9 +73,8 @@ import type { ModalController } from '@aerogel/core/ui/modals';
 import UI from '@aerogel/core/ui/UI';
 import { classes } from '@aerogel/core/utils/classes';
 import type { AcceptRefs } from '@aerogel/core/utils/vue';
-import { after } from '@noeldemartin/utils';
 import { reactiveMap } from '@noeldemartin/utils/vue';
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import type { ComponentPublicInstance, HTMLAttributes } from 'vue';
 import IconClose from '~icons/zondicons/close';
 
@@ -163,5 +162,11 @@ const renderedWrapperClass = computed(() =>
     ),
 );
 
-onMounted(() => after(500).then(() => renderedModals.add(modal.value)));
+function onAnimationEnd(event: AnimationEvent): void {
+    if (event.target !== event.currentTarget) {
+        return;
+    }
+
+    renderedModals.add(modal.value);
+}
 </script>
