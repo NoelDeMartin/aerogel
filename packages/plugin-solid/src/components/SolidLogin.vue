@@ -7,8 +7,10 @@
             <Input
                 v-if="showInput"
                 name="url"
-                :aria-label="$td('solid.logIn.label', 'Login url')"
-                :placeholder="$td('solid.logIn.placeholder', 'https://me.solidcommunity.net')"
+                :aria-label="backendMessages?.loginLabel ?? $td('solid.logIn.label', 'Login url')"
+                :placeholder="
+                    backendMessages?.loginPlaceholder ?? $td('solid.logIn.placeholder', 'https://me.solidcommunity.net')
+                "
                 class="w-full md:min-w-96"
             />
             <Select
@@ -61,7 +63,7 @@
             </Button>
         </div>
         <Link
-            v-if="showInput && !form.authenticator"
+            v-if="showInput && !form.authenticator && !backendMessages"
             class="text-sm font-normal text-gray-700 dark:text-gray-300"
             @click="form.authenticator = 'inrupt'"
         >
@@ -106,11 +108,12 @@ const form = useForm({
     authenticator: z.string().optional(),
 });
 const authenticatorOptions = Object.keys(AUTHENTICATOR_LABELS) as (keyof typeof AUTHENTICATOR_LABELS)[];
+const backendMessages = Solid.backend?.getMessages();
 const measured = ref(false);
 const usingManualUrl = ref(false);
 const showInput = computed(() => !showDevLogin.value || usingManualUrl.value);
 const showDevLogin = computed(
-    () => App.development && (!form.url || form.url === 'dev' || form.url.trim().length === 0),
+    () => App.development && !backendMessages && (!form.url || form.url === 'dev' || form.url.trim().length === 0),
 );
 const renderedClasses = computed(() => classes('flex flex-col items-center gap-2 w-full md:w-auto', rootClasses));
 const renderedButtonClasses = computed(() =>

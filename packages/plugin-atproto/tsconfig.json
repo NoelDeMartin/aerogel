@@ -1,0 +1,9 @@
+{
+    "extends": "../../tsconfig.json",
+    "compilerOptions": {
+        "paths": {
+            "@aerogel/plugin-atproto/*": ["./src/*"]
+        }
+    },
+    "include": ["src/**/*.ts"]
+}

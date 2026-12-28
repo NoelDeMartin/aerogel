@@ -1,10 +1,20 @@
 <template>
     <Modal :title="$td('localFirst.logIn.title', 'Connect account')">
+        <Markdown v-if="backendMessages" :text="backendMessages.loginInfo" />
         <Markdown
+            v-else
             lang-key="localFirst.logIn.info"
             lang-default="Log in to your [Solid account](https://solidproject.org) to keep data safe across devices."
         />
         <Link
+            v-if="backendMessages"
+            class="text-sm"
+            @click="$ui.alert(backendMessages.learnMore, backendMessages.learnMoreInfo)"
+        >
+            {{ backendMessages.learnMore }}
+        </Link>
+        <Link
+            v-else
             class="text-sm"
             @click="
                 $ui.alert(
@@ -32,5 +42,7 @@
 
 <script setup lang="ts">
 import { Link, Markdown, Modal } from '@aerogel/core';
-import { SolidLogin } from '@aerogel/plugin-solid';
+import { Solid, SolidLogin } from '@aerogel/plugin-solid';
+
+const backendMessages = Solid.backend?.getMessages();
 </script>

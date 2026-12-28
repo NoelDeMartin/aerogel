@@ -1,0 +1,39 @@
+{
+    "name": "@aerogel/plugin-atproto",
+    "version": "0.1.2",
+    "private": true,
+    "license": "MIT",
+    "author": "Noel De Martin",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/NoelDeMartin/aerogel.git",
+        "directory": "packages/plugin-atproto"
+    },
+    "type": "module",
+    "sideEffects": false,
+    "exports": {
+        "types": "./src/index.ts",
+        "default": "./src/index.ts"
+    },
+    "scripts": {
+        "test": "vp test",
+        "type-check": "vue-tsc --noEmit"
+    },
+    "dependencies": {
+        "@atproto/oauth-client-browser": "^0.6.2",
+        "@noeldemartin/solid-utils": "catalog:",
+        "@noeldemartin/utils": "catalog:",
+        "soukai-bis": "catalog:"
+    },
+    "devDependencies": {
+        "@aerogel/core": "workspace:*",
+        "@aerogel/plugin-solid": "workspace:*",
+        "@aerogel/vite": "workspace:*",
+        "@rdfjs/types": "catalog:",
+        "vite-plus": "catalog:"
+    },
+    "peerDependencies": {
+        "@aerogel/core": "*",
+        "@aerogel/plugin-solid": "*"
+    }
+}

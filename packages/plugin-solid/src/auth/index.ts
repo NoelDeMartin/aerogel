@@ -9,6 +9,7 @@ type BaseAuthenticators = typeof authenticators;
 
 export * from './Authenticator';
 export * from './state';
+export type { default as AccountBackend, AccountBackendMessages } from './AccountBackend';
 export { default as Authenticator } from './Authenticator';
 
 export const authenticators = {

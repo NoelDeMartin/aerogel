@@ -13,6 +13,7 @@ import {
 import type { ErrorSource } from '@aerogel/core';
 import { getAuthenticator } from '@aerogel/plugin-solid/auth';
 import type { AuthenticatorName } from '@aerogel/plugin-solid/auth';
+import type AccountBackend from '@aerogel/plugin-solid/auth/AccountBackend';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
 import type { AuthSession, AuthenticatedIdentity } from '@aerogel/plugin-solid/auth/Authenticator';
 import { isRefusedByPod } from '@aerogel/plugin-solid/auth/session/podErrors';
@@ -72,6 +73,7 @@ import type {
     Model,
     ModelConstructor,
     ModelWithUrl,
+    RemoteEngine,
     SolidEngineConfig,
     TypeIndexRegistration,
 } from 'soukai-bis';
@@ -148,11 +150,12 @@ export interface FindRegisteredContainersOptions<
 }
 
 export class SolidService extends Service {
+    public backend: AccountBackend | null = null;
     public rateLimitsRetries: SolidEngineConfig['rateLimitsRetries'];
     public rateLimitsMaxDelays: SolidEngineConfig['rateLimitsMaxDelays'];
     public readonly sessionRestored = new PromisedValue<void>();
 
-    private _engine?: SolidEngine;
+    private _engine?: RemoteEngine;
     private listenedAuthenticators = new WeakSet<Authenticator>();
     private reconnectingPromise: Promise<void> | null = null;
     private lastIdentity: {
@@ -186,12 +189,14 @@ export class SolidService extends Service {
         return this.authenticator ?? fail('Could not get authenticator');
     }
 
-    public requireEngine(): SolidEngine {
-        return (this._engine ??= new SolidEngine({
-            fetch: (...args: [RequestInfo]) => this.fetch(...args),
-            rateLimitsRetries: this.rateLimitsRetries,
-            rateLimitsMaxDelays: this.rateLimitsMaxDelays,
-        }));
+    public requireEngine(): RemoteEngine {
+        return (this._engine ??=
+            this.backend?.engine ??
+            new SolidEngine({
+                fetch: (...args: [RequestInfo]) => this.fetch(...args),
+                rateLimitsRetries: this.rateLimitsRetries,
+                rateLimitsMaxDelays: this.rateLimitsMaxDelays,
+            }));
     }
 
     public requireUser(): CompleteSolidUserProfile {
@@ -332,7 +337,7 @@ export class SolidService extends Service {
             loginUrl = 'http://localhost:3000';
         }
 
-        if (!/^https?:\/\//.test(loginUrl)) {
+        if (!this.backend && !/^https?:\/\//.test(loginUrl)) {
             options.fallbackUrl ??= `http://${loginUrl}`;
             loginUrl = `https://${loginUrl}`;
         }
@@ -1210,7 +1215,13 @@ export class SolidService extends Service {
             resetAsyncMemo(cacheKey);
         }
 
-        return asyncMemo(cacheKey, () => this.findTypeIndexesByUrl(urls, visibility));
+        return asyncMemo(cacheKey, async () => {
+            if (this.backend) {
+                return visibility === 'private' ? this.backend.findPrivateTypeIndexes(user) : [];
+            }
+
+            return this.findTypeIndexesByUrl(urls, visibility);
+        });
     }
 
     private async createTypeIndex(visibility: TypeIndexRegistration): Promise<ModelWithUrl<TypeIndex>> {
@@ -1235,6 +1246,12 @@ export class SolidService extends Service {
         url: string,
         options: { fetch: Fetch; required: boolean; shallow: boolean },
     ): Promise<SolidUserProfile | null> {
+        if (this.backend) {
+            const backendProfile = await this.backend.getUserProfile(url);
+
+            return tap(backendProfile, () => backendProfile && this.rememberProfile(backendProfile));
+        }
+
         let profileStore: SolidStore | null = null;
         const profile = await fetchLoginUserProfile(url, {
             ...options,
@@ -1358,10 +1375,12 @@ export class SolidService extends Service {
     }
 
     private prepareEngines(): void {
-        const publicEngine = new SolidEngine({
-            rateLimitsRetries: this.rateLimitsRetries,
-            rateLimitsMaxDelays: this.rateLimitsMaxDelays,
-        });
+        const publicEngine =
+            this.backend?.engine ??
+            new SolidEngine({
+                rateLimitsRetries: this.rateLimitsRetries,
+                rateLimitsMaxDelays: this.rateLimitsMaxDelays,
+            });
 
         setRemoteEngine(publicEngine);
     }

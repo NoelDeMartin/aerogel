@@ -15,7 +15,7 @@ import {
     registerAuthenticators,
     setDefaultAuthenticator,
 } from '@aerogel/plugin-solid/auth';
-import type { AuthenticatorName } from '@aerogel/plugin-solid/auth';
+import type { AccountBackend, AuthenticatorName } from '@aerogel/plugin-solid/auth';
 import type Authenticator from '@aerogel/plugin-solid/auth/Authenticator';
 import SolidStartupCrashFooter from '@aerogel/plugin-solid/components/SolidStartupCrashFooter.vue';
 import { AuthenticationFailedError } from '@aerogel/plugin-solid/errors';
@@ -54,6 +54,7 @@ export interface Options extends Pick<SolidEngineConfig, 'rateLimitsRetries' | '
     autoReconnect?: boolean;
     authenticators?: Record<string, Authenticator>;
     defaultAuthenticator?: AuthenticatorName | (() => AuthenticatorName);
+    backend?: AccountBackend;
     onUserProfileLoaded?(user: SolidUserProfile, store: SolidStore): unknown;
 }
 
@@ -81,11 +82,12 @@ export default function solid(options: Options = {}): Plugin {
             setupTestingRuntime();
             registerAuthenticators({ ...baseAuthenticators, ...options.authenticators });
             setDefaultAuthenticator(
-                getAuthenticator(
-                    typeof options.defaultAuthenticator === 'function'
-                        ? options.defaultAuthenticator()
-                        : (options.defaultAuthenticator ?? 'uvdsl'),
-                ),
+                options.backend?.authenticator ??
+                    getAuthenticator(
+                        typeof options.defaultAuthenticator === 'function'
+                            ? options.defaultAuthenticator()
+                            : (options.defaultAuthenticator ?? 'uvdsl'),
+                    ),
             );
             registerErrorHandler((error) => {
                 if (!(error instanceof AuthenticationFailedError)) {
@@ -109,6 +111,7 @@ export default function solid(options: Options = {}): Plugin {
                 UI.registerComponent('startup-crash-footer', SolidStartupCrashFooter);
             }
 
+            Solid.backend = options.backend ?? null;
             Solid.rateLimitsRetries = options.rateLimitsRetries;
             Solid.rateLimitsMaxDelays = options.rateLimitsMaxDelays;
 

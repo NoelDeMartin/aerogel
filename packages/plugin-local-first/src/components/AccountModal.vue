@@ -1,6 +1,6 @@
 <template>
     <Modal title-hidden close-hidden :title="$td('account.title', 'Account')">
-        <ProfileCard link-web-id>
+        <ProfileCard :link-web-id="!$solid.backend">
             <template #action>
                 <Button
                     variant="ghost"

@@ -26,6 +26,8 @@
             "@aerogel/playwright/*": ["./packages/playwright/src/*"],
             "@aerogel/storybook": ["./packages/storybook/src"],
             "@aerogel/storybook/*": ["./packages/storybook/src/*"],
+            "@aerogel/plugin-atproto": ["./packages/plugin-atproto/src"],
+            "@aerogel/plugin-atproto/*": ["./packages/plugin-atproto/src/*"],
             "@aerogel/plugin-i18n": ["./packages/plugin-i18n/src"],
             "@aerogel/plugin-i18n/*": ["./packages/plugin-i18n/src/*"],
             "@aerogel/plugin-local-first": ["./packages/plugin-local-first/src"],
