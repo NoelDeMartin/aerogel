@@ -72,7 +72,7 @@ const methods = {
                     resolveConflict: (conflict) => main.call('resolveConflict', jobId, conflict),
                 },
                 onEvent: (event) => main.call('emit', jobId, event),
-                onProgress: (progress) => main.call('progress', jobId, progress),
+                onUpdated: (snapshot) => main.call('updateProgress', jobId, snapshot),
                 refreshLocalChanges: () => main.call('refreshLocalChanges', jobId),
             });
         } finally {

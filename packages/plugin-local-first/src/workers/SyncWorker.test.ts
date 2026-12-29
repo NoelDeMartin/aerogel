@@ -3,7 +3,7 @@ import type { RpcMethods, RpcPort } from '@aerogel/core/workers-rpc';
 import { soukaiErrorSerializer } from '@aerogel/plugin-solid';
 import { PromisedValue } from '@noeldemartin/utils';
 import { DocumentNotFoundError } from 'soukai-bis';
-import type { SyncJobRunnerContext, SyncJobRunnerResult } from 'soukai-bis';
+import type { JobProgressSnapshot, SyncJobRunnerContext, SyncJobRunnerResult } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import type { SyncWorkerMainMethods } from './SyncWorker';
@@ -15,8 +15,13 @@ describe('SyncWorker', () => {
 
     it('forwards worker calls to the job context', async () => {
         // Arrange
+        const snapshot: JobProgressSnapshot = {
+            progress: 0.5,
+            count: { completed: 1, total: 2 },
+            stalled: { reason: 'rate-limited', retryAt: new Date(Date.now() + 10_000) },
+        };
         const { syncWorker } = setup(async (jobId, main) => {
-            await main.call('progress', jobId, 0.5);
+            await main.call('updateProgress', jobId, snapshot);
             await main.call('emit', jobId, { event: 'onDocumentUpdated', url: 'https://pod.example/one' });
 
             return completedResult;
@@ -28,7 +33,7 @@ describe('SyncWorker', () => {
 
         // Assert
         expect(result).toEqual(completedResult);
-        expect(context.updateProgress).toHaveBeenCalledWith(0.5);
+        expect(context.updateProgress).toHaveBeenCalledWith(snapshot);
         expect(context.emit).toHaveBeenCalledWith('onDocumentUpdated', 'https://pod.example/one');
     });
 

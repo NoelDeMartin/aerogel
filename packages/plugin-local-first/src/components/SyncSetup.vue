@@ -66,7 +66,11 @@
                     lang-key="localFirst.setup.ongoing.info"
                     lang-default="This may take a while, the application will be available once it's done."
                 />
-                <ProgressBar v-if="$localFirst.syncJob" :job="$localFirst.syncJob" class="max-w-xs" />
+                <div v-if="$localFirst.syncJob" class="flex w-full max-w-xs flex-col items-center gap-2">
+                    <ProgressBar :job="$localFirst.syncJob" />
+                    <JobCount :job="$localFirst.syncJob" />
+                    <JobStalledNotice :job="$localFirst.syncJob" />
+                </div>
                 <IconRefresh v-else class="text-primary-500 size-6 animate-spin" />
                 <Button
                     variant="secondary"
@@ -106,7 +110,7 @@
 </template>
 
 <script setup lang="ts">
-import { Button, Markdown, ProgressBar } from '@aerogel/core';
+import { Button, JobCount, JobStalledNotice, Markdown, ProgressBar } from '@aerogel/core';
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
 import type { LocalFirstSetupStatus } from '@aerogel/plugin-local-first/services/LocalFirst';
 import { SolidAccountIdentity } from '@aerogel/plugin-solid';

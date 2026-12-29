@@ -17,10 +17,11 @@
 </template>
 
 <script setup lang="ts">
+import { useJobProgress } from '@aerogel/core/composables/useJobProgress';
 import type { Falsifiable } from '@aerogel/core/utils';
 import { classes } from '@aerogel/core/utils/classes';
 import type { Job } from 'soukai-bis';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed } from 'vue';
 
 const { filledClass, overflowClass, progress, job } = defineProps<{
     filledClass?: string;
@@ -29,8 +30,7 @@ const { filledClass, overflowClass, progress, job } = defineProps<{
     job?: Falsifiable<Job>;
 }>();
 
-let cleanup: Falsifiable<Function>;
-const jobProgress = ref(0);
+const { progress: jobProgress } = useJobProgress(() => job);
 const filledClasses = computed(() =>
     classes('size-full transition-transform duration-500 rounded-r-full ease-linear bg-primary-600', filledClass),
 );
@@ -51,17 +51,4 @@ const renderedProgress = computed(() => {
 const overflowWidthPercentage = computed(() =>
     renderedProgress.value > 1 ? 100 * ((renderedProgress.value - 1) / renderedProgress.value) : null,
 );
-
-watch(
-    () => job,
-    () => {
-        cleanup && cleanup();
-
-        jobProgress.value = job ? job.progress : 0;
-        cleanup = job && job.listeners.add({ onUpdated: (value) => (jobProgress.value = value) });
-    },
-    { immediate: true },
-);
-
-onUnmounted(() => cleanup && cleanup());
 </script>

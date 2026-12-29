@@ -5,10 +5,11 @@ import App from '@aerogel/core/services/App';
 import { SYSTEM_LOCALE } from './constants';
 import Lang from './Lang';
 import type { LangProvider } from './Lang';
+import { replaceParameters } from './parameters';
 import settings from './settings';
 import { getBrowserLocale, translate, translateWithDefault } from './utils';
 
-export { Lang, SYSTEM_LOCALE, getBrowserLocale, translate, translateWithDefault };
+export { Lang, SYSTEM_LOCALE, getBrowserLocale, replaceParameters, translate, translateWithDefault };
 export type { LangProvider };
 
 const services = { $lang: Lang };

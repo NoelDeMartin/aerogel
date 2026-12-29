@@ -14,7 +14,7 @@ import { onUnmounted, watch } from 'vue';
 
 import SyncSetup from './SyncSetup.vue';
 
-type StoryArgs = AccountStoryArgs & { customIcon: boolean; showProgress: boolean };
+type StoryArgs = AccountStoryArgs & { customIcon: boolean; showProgress: boolean; rateLimitDelay: number };
 type Story = StoryObj<typeof meta>;
 
 const meta: Meta<StoryArgs> = {
@@ -29,6 +29,10 @@ const meta: Meta<StoryArgs> = {
             description: 'Replace the default icon using the `icon` slot, reading `$localFirst.setupStatus`.',
         },
         showProgress: { control: 'boolean', description: 'Show the progress of a sync job during setup.' },
+        rateLimitDelay: {
+            control: { type: 'number', min: 0 },
+            description: 'Seconds until throttled requests are retried (it is only shown with progress).',
+        },
     },
     args: {
         ...accountStoryArgs,
@@ -37,15 +41,19 @@ const meta: Meta<StoryArgs> = {
         syncReady: false,
         customIcon: false,
         showProgress: false,
+        rateLimitDelay: 0,
     },
     render: (args) => ({
         setup() {
             useAccountState(args);
             watch(
-                () => args.showProgress,
-                (showProgress) => {
+                [() => args.showProgress, () => args.rateLimitDelay],
+                ([showProgress, rateLimitDelay]) => {
                     LocalFirstFake.syncJob = showProgress
-                        ? new StorySyncJob({ userProfile: SolidFake.fakeProfile(args.userName), applicationModels: [] })
+                        ? new StorySyncJob(
+                              { userProfile: SolidFake.fakeProfile(args.userName), applicationModels: [] },
+                              rateLimitDelay,
+                          )
                         : null;
                 },
                 { immediate: true },
@@ -97,6 +105,10 @@ export const Syncing: Story = {
 
 export const SyncingWithProgress: Story = {
     args: { ...Syncing.args, showProgress: true },
+};
+
+export const SyncingWithRateLimit: Story = {
+    args: { ...SyncingWithProgress.args, rateLimitDelay: 25 },
 };
 
 export const Pausing: Story = {

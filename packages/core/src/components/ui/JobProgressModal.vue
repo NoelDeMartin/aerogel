@@ -10,6 +10,8 @@
             <span>{{ message ?? $td('ui.processing', 'Processing...') }}</span>
         </div>
         <ProgressBar :job class="mt-2" />
+        <JobCount :job class="mt-2" />
+        <JobStalledNotice :job class="mt-1 text-center" />
         <Button
             v-if="job"
             variant="outline"
@@ -28,6 +30,8 @@ import type {
     JobProgressModalProps,
 } from '@aerogel/core/components/contracts/JobProgressModal';
 import Button from '@aerogel/core/components/ui/Button.vue';
+import JobCount from '@aerogel/core/components/ui/JobCount.vue';
+import JobStalledNotice from '@aerogel/core/components/ui/JobStalledNotice.vue';
 import Modal from '@aerogel/core/components/ui/Modal.vue';
 import ProgressBar from '@aerogel/core/components/ui/ProgressBar.vue';
 import { ref } from 'vue';

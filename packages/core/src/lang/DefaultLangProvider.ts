@@ -1,6 +1,7 @@
 import { isDevelopment } from '@noeldemartin/utils';
 
 import type { LangProvider } from './Lang';
+import { replaceParameters } from './parameters';
 
 export default class DefaultLangProvider implements LangProvider {
     constructor(
@@ -35,10 +36,14 @@ export default class DefaultLangProvider implements LangProvider {
         return key;
     }
 
-    public translateWithDefault(_: string, defaultMessage: string): string {
+    public translateWithDefault(
+        _: string,
+        defaultMessage: string,
+        parameters?: Record<string, unknown> | number,
+    ): string {
         // oxlint-disable-next-line no-console
         isDevelopment() && console.warn('Lang provider is missing');
 
-        return defaultMessage;
+        return replaceParameters(defaultMessage, parameters);
     }
 }

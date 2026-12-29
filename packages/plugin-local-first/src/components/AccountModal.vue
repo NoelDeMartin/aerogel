@@ -18,8 +18,12 @@
             <div v-if="$localFirst.syncing" class="mt-4 flex items-center gap-2">
                 <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-green-500" />
                 <div class="flex w-full flex-col">
-                    <Markdown lang-key="localFirst.info.syncing" lang-default="Synchronizing..." />
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-2">
+                        <Markdown lang-key="localFirst.info.syncing" lang-default="Synchronizing..." />
+                        <JobCount :job="$localFirst.syncJob" />
+                    </div>
                     <ProgressBar v-if="$localFirst.syncJob" :job="$localFirst.syncJob" filled-class="bg-green-500" />
+                    <JobStalledNotice :job="$localFirst.syncJob" class="mt-2" />
                 </div>
             </div>
             <div v-else-if="$solid.loginOngoing" class="mt-4 flex items-center gap-2">
@@ -211,6 +215,8 @@ import {
     Button,
     Checkbox,
     EditableContent,
+    JobCount,
+    JobStalledNotice,
     Link,
     Markdown,
     Modal,

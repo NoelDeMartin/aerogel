@@ -6,6 +6,7 @@ import { serializeHeaders } from '@noeldemartin/solid-utils';
 import { fail, required } from '@noeldemartin/utils';
 import { restoreSyncConflict, restoreSyncJobEvent, restoreSyncJobResult, serializeSyncJobConfig } from 'soukai-bis';
 import type {
+    JobProgressSnapshot,
     SerializedModel,
     SerializedSyncConflict,
     SerializedSyncJobEvent,
@@ -112,8 +113,8 @@ export default class SyncWorker extends WorkerClient<SyncWorkerMethods> implemen
 
                 await this.requireContext(jobId).emit(event, ...(payload as [never]));
             },
-            progress: (jobId: number, progress: number): Promise<void> =>
-                this.requireContext(jobId).updateProgress(progress),
+            updateProgress: (jobId: number, snapshot: JobProgressSnapshot): Promise<void> =>
+                this.requireContext(jobId).updateProgress(snapshot),
             refreshLocalChanges: (jobId: number): Promise<void> => this.requireContext(jobId).refreshLocalChanges(),
         };
     }

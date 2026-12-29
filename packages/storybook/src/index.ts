@@ -1,9 +1,8 @@
 import { AppLayout, Events, bootstrapApplication, destroyServices, resetPiniaStore } from '@aerogel/core';
 import type { AerogelApp } from '@aerogel/core';
-import { FakeSolidEngine } from '@aerogel/plugin-solid';
 import { setup as setupStorybook } from '@storybook/vue3-vite';
 import type { Decorator, Preview } from '@storybook/vue3-vite';
-import { bootCoreModels, setRemoteEngine } from 'soukai-bis';
+import { InMemorySolidEngine, bootCoreModels, setRemoteEngine } from 'soukai-bis';
 
 export * from './components';
 export * from './composables';
@@ -52,7 +51,7 @@ export function setup(aerogelInstance: AerogelApp): void {
 
         resetPiniaStore();
         bootCoreModels({ reset: true });
-        setRemoteEngine(new FakeSolidEngine());
+        setRemoteEngine(new InMemorySolidEngine());
 
         await destroyServices();
         await bootstrapApplication(vueInstance, aerogelInstance.options);

@@ -19,7 +19,7 @@ import { onUnmounted, watch } from 'vue';
 
 import AccountModal from './AccountModal.vue';
 
-type StoryArgs = AccountStoryArgs & CustomSyncsStoryArgs;
+type StoryArgs = AccountStoryArgs & CustomSyncsStoryArgs & { rateLimitDelay: number };
 type Story = StoryObj<typeof meta>;
 
 const meta: Meta<StoryArgs> = {
@@ -27,27 +27,35 @@ const meta: Meta<StoryArgs> = {
     component: AccountModal,
     tags: ['!autodocs'],
     parameters: modalStoryParameters,
-    argTypes: { ...accountStoryArgTypes, ...customSyncsStoryArgTypes },
+    argTypes: {
+        ...accountStoryArgTypes,
+        ...customSyncsStoryArgTypes,
+        rateLimitDelay: {
+            control: { type: 'number', min: 0 },
+            description: 'Seconds until throttled requests are retried (it is only shown while syncing).',
+        },
+    },
     args: {
         ...accountStoryArgs,
         ...customSyncsStoryArgs,
         session: 'logged-in',
         syncStatus: SyncStatuses.Online,
         syncReady: true,
+        rateLimitDelay: 0,
     },
     render: (args) => ({
         setup() {
             useAccountState(args);
             useCustomSyncsState(args);
             watch(
-                () => args.syncStatus,
-                (syncStatus) => {
+                [() => args.syncStatus, () => args.rateLimitDelay],
+                ([syncStatus, rateLimitDelay]) => {
                     LocalFirstFake.syncJob =
                         syncStatus === SyncStatuses.Syncing
-                            ? new StorySyncJob({
-                                  userProfile: SolidFake.fakeProfile(args.userName),
-                                  applicationModels: [],
-                              })
+                            ? new StorySyncJob(
+                                  { userProfile: SolidFake.fakeProfile(args.userName), applicationModels: [] },
+                                  rateLimitDelay,
+                              )
                             : null;
                 },
                 { immediate: true },
@@ -67,6 +75,10 @@ export const LocalChanges: Story = {
 
 export const Syncing: Story = {
     args: { syncStatus: SyncStatuses.Syncing },
+};
+
+export const SyncingWithRateLimit: Story = {
+    args: { ...Syncing.args, rateLimitDelay: 25 },
 };
 
 export const Paused: Story = {

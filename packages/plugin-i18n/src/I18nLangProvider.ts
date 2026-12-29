@@ -1,5 +1,5 @@
+import { replaceParameters } from '@aerogel/core';
 import type { LangProvider } from '@aerogel/core';
-import { toString } from '@noeldemartin/utils';
 import type { Composer } from 'vue-i18n';
 
 import type I18nMessages from './I18nMessages';
@@ -55,19 +55,6 @@ export default class I18nLangProvider implements LangProvider {
         // oxlint-disable-next-line typescript/no-explicit-any
         const message = this.i18n.t(key, (parameters as any) ?? {}, { missingWarn: false });
 
-        return message === key ? this.replaceParameters(defaultMessage, parameters) : message;
-    }
-
-    private replaceParameters(message: string, parameters: Record<string, unknown> | number = {}): string {
-        if (typeof parameters === 'number') {
-            const plurals = message.split('|').map((plural) => plural.trim());
-            const pluralMessage = plurals[parameters] ?? plurals[2] ?? message;
-
-            return this.replaceParameters(pluralMessage, { n: parameters });
-        }
-
-        return Object.entries(parameters).reduce((text, [name, value]) => {
-            return text.replace(new RegExp(`\\{.*${name}[^}]*\\}`), toString(value));
-        }, message);
+        return message === key ? replaceParameters(defaultMessage, parameters) : message;
     }
 }
