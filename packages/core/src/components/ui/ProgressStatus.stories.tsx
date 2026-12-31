@@ -62,7 +62,7 @@ export const Paused: Story = {
 };
 
 export const CustomColor: Story = {
-    args: { colorClass: 'text-green-500' },
+    args: { colorClass: 'text-success-500' },
 };
 
 export default meta;

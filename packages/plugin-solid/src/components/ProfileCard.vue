@@ -1,5 +1,5 @@
 <template>
-    <div class="relative flex items-center rounded-md bg-gray-100 p-4 dark:bg-white/10" :class="{ 'pr-12': hasAction }">
+    <div class="bg-surface-muted relative flex items-center rounded-md p-4" :class="{ 'pr-12': hasAction }">
         <SolidAvatar :user="profile ?? undefined" class="mr-3 size-14 shrink-0 sm:size-16" />
         <div class="-m-1 flex min-w-0 flex-1 flex-col overflow-hidden p-1">
             <Link
@@ -17,14 +17,14 @@
                 <Link
                     v-if="linkWebId"
                     :href="profile.webId"
-                    class="mt-0.5 min-h-0 truncate text-sm font-light text-gray-600 dark:text-gray-400"
+                    class="text-secondary-text mt-0.5 min-h-0 truncate text-sm font-light"
                     :title="profile.webId"
                 >
                     {{ profile.webId }}
                 </Link>
                 <span
                     v-else
-                    class="mt-0.5 min-h-0 truncate text-sm font-light text-gray-600 dark:text-gray-400"
+                    class="text-secondary-text mt-0.5 min-h-0 truncate text-sm font-light"
                     :title="profile.webId"
                 >
                     {{ profile.webId }}

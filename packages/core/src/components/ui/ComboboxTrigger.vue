@@ -10,14 +10,14 @@
             <span
                 v-for="(item, index) in items"
                 :key="index"
-                class="inline-flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-white/10 dark:text-gray-200"
+                class="bg-surface-muted text-secondary-text inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium"
             >
                 <span>{{ combobox.renderOption(item) }}</span>
                 <button
                     type="button"
                     tabindex="-1"
                     :title="$td('ui.remove', 'Remove')"
-                    class="cursor-pointer text-gray-400 hover:text-gray-600 focus:outline-hidden dark:hover:text-gray-200"
+                    class="text-muted-text hover:text-primary-text cursor-pointer focus:outline-hidden"
                     @click.stop="remove(item)"
                 >
                     <IconClose class="size-2.5" />
@@ -29,7 +29,7 @@
         </template>
 
         <div v-if="combobox.errors" class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-            <IconExclamationSolid class="size-5 text-red-500" />
+            <IconExclamationSolid class="text-danger-500 size-5" />
         </div>
     </HeadlessComboboxInput>
 </template>
@@ -53,9 +53,8 @@ const renderedSingleClasses = computed(() =>
         {
             'mt-1': combobox.label,
             'focus:ring-focus': !combobox.errors,
-            'text-primary-text shadow-2xs ring-gray-900/10 dark:ring-white/15 placeholder:text-gray-400 dark:placeholder:text-gray-500':
-                !combobox.errors,
-            'pr-10 text-red-900 dark:text-red-300 ring-red-900/10 dark:ring-red-400/30 placeholder:text-red-300 dark:placeholder:text-red-400/50 focus:ring-red-500':
+            'text-primary-text shadow-2xs ring-field-border placeholder:text-muted-text': !combobox.errors,
+            'pr-10 text-danger-900 dark:text-danger-300 ring-danger-600 dark:ring-danger-400 placeholder:text-danger-600 dark:placeholder:text-danger-400 focus:ring-danger-500':
                 combobox.errors,
         },
     ),
@@ -67,13 +66,13 @@ const renderedMultiClasses = computed(() =>
         {
             'mt-1': combobox.label,
             'focus-within:ring-focus': !combobox.errors,
-            'text-primary-text shadow-2xs ring-gray-900/10 dark:ring-white/15': !combobox.errors,
-            'pr-10 text-red-900 dark:text-red-300 ring-red-900/10 dark:ring-red-400/30 focus-within:ring-red-500':
+            'text-primary-text shadow-2xs ring-field-border': !combobox.errors,
+            'pr-10 text-danger-900 dark:text-danger-300 ring-danger-600 dark:ring-danger-400 focus-within:ring-danger-500':
                 combobox.errors,
         },
     ),
 );
 
 const renderedMultiInputClasses =
-    'min-w-16 flex-1 border-0 bg-transparent p-0 text-primary-text placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-hidden focus:ring-0 sm:text-sm sm:leading-6';
+    'min-w-16 flex-1 border-0 bg-transparent p-0 text-primary-text placeholder:text-muted-text focus:outline-hidden focus:ring-0 sm:text-sm sm:leading-6';
 </script>

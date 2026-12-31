@@ -1,10 +1,10 @@
 <template>
-    <div class="grid grow grid-cols-1 place-items-center">
+    <main class="grid grow grid-cols-1 place-items-center">
         <div class="flex w-full max-w-xl flex-col items-center p-8">
             <slot name="icon">
-                <IconExclamationSolid class="size-20 text-red-600" />
+                <IconExclamationSolid class="text-danger-600 size-20" />
             </slot>
-            <h1 class="mt-0 mb-0 text-center text-4xl font-medium text-red-600">
+            <h1 class="text-danger-600 mt-0 mb-0 text-center text-4xl font-medium">
                 {{ $td('startupCrash.title', 'Oops, something went wrong!') }}
             </h1>
             <Markdown
@@ -42,7 +42,7 @@
                 class="mt-4 max-w-full"
             />
         </div>
-    </div>
+    </main>
 </template>
 
 <script setup lang="ts">

@@ -3,7 +3,7 @@
         <SelectLabel />
         <slot>
             <SelectTrigger />
-            <HeadlessSelectError class="mt-2 text-sm text-red-600 dark:text-red-400" />
+            <HeadlessSelectError class="text-danger-600 dark:text-danger-400 mt-2 text-sm" />
             <SelectOptions />
         </slot>
     </HeadlessSelect>

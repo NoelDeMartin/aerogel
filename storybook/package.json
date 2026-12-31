@@ -9,6 +9,7 @@
     "scripts": {
         "build": "storybook build",
         "dev": "storybook dev -p 6006",
+        "test": "vp test",
         "type-check": "vue-tsc --build --force"
     },
     "dependencies": {
@@ -31,12 +32,18 @@
         "@aerogel/vite": "workspace:*",
         "@noeldemartin/scripts": "catalog:",
         "@noeldemartin/testing": "catalog:",
+        "@storybook/addon-a11y": "catalog:",
         "@storybook/addon-docs": "catalog:",
+        "@storybook/addon-vitest": "catalog:",
         "@storybook/vue3-vite": "catalog:",
         "@types/node": "catalog:",
+        "@vitest/browser-playwright": "catalog:",
+        "playwright": "catalog:",
         "storybook": "catalog:",
         "unplugin-icons": "catalog:",
         "unplugin-vue-components": "catalog:",
+        "vite-plus": "catalog:",
+        "vitest": "catalog:",
         "vue-tsc": "catalog:"
     }
 }

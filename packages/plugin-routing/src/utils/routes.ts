@@ -1,4 +1,4 @@
-import { App } from '@aerogel/core';
+import { App, translateWithDefault } from '@aerogel/core';
 import NotFound from '@aerogel/plugin-routing/pages/NotFound.vue';
 import Router from '@aerogel/plugin-routing/services/Router';
 import type { RouteBindings } from '@aerogel/plugin-routing/services/Router';
@@ -15,10 +15,21 @@ export type AerogelRoute = RouteRecordRaw & {
     notFound?: Component;
 };
 
+function notFoundTitle(): string {
+    return translateWithDefault('notFound.title', '404: Not Found');
+}
+
 function setupPageComponent(pageComponent: ConcreteComponent, routeConfig: AerogelRoute) {
     const route = useRoute();
     const pageParams = computed(() => Router.routesParams?.value[route.fullPath]);
+    const bindingMissing = computed(() =>
+        Object.values(pageParams.value ?? {}).some((value) => value instanceof BindingNotFound),
+    );
     const routeTitle = computed(() => {
+        if (bindingMissing.value) {
+            return notFoundTitle();
+        }
+
         if (!routeConfig?.title || !pageParams.value) {
             return null;
         }
@@ -32,10 +43,7 @@ function setupPageComponent(pageComponent: ConcreteComponent, routeConfig: Aerog
 
     watchEffect(() => updateRouteTitle(routeTitle.value));
 
-    return () =>
-        Object.values(pageParams.value ?? {}).some((value) => value instanceof BindingNotFound)
-            ? h(routeConfig.notFound ?? NotFound)
-            : h(pageComponent, pageParams.value);
+    return () => (bindingMissing.value ? h(routeConfig.notFound ?? NotFound) : h(pageComponent, pageParams.value));
 }
 
 function defineRouteComponent(pageComponent: ConcreteComponent, route: AerogelRoute): Component {
@@ -120,6 +128,7 @@ export function defineRoutes(routes: AerogelRoute[]): RouteRecordRaw[] {
                 name: 'not-found',
                 path: '/:path(.*)*',
                 component: NotFound,
+                title: notFoundTitle,
             }),
         );
     }

@@ -1,4 +1,12 @@
-import { App, Events, Service, computedAsync, pullRedirectRoute, pullStatic404Redirect } from '@aerogel/core';
+import {
+    App,
+    Events,
+    Service,
+    computedAsync,
+    focusElement,
+    pullRedirectRoute,
+    pullStatic404Redirect,
+} from '@aerogel/core';
 import type { RedirectRoute } from '@aerogel/core';
 import BindingNotFound from '@aerogel/plugin-routing/utils/BindingNotFound';
 import { computedRouteParams, isNotFoundRoute } from '@aerogel/plugin-routing/utils/internal';
@@ -17,8 +25,9 @@ import {
 } from '@noeldemartin/utils';
 import { Model, isModelClass } from 'soukai-bis';
 import type { ModelConstructor } from 'soukai-bis';
-import { computed, ref, shallowRef, unref, watch } from 'vue';
+import { computed, nextTick, ref, shallowRef, unref, watch } from 'vue';
 import type { ComputedRef, Ref, WatchStopHandle } from 'vue';
+import { START_LOCATION } from 'vue-router';
 import type {
     RouteLocationNormalized,
     RouteLocationNormalizedLoaded,
@@ -79,6 +88,13 @@ export class RouterService extends Service {
             return pullStatic404Redirect() ?? this.consumeRedirectRoute() ?? undefined;
         });
         router.beforeEach((to) => this.onEnterRoute(to));
+        router.afterEach((to, from, failure) => {
+            if (failure || from === START_LOCATION || to.path === from.path) {
+                return;
+            }
+
+            void this.focusPage();
+        });
     }
 
     public resolveAppRoute(url: string): RouteLocationResolved | null {
@@ -117,6 +133,26 @@ export class RouterService extends Service {
         return this.router.value
             ? (super.__get(property) ?? Reflect.get(this.router.value, property))
             : super.__get(property);
+    }
+
+    protected async focusPage(): Promise<void> {
+        if (!globalThis.document) {
+            return;
+        }
+
+        const previouslyFocusedElement = document.activeElement;
+
+        await nextTick();
+
+        const main = document.querySelector('main');
+        const pageTookFocus =
+            document.activeElement !== previouslyFocusedElement && main?.contains(document.activeElement);
+
+        if (!main || pageTookFocus) {
+            return;
+        }
+
+        focusElement(main.querySelector('h1') ?? main, { preventScroll: true });
     }
 
     protected async onEnterRoute(route: RouteLocationNormalized): Promise<void> {

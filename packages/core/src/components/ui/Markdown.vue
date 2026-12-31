@@ -28,6 +28,9 @@ import { isInstanceOf } from '@noeldemartin/utils';
 import { computed, h, mergeProps, useAttrs } from 'vue';
 import type { VNode } from 'vue';
 
+const LINK_CLASSES =
+    '[&_a]:text-links [&_a]:font-medium [&_a]:no-underline [&_a]:hover:underline [&_a]:focus-visible:underline';
+
 defineOptions({ inheritAttrs: false });
 
 const {
@@ -98,7 +101,7 @@ const root = () => {
     const props = mergeProps(
         {
             ...attrs,
-            class: `${attrs.class ?? ''} ${inline ? '' : 'prose dark:prose-invert'}`,
+            class: `${attrs.class ?? ''} ${LINK_CLASSES} ${inline ? '' : 'prose dark:prose-invert'}`,
         },
         { onClick },
     );
@@ -185,19 +188,3 @@ async function onClick(event: MouseEvent) {
     await handler({ anchor });
 }
 </script>
-
-<style scoped>
-/* @apply .text-links .font-normal .no-underline .hover:underline; */
-* :deep(a) {
-    --tw-font-weight: var(--font-weight-normal);
-    text-decoration-line: none;
-    color: var(--color-links);
-    font-weight: var(--font-weight-normal);
-}
-
-@media (hover: hover) {
-    * :deep(a:hover) {
-        text-decoration-line: underline;
-    }
-}
-</style>

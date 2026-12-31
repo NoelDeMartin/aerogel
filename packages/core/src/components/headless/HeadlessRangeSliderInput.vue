@@ -8,12 +8,14 @@
             ref="$thumbRef"
             :class="thumbClass"
             :aria-label="minimumLabel"
+            :aria-valuetext="formatValue?.(sliderValue[0], 'min')"
             :aria-invalid="formControl.errors ? 'true' : 'false'"
             :aria-describedby="describedBy"
         />
         <SliderThumb
             :class="thumbClass"
             :aria-label="maximumLabel"
+            :aria-valuetext="formatValue?.(sliderValue[1], 'max')"
             :aria-invalid="formControl.errors ? 'true' : 'false'"
             :aria-describedby="describedBy"
         />
@@ -21,6 +23,7 @@
 </template>
 
 <script setup lang="ts">
+import { getFormControlDescribedBy } from '@aerogel/core/components/contracts/FormControl';
 import type { FormControlExpose } from '@aerogel/core/components/contracts/FormControl';
 import type { RangeSliderInputProps, RangeSliderValue } from '@aerogel/core/components/contracts/RangeSlider';
 import { onFormFocus } from '@aerogel/core/composables/onFormFocus';
@@ -37,7 +40,7 @@ const formControl = injectReactiveOrFail<FormControlExpose<RangeSliderValue | nu
     '<HeadlessRangeSliderInput> must be a child of a <HeadlessFormControl>',
 );
 
-const sliderValue = computed(() => {
+const sliderValue = computed((): [number, number] => {
     const [start, end] = (formControl.value as RangeSliderValue | null) ?? [null, null];
 
     return [start ?? min, end ?? max];
@@ -52,13 +55,7 @@ const maximumLabel = computed(() => {
 
     return formControl.label ? `${formControl.label} (${maximum})` : maximum;
 });
-const describedBy = computed(() => {
-    if (formControl.errors) {
-        return `${formControl.id}-error`;
-    }
-
-    return formControl.description ? `${formControl.id}-description` : undefined;
-});
+const describedBy = computed(() => getFormControlDescribedBy(formControl));
 
 function update(value?: number[]): void {
     if (!value) {

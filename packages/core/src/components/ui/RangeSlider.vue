@@ -12,7 +12,7 @@
             <HeadlessFormControlLabel :class="renderedLabelClasses">
                 <slot name="label" />
             </HeadlessFormControlLabel>
-            <span class="font-medium text-gray-600 dark:text-gray-400">{{ readout }}</span>
+            <span class="text-muted-text font-medium">{{ readout }}</span>
         </div>
         <div class="py-1.5">
             <HeadlessRangeSliderInput
@@ -21,13 +21,14 @@
                 :max="max"
                 :step="step"
                 :disabled="disabled"
+                :format-value="formatValue"
                 class="relative flex w-full touch-none items-center select-none"
                 :track-class="renderedTrackClasses"
                 :range-class="renderedRangeClasses"
                 :thumb-class="renderedThumbClasses"
             />
         </div>
-        <div class="flex justify-between text-xs text-gray-400">
+        <div class="text-muted-text flex justify-between text-xs">
             <span>{{ format(min, 'min') }}</span>
             <span>{{ format(max, 'max') }}</span>
         </div>
@@ -84,22 +85,17 @@ const renderedClasses = computed(() =>
 const renderedLabelClasses = computed(() =>
     classes('block text-sm font-medium leading-6 text-primary-text', labelClass),
 );
-const renderedDescriptionClasses = computed(() =>
-    classes('mt-2 text-sm text-gray-600 dark:text-gray-400', descriptionClass),
-);
-const renderedErrorClasses = computed(() => classes('mt-2 text-sm text-red-600 dark:text-red-400', errorClass));
+const renderedDescriptionClasses = computed(() => classes('mt-2 text-sm text-muted-text', descriptionClass));
+const renderedErrorClasses = computed(() => classes('mt-2 text-sm text-danger-600 dark:text-danger-400', errorClass));
 const renderedTrackClasses = computed(() =>
-    classes(
-        'relative h-2 w-full grow overflow-hidden rounded-full bg-gray-100 dark:bg-white/10 shadow-inner',
-        trackClass,
-    ),
+    classes('relative h-2 w-full grow overflow-hidden rounded-full bg-surface-muted shadow-inner', trackClass),
 );
 const renderedRangeClasses = computed(() =>
     classes(
         'absolute h-full',
         {
             'bg-primary-600': !$control.value?.errors,
-            'bg-red-600': !!$control.value?.errors,
+            'bg-danger-600': !!$control.value?.errors,
         },
         rangeClass,
     ),

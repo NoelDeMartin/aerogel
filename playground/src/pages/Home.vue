@@ -6,7 +6,7 @@
             <li v-for="section of sections" :key="section.route">
                 <RouterLink
                     :to="{ name: section.route }"
-                    class="flex size-32 items-center justify-center rounded-lg bg-blue-200 text-center font-semibold hover:bg-blue-300"
+                    class="flex size-32 items-center justify-center rounded-lg bg-blue-200 text-center font-semibold hover:bg-blue-300 dark:bg-blue-900 dark:hover:bg-blue-800"
                 >
                     {{ $t(section.langKey) }}
                 </RouterLink>

@@ -10,8 +10,8 @@
     >
         <ComboboxLabel />
         <slot>
-            <ComboboxTrigger @focus="open = true" @change="open = true" @blur="open = false" />
-            <HeadlessSelectError class="mt-2 text-sm text-red-600 dark:text-red-400" />
+            <ComboboxTrigger @click="open = true" @focus="open = true" @change="open = true" @blur="open = false" />
+            <HeadlessSelectError class="text-danger-600 dark:text-danger-400 mt-2 text-sm" />
             <ComboboxOptions :new-input-value="newInputValue" @select="open = false" />
         </slot>
     </HeadlessCombobox>

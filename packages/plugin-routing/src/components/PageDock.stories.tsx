@@ -20,10 +20,7 @@ const meta: Meta<StoryArgs> = {
             <Page title="Page with dock">
                 <ul class="mt-4 flex flex-col gap-2">
                     {Array.from({ length: args.itemCount }, (_, index) => (
-                        <li
-                            key={index}
-                            class="rounded-md border border-gray-200 px-4 py-3 text-sm dark:border-white/10"
-                        >
+                        <li key={index} class="border-divider rounded-md border px-4 py-3 text-sm">
                             Item {index + 1}
                         </li>
                     ))}

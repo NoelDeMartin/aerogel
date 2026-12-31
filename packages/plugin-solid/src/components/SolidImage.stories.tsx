@@ -40,7 +40,7 @@ const meta: Meta<StoryArgs> = {
             <SolidImage src={sources[args.variant]} alt="Sample image" class="size-24 rounded-lg object-cover">
                 {{
                     fallback: ({ failed }: { failed: boolean }) => (
-                        <div class="flex size-24 items-center justify-center rounded-lg border border-dashed border-gray-400 text-xs text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                        <div class="border-divider text-muted-text flex size-24 items-center justify-center rounded-lg border border-dashed text-xs">
                             {failed ? 'Failed to load' : 'No image'}
                         </div>
                     ),

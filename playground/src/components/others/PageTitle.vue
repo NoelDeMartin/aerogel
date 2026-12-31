@@ -8,7 +8,7 @@
                 v-if="sourceUrl"
                 variant="ghost"
                 size="icon"
-                class="p-0 text-gray-600 hover:text-gray-800"
+                class="text-muted-text hover:text-primary-text p-0"
                 :href="sourceUrl"
                 :title="$t('app.viewPageSource')"
             >

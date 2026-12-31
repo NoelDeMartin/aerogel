@@ -10,15 +10,18 @@ ui:
     loading: Loading
     processing: Processing...
     progress: '{progress}% complete'
+    progressLabel: Progress
     progressCount: '{completed} of {total}'
     rateLimited: 'Too many requests, waiting {seconds}s...'
     rateLimitedShort: 'Too many requests ({seconds}s)'
+    rateLimitedStatus: Too many requests, waiting to retry
     loadingInProgress: Loading in progress...
     select: Select an option
     selectEmpty: No options available
     comboboxEmpty: No options found
     remove: Remove
     removeItem: Remove {item}
+    skipToContent: Skip to content
 
 pagination:
     sortAscending: 'Sort ascending'
@@ -30,6 +33,7 @@ pagination:
     summary: 'Showing {start} to {end} of {total} {items}'
     selectPage: 'Select all in this page'
     selectRow: 'Select row'
+    selectItem: 'Select {item}'
 
 errors:
     unknown: Unknown Error
@@ -58,6 +62,8 @@ settings:
     themeSystem: 'System ({theme})'
     themeLight: Light
     themeDark: Dark
+    keyboardShortcuts: Keyboard shortcuts
+    keyboardShortcutsDescription: Use single-key shortcuts. Turn them off if they get in the way of speech input or other assistive technologies.
     developerMode: Developer Mode
     developerModeDescription: Enable developer mode to access advanced options and actions.
     dangerZone: Danger zone

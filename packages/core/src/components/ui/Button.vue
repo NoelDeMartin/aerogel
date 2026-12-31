@@ -6,7 +6,7 @@
         v-bind="props"
         @click="$emit('click', $event)"
     >
-        <IconSpinner v-if="loading" class="size-4 shrink-0" />
+        <LoadingSpinner v-if="loading" class="size-4 shrink-0" />
         <slot />
     </HeadlessButton>
 </template>
@@ -19,7 +19,8 @@ import { useForwardExpose } from '@aerogel/core/composables/useForwardExpose';
 import { variantClasses } from '@aerogel/core/utils/classes';
 import type { Variants } from '@aerogel/core/utils/classes';
 import { computed } from 'vue';
-import IconSpinner from '~icons/svg-spinners/90-ring-with-bg';
+
+import LoadingSpinner from './LoadingSpinner.vue';
 
 defineExpose<ElementMethods>();
 
@@ -34,9 +35,9 @@ const renderedClasses = computed(() => variantClasses<Variants<Pick<ButtonProps,
         variants: {
             variant: {
                 default: 'bg-primary-600 text-white focus-visible:outline-focus',
-                secondary: 'bg-background text-primary-text ring-gray-300 dark:ring-white/20',
-                danger: 'bg-red-600 text-white focus-visible:outline-red-600',
-                warning: 'bg-yellow-600 text-white focus-visible:outline-yellow-600',
+                secondary: 'bg-background text-primary-text ring-divider',
+                danger: 'bg-danger-600 text-white focus-visible:outline-danger-600',
+                warning: 'bg-warning-700 text-white focus-visible:outline-warning-700',
                 ghost: 'bg-transparent shadow-none',
                 outline: 'bg-transparent text-primary-accent ring-primary-accent',
                 link: 'text-links',
@@ -97,7 +98,7 @@ const renderedClasses = computed(() => variantClasses<Variants<Pick<ButtonProps,
             {
                 variant: 'danger',
                 disabled: false,
-                class: 'hover:bg-red-500',
+                class: 'hover:bg-danger-500',
             },
             {
                 variant: 'link',

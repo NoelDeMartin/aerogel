@@ -21,13 +21,57 @@
     --color-primary-900: color-mix(in oklab, var(--color-primary-600) 70%, black);
     --color-primary-950: color-mix(in oklab, var(--color-primary-600) 50%, black);
 
+    --color-danger: var(--color-red-600);
+    --color-danger-50: oklch(from var(--color-danger) 0.971 calc(c * 0.05) h);
+    --color-danger-100: oklch(from var(--color-danger) 0.936 calc(c * 0.13) h);
+    --color-danger-200: oklch(from var(--color-danger) 0.885 calc(c * 0.25) h);
+    --color-danger-300: oklch(from var(--color-danger) 0.808 calc(c * 0.47) h);
+    --color-danger-400: oklch(from var(--color-danger) 0.704 calc(c * 0.78) h);
+    --color-danger-500: oklch(from var(--color-danger) 0.637 calc(c * 0.97) h);
+    --color-danger-600: var(--color-danger);
+    --color-danger-700: oklch(from var(--color-danger) 0.505 calc(c * 0.87) h);
+    --color-danger-800: oklch(from var(--color-danger) 0.444 calc(c * 0.72) h);
+    --color-danger-900: oklch(from var(--color-danger) 0.396 calc(c * 0.58) h);
+    --color-danger-950: oklch(from var(--color-danger) 0.258 calc(c * 0.38) h);
+
+    --color-warning: var(--color-yellow-600);
+    --color-warning-50: oklch(from var(--color-warning) 0.987 calc(c * 0.16) h);
+    --color-warning-100: oklch(from var(--color-warning) 0.973 calc(c * 0.44) h);
+    --color-warning-200: oklch(from var(--color-warning) 0.945 calc(c * 0.8) h);
+    --color-warning-300: oklch(from var(--color-warning) 0.905 calc(c * 1.12) h);
+    --color-warning-400: oklch(from var(--color-warning) 0.852 calc(c * 1.23) h);
+    --color-warning-500: oklch(from var(--color-warning) 0.795 calc(c * 1.14) h);
+    --color-warning-600: var(--color-warning);
+    --color-warning-700: oklch(from var(--color-warning) 0.554 calc(c * 0.83) h);
+    --color-warning-800: oklch(from var(--color-warning) 0.476 calc(c * 0.7) h);
+    --color-warning-900: oklch(from var(--color-warning) 0.421 calc(c * 0.59) h);
+    --color-warning-950: oklch(from var(--color-warning) 0.286 calc(c * 0.41) h);
+
+    --color-success: var(--color-green-600);
+    --color-success-50: oklch(from var(--color-success) 0.982 calc(c * 0.09) h);
+    --color-success-100: oklch(from var(--color-success) 0.962 calc(c * 0.23) h);
+    --color-success-200: oklch(from var(--color-success) 0.925 calc(c * 0.43) h);
+    --color-success-300: oklch(from var(--color-success) 0.871 calc(c * 0.77) h);
+    --color-success-400: oklch(from var(--color-success) 0.792 calc(c * 1.08) h);
+    --color-success-500: oklch(from var(--color-success) 0.723 calc(c * 1.13) h);
+    --color-success-600: var(--color-success);
+    --color-success-700: oklch(from var(--color-success) 0.527 calc(c * 0.79) h);
+    --color-success-800: oklch(from var(--color-success) 0.448 calc(c * 0.61) h);
+    --color-success-900: oklch(from var(--color-success) 0.393 calc(c * 0.49) h);
+    --color-success-950: oklch(from var(--color-success) 0.266 calc(c * 0.34) h);
+
     --color-background: oklch(1 0 0);
     --color-surface: oklch(1 0 0);
+    --color-surface-muted: var(--color-gray-100);
     --color-primary-text: var(--color-gray-900);
+    --color-secondary-text: var(--color-gray-700);
+    --color-muted-text: var(--color-gray-600);
     --color-primary-accent: var(--color-primary);
     --color-links: var(--color-primary-accent);
     --color-hover: var(--color-gray-50);
     --color-focus: var(--color-primary-accent);
+    --color-field-border: color-mix(in oklab, var(--color-gray-900) 50%, transparent);
+    --color-divider: var(--color-gray-300);
 
     --breakpoint-content: 48rem;
     --spacing-edge: 1.25rem;
@@ -41,8 +85,13 @@
         --color-focus: var(--color-primary-accent);
         --color-background: var(--color-gray-900);
         --color-surface: var(--color-gray-800);
+        --color-surface-muted: color-mix(in oklab, white 10%, transparent);
         --color-primary-text: var(--color-gray-100);
+        --color-secondary-text: var(--color-gray-300);
+        --color-muted-text: var(--color-gray-400);
         --color-hover: color-mix(in oklab, white 10%, transparent);
+        --color-field-border: color-mix(in oklab, white 40%, transparent);
+        --color-divider: color-mix(in oklab, white 15%, transparent);
 
         color-scheme: dark;
     }
@@ -84,6 +133,19 @@ button[data-markdown-action] {
     color: var(--tw-prose-links);
     text-decoration: underline;
     font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :not(#splash, #splash *),
+    :not(#splash, #splash *)::before,
+    :not(#splash, #splash *)::after {
+        scroll-behavior: auto !important;
+        transition-delay: 0s !important;
+        transition-duration: 0.01ms !important;
+        animation-delay: 0s !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
 }
 
 @keyframes fade-in {

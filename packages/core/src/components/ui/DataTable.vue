@@ -4,11 +4,11 @@
             <div class="relative overflow-x-auto">
                 <table
                     :id
-                    class="w-full border-collapse border border-(--border-color) [--border-color:var(--color-slate-300)] dark:[--border-color:var(--color-slate-700)]"
+                    class="w-full border-collapse border border-(--border-color) [--border-color:var(--color-divider)]"
                 >
                     <thead>
                         <tr>
-                            <th v-if="selectable" class="w-px border border-(--border-color) px-4 py-2.5">
+                            <th v-if="selectable" scope="col" class="w-px border border-(--border-color) px-4 py-2.5">
                                 <Checkbox
                                     :model-value="pageSelection === 'all'"
                                     :indeterminate="pageSelection === 'some'"
@@ -22,6 +22,7 @@
                             <th
                                 v-for="(column, columnIndex) of columns"
                                 :key="columnIndex"
+                                scope="col"
                                 class="border border-(--border-color)"
                                 :class="{ 'px-4 py-2.5': !column.sortable }"
                                 :aria-sort="
@@ -45,24 +46,15 @@
                                     "
                                     @click="toggleSort(column.field, $event)"
                                 >
-                                    <template v-if="!(column.field && column.field in sortingColumns)">
-                                        <IconListBold class="size-4" />
-                                        <span class="sr-only">
-                                            {{ translateWithDefault('pagination.sortAscending', 'Sort ascending') }}
-                                        </span>
-                                    </template>
-                                    <template v-else-if="column.field && sortingColumns[column.field] === 'asc'">
-                                        <IconSortSmallestFirst class="size-4" />
-                                        <span class="sr-only">
-                                            {{ translateWithDefault('pagination.sortDescending', 'Sort descending') }}
-                                        </span>
-                                    </template>
-                                    <template v-else>
-                                        <IconSortLargestFirst class="size-4" />
-                                        <span class="sr-only">
-                                            {{ translateWithDefault('pagination.unsort', 'Reset sort') }}
-                                        </span>
-                                    </template>
+                                    <IconListBold
+                                        v-if="!(column.field && column.field in sortingColumns)"
+                                        class="size-4"
+                                    />
+                                    <IconSortSmallestFirst
+                                        v-else-if="sortingColumns[column.field] === 'asc'"
+                                        class="size-4"
+                                    />
+                                    <IconSortLargestFirst v-else class="size-4" />
                                     <span :class="classes('text-base font-semibold', column.headerClass)">
                                         {{ column.header }}
                                     </span>
@@ -85,7 +77,7 @@
                                 <Checkbox
                                     v-if="selection.isSelectable(item)"
                                     :model-value="selection.isSelected(item)"
-                                    :label="translateWithDefault('pagination.selectRow', 'Select row')"
+                                    :label="getSelectionLabel(item)"
                                     label-class="sr-only"
                                     @click.capture="setRangeSelection($event.shiftKey)"
                                     @update:model-value="toggleSelection(item, !!$event)"
@@ -320,6 +312,17 @@ function hasDefaultSlot(
 
 function getItemKey(item: T, index: number) {
     return String((itemKey ? deepGet(item, itemKey) : index) ?? index);
+}
+
+function getSelectionLabel(item: T): string {
+    const field = columns.value.find((column) => column.field)?.field;
+    const name = field && deepGet(item, field);
+
+    if (isEmpty(name) || (typeof name !== 'string' && typeof name !== 'number')) {
+        return translateWithDefault('pagination.selectRow', 'Select row');
+    }
+
+    return translateWithDefault('pagination.selectItem', 'Select {item}', { item: String(name) });
 }
 
 function setRangeSelection(value: boolean): void {

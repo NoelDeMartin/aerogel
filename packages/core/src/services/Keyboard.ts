@@ -1,6 +1,8 @@
-import Service from '@aerogel/core/services/Service';
 import { modals } from '@aerogel/core/ui/modals';
 import { arrayRemove, facade } from '@noeldemartin/utils';
+import { reactive } from 'vue';
+
+import Service from './Keyboard.state';
 
 const KEYBOARD_MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'] as const;
 const KEYBOARD_INPUT_SELECTOR =
@@ -11,14 +13,24 @@ type KeyboardModifier = (typeof KEYBOARD_MODIFIERS)[number];
 export type KeyboardShortcutListener = (event: KeyboardEvent) => unknown;
 
 export class KeyboardService extends Service {
-    private listeners: Record<string, KeyboardShortcutListener[]> = {};
+    private listeners: Record<string, KeyboardShortcutListener[]> = reactive({});
 
     public on(shortcut: string, listener: KeyboardShortcutListener): () => void {
-        const listeners = (this.listeners[this.normalizeShortcut(shortcut)] ??= []);
+        const normalizedShortcut = this.normalizeShortcut(shortcut);
+
+        this.listeners[normalizedShortcut] ??= [];
+
+        const listeners = this.listeners[normalizedShortcut];
 
         listeners.push(listener);
 
         return () => void arrayRemove(listeners, listener);
+    }
+
+    public hasSingleKeyShortcuts(): boolean {
+        return Object.entries(this.listeners).some(
+            ([shortcut, listeners]) => this.isSingleKeyShortcut(shortcut) && listeners.length > 0,
+        );
     }
 
     protected override async boot(): Promise<void> {
@@ -35,7 +47,13 @@ export class KeyboardService extends Service {
             return;
         }
 
-        const listeners = this.listeners[this.getEventShortcut(event)];
+        const shortcut = this.getEventShortcut(event);
+
+        if (!this.singleKeyShortcuts && this.isSingleKeyShortcut(shortcut)) {
+            return;
+        }
+
+        const listeners = this.listeners[shortcut];
 
         if (!listeners?.length) {
             return;
@@ -64,6 +82,10 @@ export class KeyboardService extends Service {
 
     private getEventShortcut(event: KeyboardEvent): string {
         return this.formatShortcut(event.key.toLowerCase(), (modifier) => event[`${modifier}Key`]);
+    }
+
+    private isSingleKeyShortcut(shortcut: string): boolean {
+        return shortcut.replace(/^shift\+(?=.)/, '').length === 1;
     }
 
     private isInputTarget(target: EventTarget | null): boolean {

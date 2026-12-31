@@ -1,6 +1,6 @@
 <template>
     <Modal>
-        <HeadlessModalTitle class="isolate z-10 text-base leading-6 font-semibold text-gray-900">
+        <HeadlessModalTitle class="text-primary-text isolate z-10 text-base leading-6 font-semibold">
             <Markdown lang-key="components.modals_nestedTitle" :lang-params="{ count }" inline />
         </HeadlessModalTitle>
         <div class="mt-3 flex flex-col items-center">

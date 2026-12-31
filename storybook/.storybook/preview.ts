@@ -1,4 +1,5 @@
 import { decorators, preview, setup } from '@aerogel/storybook';
+import a11y from '@storybook/addon-a11y';
 import docs from '@storybook/addon-docs';
 import { definePreview } from '@storybook/vue3-vite';
 
@@ -12,6 +13,11 @@ const primaryColors: Record<string, string> = {
     emerald: 'oklch(59.6% 0.145 163.225)',
     rose: 'oklch(58.6% 0.253 17.585)',
     amber: 'oklch(66.6% 0.179 58.318)',
+};
+
+const A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS = {
+    'landmark-one-main': { enabled: false },
+    'page-has-heading-one': { enabled: false },
 };
 
 export default definePreview({
@@ -52,6 +58,14 @@ export default definePreview({
         ...preview.initialGlobals,
         primaryColor: 'default',
     },
-    addons: [docs()],
+    addons: [docs(), a11y()],
+    parameters: {
+        a11y: {
+            test: 'error',
+            options: {
+                rules: A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS,
+            },
+        },
+    },
     tags: ['autodocs'],
 });

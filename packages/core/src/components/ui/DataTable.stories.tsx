@@ -73,7 +73,7 @@ const meta: Meta<StoryArgs> = {
                             <DataTableColumn header="Role" field="role" sortable />,
                             <DataTableColumn header="Country" field="country" sortable />,
                         ],
-                        empty: () => <p class="py-8 text-center text-gray-600 dark:text-gray-400">No results</p>,
+                        empty: () => <p class="text-muted-text py-8 text-center">No results</p>,
                     }}
                 </DataTable>
             );

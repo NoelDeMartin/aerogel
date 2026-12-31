@@ -4,12 +4,12 @@
             <template #fallback>
                 <span
                     v-if="userInitials"
-                    class="text-[length:36cqw] font-semibold tracking-wider text-gray-500 dark:text-gray-400"
+                    class="text-secondary-text text-[length:36cqw] font-semibold tracking-wider"
                     aria-hidden="true"
                 >
                     <span class="inline-block">{{ userInitials }}</span>
                 </span>
-                <IconAnonymous v-else class="size-3/5 text-gray-500 dark:text-gray-400" />
+                <IconAnonymous v-else class="text-muted-text size-3/5" />
             </template>
         </SolidImage>
     </div>

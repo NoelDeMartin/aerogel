@@ -3,7 +3,7 @@
         {{ $t('forms.title') }}
     </PageTitle>
     <Form :form class="flex grow flex-col items-center" @submit="submit()">
-        <div class="mt-8 flex w-full max-w-sm flex-col gap-3 rounded-lg bg-gray-100 p-8 shadow-2xs">
+        <div class="bg-surface-muted mt-8 flex w-full max-w-sm flex-col gap-3 rounded-lg p-8 shadow-2xs">
             <Input autofocus name="name" :label="$t('forms.name_label')" :placeholder="$t('forms.name_placeholder')" />
 
             <Combobox

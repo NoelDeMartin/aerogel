@@ -182,9 +182,17 @@ export default class FormController<Fields extends FormFieldDefinitions = FormFi
 
         const valid = this.validate();
 
-        valid && this._listeners['submit']?.forEach((listener) => listener());
+        if (!valid) {
+            const invalidField = Object.keys(this._fields).find((field) => this._errors[field]);
 
-        return valid;
+            invalidField && void this.focus(invalidField);
+
+            return false;
+        }
+
+        this._listeners['submit']?.forEach((listener) => listener());
+
+        return true;
     }
 
     public on(event: 'focus', listener: FocusFormListener): () => void;

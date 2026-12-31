@@ -1,10 +1,16 @@
 import { defineSettings } from '@aerogel/core/utils/settings';
-import { defineAsyncComponent } from 'vue';
+
+import ClearCache from './ClearCache.vue';
+import KeyboardShortcuts from './KeyboardShortcuts.vue';
 
 export default defineSettings([
     {
+        priority: 40,
+        component: KeyboardShortcuts,
+    },
+    {
         priority: 1,
-        component: defineAsyncComponent(() => import('./ClearCache.vue')),
+        component: ClearCache,
         development: true,
     },
 ]);

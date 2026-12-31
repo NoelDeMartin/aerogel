@@ -176,6 +176,45 @@ describe('DataTable', () => {
         expect(getHeaderCheckbox().element.disabled).toBe(true);
     });
 
+    it('names row checkboxes and sort buttons after their content', () => {
+        // Arrange
+        const Host = defineComponent({
+            components: { DataTable, DataTableColumn },
+            setup: () => ({ items: [a, b] }),
+            template: `
+                <DataTable :items="items" item-key="id" selectable>
+                    <DataTableColumn field="name" header="Name" sortable />
+                </DataTable>
+            `,
+        });
+
+        // Act
+        const wrapper = mount(Host);
+
+        // Assert
+        expect(wrapper.findAll('tbody label').map((label) => label.text())).toEqual(['Select Alpha', 'Select Beta']);
+        expect(wrapper.find('thead button').text()).toEqual('Name');
+    });
+
+    it('uses a generic row checkbox label when the first field is not text', () => {
+        // Arrange
+        const Host = defineComponent({
+            components: { DataTable, DataTableColumn },
+            setup: () => ({ items: [{ id: 'a', author: { name: 'Alice' } }] }),
+            template: `
+                <DataTable :items="items" item-key="id" selectable>
+                    <DataTableColumn v-slot="{ item }" field="author" header="Author">{{ item.author.name }}</DataTableColumn>
+                </DataTable>
+            `,
+        });
+
+        // Act
+        const wrapper = mount(Host);
+
+        // Assert
+        expect(wrapper.find('tbody label').text()).toEqual('Select row');
+    });
+
     it('throws a clear error when selectable is enabled without item-key', () => {
         // Arrange
         const Host = defineComponent({

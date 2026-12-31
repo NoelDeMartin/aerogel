@@ -7,18 +7,13 @@
         :type="renderedType"
         :required="formControl.required ?? undefined"
         :aria-invalid="formControl.errors ? 'true' : 'false'"
-        :aria-describedby="
-            formControl.errors
-                ? `${formControl.id}-error`
-                : formControl.description
-                  ? `${formControl.id}-description`
-                  : undefined
-        "
+        :aria-describedby="getFormControlDescribedBy(formControl)"
         @input="update"
     />
 </template>
 
 <script setup lang="ts">
+import { getFormControlDescribedBy } from '@aerogel/core/components/contracts/FormControl';
 import type { FormControlExpose } from '@aerogel/core/components/contracts/FormControl';
 import { exposeElementMethods } from '@aerogel/core/components/contracts/helpers';
 import { onFormFocus } from '@aerogel/core/composables/onFormFocus';

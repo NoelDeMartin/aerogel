@@ -4,6 +4,9 @@
         <ComboboxInput
             :id="id ?? combobox.id"
             ref="$controlRef"
+            :aria-label="combobox.ariaLabel ?? undefined"
+            :aria-invalid="combobox.errors ? 'true' : 'false'"
+            :aria-describedby="combobox.errors ? `${combobox.id}-error` : undefined"
             v-bind="$attrs"
             :model-value="modelValue ?? combobox.input"
             :placeholder="renderedPlaceholder"
@@ -21,6 +24,7 @@
 
 <script setup lang="ts" generic="T">
 import type { ComboboxExpose } from '@aerogel/core/components/contracts/Combobox';
+import { onFormFocus } from '@aerogel/core/composables/onFormFocus';
 import { classes, injectReactiveOrFail, isHovered } from '@aerogel/core/utils';
 import { ComboboxAnchor, ComboboxInput } from 'reka-ui';
 import { computed, useTemplateRef, watch, watchEffect } from 'vue';
@@ -71,6 +75,11 @@ function focus() {
     $control.value?.$el?.focus();
 }
 
+function focusWithoutOpening() {
+    focus();
+    emit('blur');
+}
+
 function onFocus() {
     combobox.filtering = false;
 
@@ -97,6 +106,7 @@ function onBackspace() {
     combobox.remove(lastItem);
 }
 
+onFormFocus(combobox, focusWithoutOpening);
 watchEffect(() => (combobox.$control = $control.value?.$el ?? null));
 
 watch(

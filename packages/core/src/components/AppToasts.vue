@@ -1,5 +1,5 @@
 <template>
-    <ToastProvider>
+    <ToastProvider :duration="TOAST_DURATION">
         <component
             :is="toast.component"
             v-for="toast of $ui.toasts"
@@ -16,4 +16,6 @@
 
 <script setup lang="ts">
 import { ToastProvider, ToastViewport } from 'reka-ui';
+
+const TOAST_DURATION = 10000;
 </script>

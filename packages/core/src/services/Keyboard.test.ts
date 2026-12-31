@@ -1,12 +1,13 @@
 import { useKeyboardShortcut } from '@aerogel/core/composables/useKeyboardShortcut';
 import { createModal, showModal } from '@aerogel/core/ui/modals';
-import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 import { createApp, defineComponent, h } from 'vue';
 
 import Keyboard from './Keyboard';
 
 describe('Keyboard', () => {
     beforeAll(() => Keyboard.launch());
+    beforeEach(() => void (Keyboard.singleKeyShortcuts = true));
 
     it('triggers shortcuts', () => {
         // Arrange
@@ -92,6 +93,27 @@ describe('Keyboard', () => {
 
         // Assert - Non-input targets
         expect(search).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores single-key shortcuts when they are disabled', () => {
+        // Arrange
+        const search = vi.fn();
+        const palette = vi.fn();
+
+        onTestFinished(Keyboard.on('s', search));
+        onTestFinished(Keyboard.on('ctrl+k', palette));
+
+        // Act
+        Keyboard.singleKeyShortcuts = false;
+
+        const event = press('s');
+
+        press('k', { ctrlKey: true });
+
+        // Assert
+        expect(search).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(false);
+        expect(palette).toHaveBeenCalledTimes(1);
     });
 
     it('ignores shortcuts behind modals', () => {

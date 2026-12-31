@@ -27,6 +27,14 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     }
 }
 
+export function focusElement(element: HTMLElement, options?: FocusOptions): void {
+    if (element.tabIndex < 0) {
+        element.tabIndex = -1;
+    }
+
+    element.focus(options);
+}
+
 export function isHovered(...elements: Array<Element | null | undefined>): boolean {
     const hoveredElements = Array.from(document.querySelectorAll(':hover'));
 

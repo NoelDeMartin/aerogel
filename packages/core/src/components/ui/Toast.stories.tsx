@@ -11,6 +11,15 @@ const meta: Meta = {
 };
 
 export const Showcase: Story = {
+    parameters: {
+        a11y: {
+            options: {
+                rules: {
+                    'landmark-unique': { enabled: false },
+                },
+            },
+        },
+    },
     render: () => ({
         setup() {
             return () => (

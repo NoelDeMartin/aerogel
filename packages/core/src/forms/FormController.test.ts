@@ -3,6 +3,7 @@ import { tt } from '@noeldemartin/testing';
 import type { Expect } from '@noeldemartin/testing';
 import type { Equals } from '@noeldemartin/utils';
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
+import { nextTick } from 'vue';
 import { z } from 'zod';
 
 describe('FormController', () => {
@@ -111,6 +112,21 @@ describe('FormController', () => {
         // Assert
         expect(form.valid).toBe(false);
         expect(form.errors).toEqual({ name: ['required'], website: null });
+    });
+
+    it('focuses the first invalid field after submitting', async () => {
+        // Arrange
+        const form = useForm({ nickname: z.string().optional(), name: z.string(), email: z.string() });
+        const focused: string[] = [];
+
+        form.on('focus', (field) => focused.push(field));
+
+        // Act
+        form.submit();
+        await nextTick();
+
+        // Assert
+        expect(focused).toEqual(['name']);
     });
 
     it('initializes defaults', () => {

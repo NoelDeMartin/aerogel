@@ -1,10 +1,13 @@
+import { useForm } from '@aerogel/core/composables/useForm';
 import { aerogelDirectives } from '@aerogel/core/directives';
 import { translateWithDefault } from '@aerogel/core/lang';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { type Component, nextTick } from 'vue';
+import { type Component, defineComponent, nextTick } from 'vue';
+import { z } from 'zod';
 
 import Combobox from './Combobox.vue';
+import Form from './Form.vue';
 
 describe('Combobox', () => {
     const LANGUAGES: Record<string, string> = {
@@ -110,6 +113,36 @@ describe('Combobox', () => {
 
         // Assert
         expect(input.element.value).toBe('English');
+    });
+
+    it('stays closed when focused after a failed submit', async () => {
+        // Arrange
+        const form = useForm({ language: z.string() });
+        const Host = defineComponent({
+            components: { Combobox, Form },
+            setup: () => ({ form, options: Object.keys(LANGUAGES), renderLanguage }),
+            template: '<Form :form><Combobox name="language" :options :render-option="renderLanguage" /></Form>',
+        });
+        const input = mount(Host, {
+            attachTo: document.body,
+            global: { directives: aerogelDirectives, mocks: { $td: translateWithDefault } },
+        }).find('input');
+
+        // Act - Submit
+        form.submit();
+        await nextTick();
+        await nextTick();
+
+        // Assert - Submit
+        expect(document.activeElement).toBe(input.element);
+        expect(input.attributes('aria-expanded')).toBe('false');
+
+        // Act - Click
+        await input.trigger('click');
+        await nextTick();
+
+        // Assert - Click
+        expect(input.attributes('aria-expanded')).toBe('true');
     });
 
     function mountCombobox(props: Record<string, unknown> = {}) {

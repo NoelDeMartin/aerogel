@@ -7,7 +7,7 @@
         :class="{ 'flex-col-reverse': showProgress, 'flex-row items-center justify-center gap-2': !showProgress }"
     >
         <ProgressBar v-if="showProgress" :progress :job class="min-w-[min(400px,80vw)]" />
-        <IconSpinner v-else class="text-primary-600 mr-1 size-6" />
+        <LoadingSpinner v-else class="text-primary-accent mr-1 size-6" />
         <Markdown :text="renderedMessage" />
     </Modal>
 </template>
@@ -18,7 +18,8 @@ import type { LoadingModalExpose, LoadingModalProps } from '@aerogel/core/compon
 import Markdown from '@aerogel/core/components/ui/Markdown.vue';
 import Modal from '@aerogel/core/components/ui/Modal.vue';
 import ProgressBar from '@aerogel/core/components/ui/ProgressBar.vue';
-import IconSpinner from '~icons/svg-spinners/90-ring-with-bg';
+
+import LoadingSpinner from './LoadingSpinner.vue';
 
 const props = defineProps<LoadingModalProps>();
 const { renderedTitle, renderedMessage, titleHidden, showProgress } = useLoadingModal(props);

@@ -13,10 +13,10 @@
             <Markdown
                 lang-key="settings.localeDescription"
                 lang-default="Choose the application's language."
-                class="mt-1 text-sm text-gray-500 dark:text-gray-400"
+                class="text-muted-text mt-1 text-sm"
             />
         </div>
-        <Button variant="ghost" :as="SelectTrigger" class="-ml-2.5 grid w-auto outline-none md:-mr-2.5 md:ml-0" />
+        <Button variant="ghost" :as="SelectTrigger" class="-ml-2.5 grid w-auto outline-0 md:-mr-2.5 md:ml-0" />
         <SelectOptions />
     </Select>
 </template>

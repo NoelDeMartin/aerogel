@@ -25,6 +25,7 @@ export interface SelectProps<T = unknown> extends FormControlProps<T | T[]> {
     multiple?: boolean;
     options?: readonly T[];
     placeholder?: string;
+    ariaLabel?: string;
     renderOption?: (option: T) => string;
     compareOptions?: (a: T, b: T) => boolean;
     labelClass?: HTMLAttributes['class'];
@@ -45,6 +46,7 @@ export interface SelectExpose<T = unknown, TControlElement extends HTMLElement =
     selectedItems: ComputedRef<T[]>;
     multiple: ComputedRef<boolean>;
     placeholder: ComputedRef<string>;
+    ariaLabel: ComputedRef<Nullable<string>>;
     labelClass: ComputedRef<HTMLAttributes['class']>;
     optionsClass: ComputedRef<HTMLAttributes['class']>;
     align?: SelectContentProps['align'];
@@ -178,6 +180,7 @@ export function useSelect<T, TControlElement extends HTMLElement = HTMLElement>(
         label: computed(() => props.value.label),
         description: computed(() => props.value.description),
         placeholder: computed(() => props.value.placeholder ?? translateWithDefault('ui.select', 'Select an option')),
+        ariaLabel: computed(() => props.value.ariaLabel),
         options: computedOptions,
         selectedOption,
         selectedOptions,

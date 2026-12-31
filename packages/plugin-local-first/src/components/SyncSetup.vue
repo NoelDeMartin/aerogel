@@ -1,11 +1,11 @@
 <template>
-    <div
+    <main
         v-if="$localFirst.setupOngoing || $localFirst.setupPending"
         class="grid grow grid-cols-1 place-items-center p-8"
     >
         <div class="flex w-full max-w-md flex-col items-center gap-4 text-center">
             <slot name="icon" :ongoing="$localFirst.setupOngoing">
-                <IconCloudUpload class="text-primary-600 size-16" />
+                <IconCloudUpload class="text-primary-accent size-16" />
             </slot>
             <h1 class="text-2xl font-semibold">
                 {{
@@ -67,7 +67,7 @@
                     lang-default="This may take a while, the application will be available once it's done."
                 />
                 <ProgressStatus
-                    color-class="text-green-500"
+                    color-class="text-success-500"
                     :job="$localFirst.syncJob"
                     :label="$localFirst.syncJob ? undefined : $td('localFirst.info.syncing', 'Synchronizing...')"
                 />
@@ -104,7 +104,7 @@
                 </Button>
             </div>
         </div>
-    </div>
+    </main>
     <slot v-else />
 </template>
 

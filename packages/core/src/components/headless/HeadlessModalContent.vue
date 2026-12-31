@@ -16,7 +16,13 @@ import type { Ref } from 'vue';
 const { visible } = useModal();
 const $modalContentRef = injectOrFail<Ref<ModalContentInstance>>('$modalContentRef');
 const $content = useTemplateRef('$contentRef');
-const previouslyFocusedElement = document.activeElement;
+const previouslyFocusedElement = getActiveMenuTrigger() ?? document.activeElement;
+
+function getActiveMenuTrigger(): HTMLElement | null {
+    const triggerId = document.activeElement?.closest('[role="menu"]')?.getAttribute('aria-labelledby');
+
+    return triggerId ? document.getElementById(triggerId) : null;
+}
 
 function contentHasFocus(): boolean {
     const contentElement = $content.value?.$el as Nullable<HTMLElement>;
@@ -38,11 +44,15 @@ function restorePreviousFocus(): void {
 
 watchEffect(() => ($modalContentRef.value = $content.value));
 
-watch(visible, (isVisible) => {
-    if (isVisible) {
-        return;
-    }
+watch(
+    visible,
+    (isVisible) => {
+        if (isVisible) {
+            return;
+        }
 
-    restorePreviousFocus();
-});
+        restorePreviousFocus();
+    },
+    { flush: 'post' },
+);
 </script>

@@ -1,8 +1,9 @@
 <template>
     <div class="flex w-full items-center gap-2 text-start">
-        <IconPause v-if="paused" class="size-6 shrink-0 text-gray-500 dark:text-gray-400" />
-        <IconHourglass v-else-if="retryDelay" class="size-6 shrink-0 text-gray-500 dark:text-gray-400" />
+        <IconPause v-if="paused" class="text-muted-text size-6 shrink-0" />
+        <IconHourglass v-else-if="retryDelay" class="text-muted-text size-6 shrink-0" />
         <IconRefresh v-else class="size-6 shrink-0 animate-spin" :class="colorClass" />
+        <span role="status" class="sr-only">{{ rateLimitAnnouncement }}</span>
         <div class="@container min-w-0 flex-1">
             <div class="flex flex-wrap items-baseline justify-between gap-x-2">
                 <template v-if="retryDelay && !paused">
@@ -34,6 +35,7 @@
             </div>
             <ProgressBar
                 v-if="job || typeof progress === 'number'"
+                :aria-label="label ?? $td('ui.progressLabel', 'Progress')"
                 :progress="renderedProgress"
                 :class="barColorClass"
                 filled-class="bg-current"
@@ -60,7 +62,7 @@ const {
     progress,
     details,
     paused,
-    colorClass = 'text-primary-600',
+    colorClass = 'text-primary-accent',
 } = defineProps<{
     job?: Falsifiable<Job>;
     progress?: number;
@@ -83,5 +85,12 @@ const renderedDetails = computed(() => {
         total: count.value.total.toLocaleString(Lang.locale),
     });
 });
-const barColorClass = computed(() => (paused || retryDelay.value ? 'text-gray-400' : colorClass));
+const rateLimitAnnouncement = computed(() => {
+    if (!retryDelay.value || paused) {
+        return '';
+    }
+
+    return translateWithDefault('ui.rateLimitedStatus', 'Too many requests, waiting to retry');
+});
+const barColorClass = computed(() => (paused || retryDelay.value ? 'text-muted-text' : colorClass));
 </script>

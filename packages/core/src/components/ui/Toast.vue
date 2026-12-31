@@ -1,5 +1,5 @@
 <template>
-    <HeadlessToast :class="renderedClasses">
+    <HeadlessToast :variant :class="renderedClasses">
         <Markdown v-if="message" :text="message" inline />
 
         <Button v-for="(action, key) of actions" :key :action :variant :as="HeadlessToastAction" />
@@ -22,14 +22,14 @@ const renderedClasses = computed(() =>
     variantClasses<Variants<Pick<ToastProps, 'variant'>>>(
         { baseClasses, variant },
         {
-            baseClasses: 'flex items-center gap-2 rounded-md p-2 ring-1 shadow-lg border-gray-200',
+            baseClasses: 'flex items-center gap-2 rounded-md p-2 ring-1 shadow-lg border-divider',
             variants: {
                 variant: {
                     secondary:
                         'bg-gray-900 text-white ring-black dark:bg-surface dark:text-primary-text dark:ring-white/10',
-                    danger: 'bg-red-50 text-red-900 ring-red-100 dark:bg-red-950 dark:text-red-200 dark:ring-red-900',
+                    danger: 'bg-danger-50 text-danger-900 ring-danger-100 dark:bg-danger-950 dark:text-danger-200 dark:ring-danger-900',
                     warning:
-                        'bg-yellow-50 text-yellow-900 ring-yellow-100 dark:bg-yellow-950 dark:text-yellow-200 dark:ring-yellow-900',
+                        'bg-warning-50 text-warning-900 ring-warning-100 dark:bg-warning-950 dark:text-warning-200 dark:ring-warning-900',
                 },
             },
             defaultVariants: {

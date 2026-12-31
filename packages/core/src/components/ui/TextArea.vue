@@ -10,11 +10,11 @@
         <div :class="renderedWrapperClasses">
             <HeadlessFormControlTextArea v-bind="inputAttrs" :class="renderedInputClasses" />
             <div v-if="$control?.errors" class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                <IconExclamationSolid class="size-5 text-red-500" />
+                <IconExclamationSolid class="text-danger-500 size-5" />
             </div>
         </div>
-        <HeadlessFormControlDescription class="mt-2 text-sm text-gray-600 dark:text-gray-400" />
-        <HeadlessFormControlError class="mt-2 text-sm text-red-600 dark:text-red-400" />
+        <HeadlessFormControlDescription class="text-muted-text mt-2 text-sm" />
+        <HeadlessFormControlError class="text-danger-600 dark:text-danger-400 mt-2 text-sm" />
     </HeadlessFormControl>
 </template>
 
@@ -60,9 +60,8 @@ const renderedInputClasses = computed(() =>
         'block w-full rounded-md border-0 bg-surface py-1.5 ring-1 ring-inset focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6',
         {
             'focus:ring-focus': !$control.value?.errors,
-            'text-primary-text shadow-2xs ring-gray-900/10 dark:ring-white/15 placeholder:text-gray-400 dark:placeholder:text-gray-500':
-                !$control.value?.errors,
-            'pr-10 text-red-900 dark:text-red-300 ring-red-900/10 dark:ring-red-400/30 placeholder:text-red-300 dark:placeholder:text-red-400/50 focus:ring-red-500':
+            'text-primary-text shadow-2xs ring-field-border placeholder:text-muted-text': !$control.value?.errors,
+            'pr-10 text-danger-900 dark:text-danger-300 ring-danger-600 dark:ring-danger-400 placeholder:text-danger-600 dark:placeholder:text-danger-400 focus:ring-danger-500':
                 $control.value?.errors,
         },
         inputClass,

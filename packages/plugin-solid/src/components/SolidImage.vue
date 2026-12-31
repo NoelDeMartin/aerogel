@@ -33,10 +33,7 @@ const emit = defineEmits<{ error: [event: Event] }>();
 const { url, loading } = useSolidFile(() => src);
 const loadFailed = ref(false);
 const renderedFallbackClasses = computed(() =>
-    classes(
-        'flex items-center justify-center bg-gray-200 text-gray-500 dark:bg-white/10 dark:text-gray-400',
-        rootClasses,
-    ),
+    classes('flex items-center justify-center bg-surface-muted text-muted-text', rootClasses),
 );
 const sourceUrl = computed(() => {
     if (!src) {

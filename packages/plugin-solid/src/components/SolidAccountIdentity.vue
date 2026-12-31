@@ -1,6 +1,6 @@
 <template>
     <div v-if="$solid.user" class="flex min-w-0 items-center gap-2 text-start text-sm">
-        <span class="shrink-0 text-gray-600 dark:text-gray-400">
+        <span class="text-muted-text shrink-0">
             {{ $td('solid.account.signedInAsLabel', 'Signed in as') }}
         </span>
         <Link :href="$solid.user.webId" rel="noopener" class="flex min-w-0 items-center gap-1">

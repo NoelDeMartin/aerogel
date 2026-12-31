@@ -46,23 +46,23 @@ const customSyncLabels = computed(() => customSyncStatuses.value.map(({ label })
 const accountStatus = computed((): AccountStatus => {
     if (LocalFirst.syncing) {
         return {
-            spinnerClasses: 'text-green-500',
-            classes: 'bg-green-500 sr-only',
+            spinnerClasses: 'text-success-500',
+            classes: 'bg-success-500 sr-only',
             message: getAccountStatusMessage() ?? '',
         };
     }
 
     if (Solid.loginOngoing) {
         return {
-            spinnerClasses: 'text-yellow-500',
-            classes: 'bg-yellow-500 sr-only',
+            spinnerClasses: 'text-warning-500',
+            classes: 'bg-warning-500 sr-only',
             message: translateWithDefault('localFirst.info.reconnecting', 'Reconnecting...'),
         };
     }
 
     if (Solid.disconnectedReason === 'account-mismatch') {
         return {
-            classes: 'bg-red-500',
+            classes: 'bg-danger-500',
             message: translateWithDefault(
                 'account.accountMismatch',
                 'Another account signed in at your identity provider.',
@@ -72,21 +72,21 @@ const accountStatus = computed((): AccountStatus => {
 
     if (Solid.disconnectedReason === 'session-expired') {
         return {
-            classes: 'bg-red-500',
+            classes: 'bg-danger-500',
             message: translateWithDefault('account.sessionExpired', 'Your session has expired.'),
         };
     }
 
     if (Solid.error || LocalFirst.syncError) {
         return {
-            classes: 'bg-red-500',
+            classes: 'bg-danger-500',
             message: translateWithDefault('account.error', 'There has been an error connecting with your account.'),
         };
     }
 
     if (!Solid.isLoggedIn() || LocalFirst.dirty || !LocalFirst.ready) {
         return {
-            classes: 'bg-yellow-500',
+            classes: 'bg-warning-500',
             message: translateWithDefault(
                 'account.dirty',
                 "There are local changes that haven't been synchronized yet.",
@@ -95,12 +95,12 @@ const accountStatus = computed((): AccountStatus => {
     }
 
     return {
-        classes: LocalFirst.status === SyncStatuses.Online ? 'bg-green-500' : 'bg-gray-500',
+        classes: LocalFirst.status === SyncStatuses.Online ? 'bg-success-500' : 'bg-gray-500',
         message: getAccountStatusMessage() ?? '',
     };
 });
 const spinnerClasses = computed(
-    () => accountStatus.value.spinnerClasses ?? (customSyncsRunning.value ? 'text-green-500' : null),
+    () => accountStatus.value.spinnerClasses ?? (customSyncsRunning.value ? 'text-success-500' : null),
 );
 
 function getAccountStatusMessage(): string | undefined {

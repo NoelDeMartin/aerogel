@@ -9,7 +9,7 @@
         <div class="px-4 pt-5 pb-4">
             <h2 class="flex justify-between gap-4">
                 <div class="flex items-center gap-2">
-                    <IconExclamationSolid class="size-5 text-red-600" />
+                    <IconExclamationSolid class="text-danger-600 size-5" />
                     <ErrorReportModalTitle
                         class="text-primary-text text-lg leading-6 font-semibold"
                         :report="activeReport"
@@ -41,14 +41,10 @@
                 </div>
                 <ErrorReportModalButtons :report="activeReport" :reports class="gap-0.5" />
             </h2>
-            <Markdown
-                v-if="activeReport.description"
-                :text="activeReport.description"
-                class="text-gray-600 dark:text-gray-400"
-            />
+            <Markdown v-if="activeReport.description" :text="activeReport.description" class="text-muted-text" />
         </div>
-        <div class="-mt-2 max-h-[75vh] overflow-auto bg-red-800/10">
-            <pre class="p-4 text-xs text-red-800 dark:text-red-300" v-text="details" />
+        <div class="bg-danger-800/10 -mt-2 max-h-[75vh] overflow-auto">
+            <pre class="text-danger-800 dark:text-danger-300 p-4 text-xs" v-text="details" />
         </div>
     </Modal>
 </template>

@@ -104,7 +104,7 @@ export const CustomToggle: Story = {
                         toggle: ({ expanded: isExpanded, toggle }: { expanded: boolean; toggle: () => void }) => (
                             <button
                                 type="button"
-                                class="mt-2 rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50"
+                                class="border-divider hover:bg-hover mt-2 rounded-md border px-3 py-1 text-sm"
                                 onClick={() => toggle()}
                             >
                                 {isExpanded ? 'Collapse' : 'Expand'}

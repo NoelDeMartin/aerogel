@@ -11,13 +11,13 @@ export interface RangeSliderInputProps {
     max?: number;
     step?: number;
     disabled?: boolean;
+    formatValue?: (value: number, bound: RangeSliderBound) => string;
     trackClass?: HTMLAttributes['class'];
     rangeClass?: HTMLAttributes['class'];
     thumbClass?: HTMLAttributes['class'];
 }
 
 export interface RangeSliderProps extends FormControlProps<RangeSliderValue>, RangeSliderInputProps {
-    formatValue?: (value: number, bound: RangeSliderBound) => string;
     labelClass?: HTMLAttributes['class'];
     descriptionClass?: HTMLAttributes['class'];
     errorClass?: HTMLAttributes['class'];

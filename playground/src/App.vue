@@ -6,6 +6,8 @@
                 <RouterView />
             </div>
         </main>
-        <AppFooter />
+        <template #footer>
+            <AppFooter />
+        </template>
     </AppLayout>
 </template>

@@ -10,7 +10,7 @@
                 />
                 <SolidAvatar v-else :user="previewUser" class="size-16 shrink-0 sm:size-20" />
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <span class="text-secondary-text text-sm font-medium">
                         {{ $td('solid.profile.edit.avatar', 'Avatar') }}
                     </span>
                     <div class="flex flex-wrap gap-2">

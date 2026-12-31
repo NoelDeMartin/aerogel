@@ -4,7 +4,7 @@
         lang-default="There is data in this device that isn't backed up yet, do you want to back it up now?"
     />
     <AdvancedOptions class="w-full text-left">
-        <p class="text-sm text-gray-600 dark:text-gray-400">
+        <p class="text-muted-text text-sm">
             {{ $td('localFirst.setup.containersInfo', 'Choose where to store your data:') }}
         </p>
         <p v-if="!containerUrls" class="mt-2 text-sm">{{ $td('localFirst.setup.loading', 'Loading...') }}</p>

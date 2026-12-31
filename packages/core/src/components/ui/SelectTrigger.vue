@@ -2,10 +2,10 @@
     <HeadlessSelectTrigger :class="renderedClasses">
         <HeadlessSelectValue class="col-start-1 row-start-1 truncate pr-6" />
         <IconCheveronDown
-            class="col-start-1 row-start-1 size-5 self-center justify-self-end text-gray-500 sm:size-4 dark:text-gray-400"
+            class="text-muted-text col-start-1 row-start-1 size-5 self-center justify-self-end sm:size-4"
         />
         <div v-if="select?.errors" class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-            <IconExclamationSolid class="size-5 text-red-500" />
+            <IconExclamationSolid class="text-danger-500 size-5" />
         </div>
     </HeadlessSelectTrigger>
 </template>
@@ -29,12 +29,11 @@ const renderedClasses = computed(() =>
         'focus:outline-2 focus:-outline-offset-2 sm:text-sm/6',
         {
             'mt-1': select.label,
-            'outline-gray-300 dark:outline-white/15 focus:outline-focus data-[state=open]:outline-focus':
-                !select.errors,
-            'text-primary-text shadow-2xs placeholder:text-gray-400 dark:placeholder:text-gray-500': !select.errors,
-            'outline-red-900/10 dark:outline-red-400/30 pr-10 text-red-900 dark:text-red-300 placeholder:text-red-300 dark:placeholder:text-red-400/50':
+            'outline-field-border focus:outline-focus data-[state=open]:outline-focus': !select.errors,
+            'text-primary-text shadow-2xs placeholder:text-muted-text': !select.errors,
+            'outline-danger-600 dark:outline-danger-400 pr-10 text-danger-900 dark:text-danger-300 placeholder:text-danger-600 dark:placeholder:text-danger-400':
                 select.errors,
-            'focus:outline-red-500 data-[state=open]:outline-red-500': select.errors,
+            'focus:outline-danger-500 data-[state=open]:outline-danger-500': select.errors,
         },
         rootClasses,
     ),

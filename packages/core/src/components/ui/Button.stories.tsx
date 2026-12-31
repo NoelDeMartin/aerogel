@@ -59,7 +59,7 @@ export const Showcase: Story = {
             <div class="flex flex-col gap-6">
                 {states.map((state) => (
                     <div key={state.label} class="flex flex-col gap-2">
-                        <span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                        <span class="text-muted-text text-xs font-semibold tracking-wider uppercase">
                             {state.label}
                         </span>
                         <div class="grid grid-cols-2 items-center gap-4 sm:grid-cols-4 md:grid-cols-7">

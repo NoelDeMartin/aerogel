@@ -1,12 +1,12 @@
 <template>
-    <header class="relative border-b border-b-blue-200 bg-blue-100 p-8">
-        <div class="m-auto max-w-(--breakpoint-lg) text-center">
-            <h1 class="text-2xl font-medium">
-                <RouterLink :to="{ name: 'home' }">
-                    <i-noto-test-tube class="inline size-6" /> {{ $t('app.title') }}
+    <header class="border-divider bg-surface border-b px-4 py-3">
+        <div class="mx-auto flex min-h-10 max-w-(--breakpoint-lg) items-center justify-between gap-4">
+            <h1 class="text-lg font-semibold">
+                <RouterLink :to="{ name: 'home' }" class="flex items-center gap-2">
+                    <i-noto-test-tube class="size-6" /> {{ $t('app.title') }}
                 </RouterLink>
             </h1>
-            <ErrorLogs class="absolute top-1/2 right-2 -translate-y-1/2" />
+            <ErrorLogs />
         </div>
     </header>
 </template>

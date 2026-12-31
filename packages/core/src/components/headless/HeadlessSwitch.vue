@@ -8,27 +8,36 @@
             ref="$rootRef"
             :name
             :model-value="expose.value.value"
+            :aria-invalid="errors ? 'true' : 'false'"
+            :aria-describedby="describedBy"
             v-bind="$attrs"
             :class="inputClass"
-            @update:model-value="$emit('update:modelValue', $event)"
+            @update:model-value="expose.update($event as T)"
         >
             <SwitchThumb :class="thumbClass" />
         </SwitchRoot>
+        <HeadlessFormControlDescription :class="descriptionClass" />
+        <HeadlessFormControlError :class="errorClass" />
     </div>
 </template>
 
 <script setup lang="ts" generic="T extends boolean = boolean">
+import { getFormControlDescribedBy } from '@aerogel/core/components/contracts/FormControl';
 import type {
     FormControlEmits,
     FormControlExpose,
     FormControlProps,
 } from '@aerogel/core/components/contracts/FormControl';
 import { exposeElementMethods } from '@aerogel/core/components/contracts/helpers';
+import { onFormFocus } from '@aerogel/core/composables/onFormFocus';
 import type FormController from '@aerogel/core/forms/FormController';
 import { uuid } from '@noeldemartin/utils';
 import { SwitchRoot, SwitchThumb } from 'reka-ui';
-import { computed, inject, readonly, ref, useTemplateRef, watchEffect } from 'vue';
+import { computed, inject, provide, readonly, ref, useTemplateRef, watchEffect } from 'vue';
 import type { ComponentPublicInstance, HTMLAttributes } from 'vue';
+
+import HeadlessFormControlDescription from './HeadlessFormControlDescription.vue';
+import HeadlessFormControlError from './HeadlessFormControlError.vue';
 
 defineOptions({ inheritAttrs: false });
 
@@ -44,6 +53,8 @@ const {
         labelClass?: HTMLAttributes['class'];
         inputClass?: HTMLAttributes['class'];
         thumbClass?: HTMLAttributes['class'];
+        descriptionClass?: HTMLAttributes['class'];
+        errorClass?: HTMLAttributes['class'];
     }
 >();
 const $root = useTemplateRef<ComponentPublicInstance>('$rootRef');
@@ -91,15 +102,18 @@ const expose = {
     ...exposeElementMethods(() => $control.value),
 } satisfies FormControlExpose<T, HTMLElement>;
 
+const describedBy = computed(() => getFormControlDescribedBy({ id: expose.id, errors: errors.value, description }));
+
+provide('form-control', expose);
 defineExpose(expose);
 
+onFormFocus(
+    {
+        get name() {
+            return name;
+        },
+    },
+    () => $control.value?.focus(),
+);
 watchEffect(() => ($control.value = $root.value?.$el ?? null));
-watchEffect(() => {
-    if (!description && !errors.value) {
-        return;
-    }
-
-    // oxlint-disable-next-line no-console
-    console.warn('Errors and description not implemented in <HeadlessSwitch>');
-});
 </script>

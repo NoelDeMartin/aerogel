@@ -1,7 +1,7 @@
 <template>
     <SolidAccountIdentity>
         <template #trailing>
-            <span v-if="!$solid.isLoggedIn()" class="shrink-0 text-gray-600 dark:text-gray-400">
+            <span v-if="!$solid.isLoggedIn()" class="text-muted-text shrink-0">
                 {{ $td('solid.account.disconnected', '(disconnected)') }}
             </span>
         </template>

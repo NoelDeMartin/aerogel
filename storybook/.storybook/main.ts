@@ -1,8 +1,8 @@
 import type { StorybookConfig } from '@storybook/vue3-vite';
 
 const config: StorybookConfig = {
-    stories: ['../../packages/**/src/**/*.stories.tsx', '../src/**/*.stories.tsx'],
-    addons: ['@storybook/addon-docs'],
+    stories: ['../../packages/*/src/**/*.stories.tsx', '../src/**/*.stories.tsx'],
+    addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
     framework: {
         name: '@storybook/vue3-vite',
         options: {

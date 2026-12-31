@@ -1,5 +1,5 @@
 <template>
-    <ToastRoot>
+    <ToastRoot :type="variant === 'danger' || variant === 'warning' ? 'foreground' : 'background'">
         <slot>
             <span v-if="message">{{ message }}</span>
             <HeadlessToastAction v-for="(action, key) of actions" :key :action />

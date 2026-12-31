@@ -42,7 +42,7 @@
         "@aerogel/vite": "workspace:*",
         "@noeldemartin/scripts": "catalog:",
         "@noeldemartin/testing": "catalog:",
-        "@playwright/test": "^1.60.0",
+        "@playwright/test": "catalog:",
         "@solid/community-server": "^7.1.3",
         "@types/node": "catalog:",
         "autoprefixer": "^10.4.14",

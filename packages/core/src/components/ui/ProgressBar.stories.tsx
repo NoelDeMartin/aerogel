@@ -40,7 +40,7 @@ export const Overflow: Story = {
 };
 
 export const CustomColor: Story = {
-    args: { filledClass: 'bg-green-500' },
+    args: { filledClass: 'bg-success-500' },
 };
 
 export default meta;

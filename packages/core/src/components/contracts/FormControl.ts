@@ -1,5 +1,6 @@
+import { arrayFilter } from '@noeldemartin/utils';
 import type { Nullable } from '@noeldemartin/utils';
-import type { ComputedRef, DeepReadonly, Ref } from 'vue';
+import type { ComputedRef, DeepReadonly, Ref, UnwrapNestedRefs } from 'vue';
 
 import type { ElementMethods } from './helpers';
 
@@ -27,4 +28,15 @@ export interface FormControlExpose<
     required: ComputedRef<Nullable<boolean>>;
     errors: DeepReadonly<Ref<Nullable<string[]>>>;
     update(value: T): void;
+}
+
+export function getFormControlDescribedBy(
+    control: Pick<UnwrapNestedRefs<FormControlExpose>, 'id' | 'errors' | 'description'>,
+): string | undefined {
+    const ids = arrayFilter([
+        control.errors && `${control.id}-error`,
+        control.description && `${control.id}-description`,
+    ]);
+
+    return ids.join(' ') || undefined;
 }

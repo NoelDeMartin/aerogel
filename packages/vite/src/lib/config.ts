@@ -61,6 +61,7 @@ export function configureEnvironment(config: UserConfig, mode: string): void {
 
 export function configureTests(config: UserConfig, options: Options, root: string): void {
     const testInlineDeps = config.test?.server?.deps?.inline;
+    const usesRealBrowser = config.test?.browser?.enabled;
 
     if (existsSync(resolve(root, 'node_modules/@noeldemartin/testing'))) {
         config.resolve ??= {};
@@ -82,7 +83,7 @@ export function configureTests(config: UserConfig, options: Options, root: strin
         ];
     }
 
-    if (!options.lib) {
+    if (!options.lib && !usesRealBrowser) {
         config.test ??= {};
         config.test.include ??= ['src/**/*.test.ts'];
         config.test.setupFiles = ['/_virtual/aerogel-setup-vitest', ...arrayFrom(config.test.setupFiles ?? [])];

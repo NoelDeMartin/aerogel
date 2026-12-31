@@ -12,15 +12,20 @@ catalog:
     '@noeldemartin/testing': next
     '@noeldemartin/utils': next
     '@noeldemartin/vue-modals': next
+    '@playwright/test': ^1.60.0
     '@rdfjs/types': ^2.0.1
+    '@storybook/addon-a11y': ^10.6.0
     '@storybook/addon-docs': ^10.6.0
+    '@storybook/addon-vitest': ^10.6.0
     '@storybook/vue3-vite': ^10.6.0
     '@tailwindcss/forms': ^0.5.10
     '@tailwindcss/typography': ^0.5.16
     '@types/node': ^26.6.3
+    '@vitest/browser-playwright': 5.1.2
     '@vue/test-utils': ^2.6.0
     fake-indexeddb: ^6.0.1
     idb: ^8.0.2
+    playwright: ^1.60.0
     publint: ^0.3.24
     soukai-bis: next
     storybook: ^10.6.0

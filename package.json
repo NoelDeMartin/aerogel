@@ -10,6 +10,7 @@
         "docs:dev": "vitepress dev docs",
         "storybook": "vp run --filter ./storybook dev",
         "storybook:build": "vp run --filter ./storybook build",
+        "storybook:test": "vp run --filter ./storybook test",
         "type-check": "vp run -r --parallel type-check",
         "verify": "vp run -r --parallel verify"
     },
@@ -20,7 +21,7 @@
         "@noeldemartin/testing": "catalog:",
         "@noeldemartin/utils": "catalog:",
         "@noeldemartin/vite-plus-config": "next",
-        "@playwright/test": "^1.60.0",
+        "@playwright/test": "catalog:",
         "@storybook/vue3-vite": "catalog:",
         "@total-typescript/ts-reset": "^0.4.2",
         "@tsconfig/node24": "^24.0.3",

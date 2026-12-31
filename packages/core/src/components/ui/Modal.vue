@@ -20,7 +20,7 @@
             >
                 <button
                     type="button"
-                    class="clickable z-10 rounded-full p-2.5 text-gray-400 hover:text-gray-500 dark:hover:text-gray-200"
+                    class="clickable text-muted-text hover:text-primary-text z-10 rounded-full p-2.5"
                     @click="close()"
                 >
                     <span class="sr-only">{{ $td('ui.close', 'Close') }}</span>
@@ -45,7 +45,7 @@
                 class="px-4 pt-1 pb-2"
                 :class="{ 'sr-only': descriptionHidden }"
             >
-                <Markdown :text="description" class="text-sm leading-6 text-gray-500 dark:text-gray-400" />
+                <Markdown :text="description" class="text-muted-text text-sm leading-6" />
             </HeadlessModalDescription>
 
             <div :class="renderedContentClass">

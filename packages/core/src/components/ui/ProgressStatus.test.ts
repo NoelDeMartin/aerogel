@@ -31,6 +31,7 @@ describe('ProgressStatus', () => {
         await nextTick();
 
         expect(wrapper.text()).toContain('waiting 2s');
+        expect(wrapper.find('[role="status"]').text()).toBe('Too many requests, waiting to retry');
         expect(wrapper.text()).toContain('1 of 4');
         expect(wrapper.text()).not.toContain('Synchronizing...');
 
@@ -40,6 +41,7 @@ describe('ProgressStatus', () => {
 
         expect(wrapper.text()).toContain('Synchronizing...');
         expect(wrapper.text()).not.toContain('waiting');
+        expect(wrapper.find('[role="status"]').text()).toBe('');
     });
 
     it('shows the job percentage by default', async () => {
@@ -53,7 +55,7 @@ describe('ProgressStatus', () => {
 
         // Assert
         expect(wrapper.findComponent(Markdown).text()).toBe('25% complete');
-        expect(wrapper.findComponent(ProgressBar).text()).toBe('25% complete');
+        expect(wrapper.findComponent(ProgressBar).attributes('aria-valuetext')).toBe('25% complete');
     });
 
     it('overrides the job count with details', () => {
@@ -73,14 +75,14 @@ describe('ProgressStatus', () => {
         const wrapper = mountStatus({ job, progress: 0.5 });
 
         // Assert
-        expect(wrapper.findComponent(ProgressBar).text()).toBe('50% complete');
+        expect(wrapper.findComponent(ProgressBar).attributes('aria-valuetext')).toBe('50% complete');
         expect(wrapper.text()).not.toContain('25% complete');
     });
 
     it('shows progress without a job', () => {
         const wrapper = mountStatus({ progress: 0 });
 
-        expect(wrapper.findComponent(ProgressBar).text()).toBe('0% complete');
+        expect(wrapper.findComponent(ProgressBar).attributes('aria-valuetext')).toBe('0% complete');
     });
 
     it('hides the progress bar without a job or progress', () => {
@@ -92,18 +94,18 @@ describe('ProgressStatus', () => {
 
     it('stops the spinner and mutes the progress bar while paused', async () => {
         // Arrange
-        const wrapper = mountStatus({ job: new FakeJob(4), colorClass: 'text-green-500' });
+        const wrapper = mountStatus({ job: new FakeJob(4), colorClass: 'text-success-500' });
 
         expect(wrapper.find('.animate-spin').exists()).toBe(true);
-        expect(wrapper.findComponent(ProgressBar).classes()).toContain('text-green-500');
+        expect(wrapper.findComponent(ProgressBar).classes()).toContain('text-success-500');
 
         // Act
         await wrapper.setProps({ paused: true });
 
         // Assert
         expect(wrapper.find('.animate-spin').exists()).toBe(false);
-        expect(wrapper.findComponent(ProgressBar).classes()).toContain('text-gray-400');
-        expect(wrapper.findComponent(ProgressBar).classes()).not.toContain('text-green-500');
+        expect(wrapper.findComponent(ProgressBar).classes()).toContain('text-muted-text');
+        expect(wrapper.findComponent(ProgressBar).classes()).not.toContain('text-success-500');
     });
 
     it('keeps the label when paused while rate limited', async () => {

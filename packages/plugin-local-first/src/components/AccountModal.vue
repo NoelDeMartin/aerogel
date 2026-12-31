@@ -18,24 +18,24 @@
             <ProgressStatus
                 v-if="$localFirst.syncing"
                 class="mt-4"
-                color-class="text-green-500"
+                color-class="text-success-500"
                 :job="$localFirst.syncJob"
                 :label="$td('localFirst.info.syncing', 'Synchronizing...')"
             />
             <div v-else-if="$solid.loginOngoing" class="mt-4 flex items-center gap-2">
-                <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-yellow-500" />
+                <IconRefresh class="text-warning-500 mt-0.5 size-6 shrink-0 animate-spin self-start" />
                 <Markdown lang-key="localFirst.info.reconnecting" lang-default="Reconnecting..." />
             </div>
             <div v-else-if="disconnectedNotice" class="mt-4 flex items-center gap-2">
                 <IconWarning
                     class="mt-0.5 size-6 shrink-0 self-start"
-                    :class="disconnectedNotice.severity === 'error' ? 'text-red-500' : 'text-yellow-500'"
+                    :class="disconnectedNotice.severity === 'error' ? 'text-danger-500' : 'text-warning-500'"
                 />
                 <div>
                     <Markdown :text="disconnectedNotice.message" />
                     <Link
                         v-if="showSolidErrorDetails"
-                        class="text-sm text-red-700 opacity-50 hover:opacity-75 focus-visible:opacity-75 dark:text-red-400"
+                        class="text-danger-700 dark:text-danger-400 text-sm"
                         @click="$errors.inspect(Solid.error)"
                     >
                         {{ $td('errors.viewDetails', 'View details') }}
@@ -43,12 +43,12 @@
                 </div>
             </div>
             <div v-else-if="error" class="mt-4 flex items-center gap-2">
-                <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-red-500" />
+                <IconWarning class="text-danger-500 mt-0.5 size-6 shrink-0 self-start" />
                 <div>
                     <Markdown :text="errorDescription" />
                     <Link
                         v-if="showErrorDetails"
-                        class="text-sm text-red-700 opacity-50 hover:opacity-75 focus-visible:opacity-75 dark:text-red-400"
+                        class="text-danger-700 dark:text-danger-400 text-sm"
                         @click="$errors.inspect(error)"
                     >
                         {{ $td('errors.viewDetails', 'View details') }}
@@ -56,15 +56,15 @@
                 </div>
             </div>
             <div v-else-if="canResumeSync" class="mt-4 flex items-center gap-2">
-                <IconPause class="mt-0.5 size-6 shrink-0 self-start text-gray-500 dark:text-gray-400" />
+                <IconPause class="text-muted-text mt-0.5 size-6 shrink-0 self-start" />
                 <Markdown lang-key="localFirst.info.paused" lang-default="Synchronization paused" />
             </div>
             <div v-else-if="!$localFirst.ready" class="mt-4 flex items-center gap-2">
-                <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-yellow-500" />
+                <IconWarning class="text-warning-500 mt-0.5 size-6 shrink-0 self-start" />
                 <Markdown lang-key="localFirst.info.setup" lang-default="Your data is not backed up yet." />
             </div>
             <div v-else-if="$localFirst.dirty" class="mt-4 flex items-center gap-2">
-                <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-yellow-500" />
+                <IconWarning class="text-warning-500 mt-0.5 size-6 shrink-0 self-start" />
                 <Markdown
                     lang-key="localFirst.info.changes"
                     lang-default="Everything is up to date. | There is one local change. | There are {n} local changes."
@@ -75,8 +75,8 @@
                 <IconCheckmarkOutline
                     class="mt-0.5 size-6 shrink-0 self-start"
                     :class="{
-                        'text-green-500': $localFirst.online,
-                        'text-gray-700 dark:text-gray-300': $localFirst.offline,
+                        'text-success-500': $localFirst.online,
+                        'text-secondary-text': $localFirst.offline,
                     }"
                 />
                 <Markdown
@@ -92,7 +92,7 @@
                 />
             </div>
             <div v-else class="mt-4 flex items-center gap-2">
-                <IconWarning class="mt-0.5 size-6 shrink-0 self-start text-yellow-500" />
+                <IconWarning class="text-warning-500 mt-0.5 size-6 shrink-0 self-start" />
                 <Markdown
                     lang-key="localFirst.info.disconnected"
                     lang-default="You are disconnected from your Solid account, all the changes you make will remain in your device."
@@ -102,7 +102,7 @@
                 v-for="({ label, details, progress, paused }, index) of customSyncStatuses"
                 :key="index"
                 class="mt-4"
-                color-class="text-green-500"
+                color-class="text-success-500"
                 :label
                 :details
                 :progress
