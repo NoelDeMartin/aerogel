@@ -1,5 +1,5 @@
-import { createStoryJob, storyJobArgTypes, storyJobArgs } from '@aerogel/core/testing/storybook';
-import type { StoryJobArgs } from '@aerogel/core/testing/storybook';
+import { createFakeJob, fakeJobArgTypes, fakeJobArgs } from '@aerogel/storybook';
+import type { FakeJobArgs } from '@aerogel/storybook';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { computed } from 'vue';
 
@@ -7,7 +7,7 @@ import ProgressStatus from './ProgressStatus.vue';
 
 type Story = StoryObj<typeof meta>;
 
-type StoryArgs = StoryJobArgs & {
+type StoryArgs = FakeJobArgs & {
     label?: string;
     details?: string;
     paused: boolean;
@@ -18,16 +18,16 @@ const meta: Meta<StoryArgs> = {
     title: 'Core/ProgressStatus',
     component: ProgressStatus,
     argTypes: {
-        ...storyJobArgTypes,
+        ...fakeJobArgTypes,
         label: { control: 'text', description: 'Shows the percentage by default.' },
         details: { control: 'text', description: 'Shows the items count of the job by default.' },
         paused: { control: 'boolean' },
         colorClass: { control: 'text' },
     },
-    args: { ...storyJobArgs, paused: false },
+    args: { ...fakeJobArgs, paused: false },
     render: (args) => ({
         setup() {
-            const job = computed(() => createStoryJob(args));
+            const job = computed(() => createFakeJob(args));
 
             return () => (
                 <ProgressStatus

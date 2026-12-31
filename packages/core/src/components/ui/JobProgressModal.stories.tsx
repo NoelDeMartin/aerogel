@@ -1,6 +1,5 @@
-import { createStoryJob, storyJobArgTypes, storyJobArgs } from '@aerogel/core/testing/storybook';
-import type { StoryJobArgs } from '@aerogel/core/testing/storybook';
-import { ModalStory, modalStoryParameters } from '@aerogel/storybook';
+import { ModalStory, createFakeJob, fakeJobArgTypes, fakeJobArgs, modalStoryParameters } from '@aerogel/storybook';
+import type { FakeJobArgs } from '@aerogel/storybook';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { computed } from 'vue';
 
@@ -8,7 +7,7 @@ import JobProgressModal from './JobProgressModal.vue';
 
 type Story = StoryObj<typeof meta>;
 
-type StoryArgs = StoryJobArgs & { message?: string };
+type StoryArgs = FakeJobArgs & { message?: string };
 
 const meta: Meta<StoryArgs> = {
     title: 'Core/JobProgressModal',
@@ -16,16 +15,16 @@ const meta: Meta<StoryArgs> = {
     tags: ['!autodocs'],
     parameters: modalStoryParameters,
     argTypes: {
-        ...storyJobArgTypes,
+        ...fakeJobArgTypes,
         message: { control: 'text' },
     },
     args: {
-        ...storyJobArgs,
+        ...fakeJobArgs,
         message: 'Importing recipes...',
     },
     render: (args) => ({
         setup() {
-            const job = computed(() => createStoryJob(args));
+            const job = computed(() => createFakeJob(args));
 
             return () => <ModalStory component={JobProgressModal} props={{ job: job.value, message: args.message }} />;
         },
