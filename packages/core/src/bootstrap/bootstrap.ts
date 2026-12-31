@@ -14,6 +14,8 @@ import { installPlugins, registerPlugins } from '@aerogel/core/plugins';
 import services, { bootAppServices, registerFakeService } from '@aerogel/core/services';
 import App from '@aerogel/core/services/App';
 import AppFake from '@aerogel/core/services/App.fake';
+import Browser from '@aerogel/core/services/Browser';
+import BrowserFake from '@aerogel/core/services/Browser.fake';
 import Events from '@aerogel/core/services/Events';
 import testing from '@aerogel/core/testing';
 import ui from '@aerogel/core/ui';
@@ -121,6 +123,7 @@ export async function bootstrapApplication(app: AppInstance, options: AerogelOpt
     const userPlugins = options.plugins ?? [];
 
     registerFakeService(App, AppFake);
+    registerFakeService(Browser, BrowserFake);
     registerFakeService(Storage, { reset: () => new InMemoryStorageService() });
 
     App.instance = app;

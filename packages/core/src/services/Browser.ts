@@ -50,11 +50,31 @@ export class BrowserService extends Service {
         }
     }
 
+    public async share(data: ShareData): Promise<void> {
+        if (!this.supportsSharing) {
+            throw new Error('Sharing is not supported in this browser');
+        }
+
+        try {
+            await navigator.share(data);
+        } catch (error) {
+            if (this.isShareDismissal(error)) {
+                return;
+            }
+
+            throw error;
+        }
+    }
+
     protected override async boot(): Promise<void> {
         this.watchHover();
         this.watchNetwork();
 
         await this.watchWakeLock();
+    }
+
+    private isShareDismissal(error: unknown): boolean {
+        return error instanceof DOMException && error.name === 'AbortError';
     }
 
     private watchHover(): void {

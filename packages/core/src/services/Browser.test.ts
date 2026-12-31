@@ -10,17 +10,19 @@ describe('Browser', () => {
     let browser: BrowserService;
     let hoverMedia: EventTarget & { matches: boolean };
     let visibilityState: DocumentVisibilityState;
+    let share: ReturnType<typeof vi.fn<(data: ShareData) => Promise<void>>>;
     let release: ReturnType<typeof vi.fn<() => Promise<void>>>;
     let request: ReturnType<typeof vi.fn<(kind: string) => Promise<{ release(): Promise<void> }>>>;
 
     beforeEach(async () => {
         hoverMedia = Object.assign(new EventTarget(), { matches: false });
         visibilityState = 'visible';
+        share = vi.fn(async () => {});
         release = vi.fn(async () => {});
         request = vi.fn(async () => ({ release }));
 
         vi.stubGlobal('matchMedia', (query: string) => (query === HOVER_MEDIA_QUERY ? hoverMedia : null));
-        vi.stubGlobal('navigator', { userAgent: navigator.userAgent, onLine: true, wakeLock: { request } });
+        vi.stubGlobal('navigator', { userAgent: navigator.userAgent, onLine: true, share, wakeLock: { request } });
         vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibilityState);
 
         resetPiniaStore();
@@ -151,6 +153,27 @@ describe('Browser', () => {
         // Assert
         expect(request).toHaveBeenCalledExactlyOnceWith('screen');
         await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
+    });
+
+    it('shares data and ignores dismissed dialogs', async () => {
+        // Arrange
+        const data = { title: 'Example', url: 'https://example.com' };
+
+        share.mockRejectedValueOnce(new DOMException('Share canceled', 'AbortError'));
+
+        // Act & Assert
+        await expect(browser.share(data)).resolves.toBeUndefined();
+        expect(share).toHaveBeenCalledExactlyOnceWith(data);
+    });
+
+    it('rejects when sharing fails', async () => {
+        // Arrange
+        const error = new DOMException('Permission denied', 'NotAllowedError');
+
+        share.mockRejectedValueOnce(error);
+
+        // Act & Assert
+        await expect(browser.share({ url: 'https://example.com' })).rejects.toBe(error);
     });
 
     function changeVisibility(state: DocumentVisibilityState): void {

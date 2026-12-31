@@ -9,6 +9,7 @@ export default defineServiceState({
     initialState: () => ({
         online: false,
         supportsHover: globalThis.matchMedia?.(HOVER_MEDIA_QUERY).matches ?? true,
+        supportsSharing: hasNavigator && 'share' in navigator,
         supportsWakeLocking: hasNavigator && 'wakeLock' in navigator,
     }),
 });

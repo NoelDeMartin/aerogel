@@ -9,6 +9,7 @@ import App from './App';
 import AppFake from './App.fake';
 import AutoLinking from './AutoLinking';
 import Browser from './Browser';
+import BrowserFake from './Browser.fake';
 import Cache from './Cache';
 import Events from './Events';
 import Keyboard from './Keyboard';
@@ -22,6 +23,7 @@ export * from './App';
 export * from './App.fake';
 export * from './AutoLinking';
 export * from './Browser';
+export * from './Browser.fake';
 export * from './Cache';
 export * from './Events';
 export * from './Keyboard';
@@ -31,7 +33,7 @@ export * from './Service';
 export * from './store';
 export * from './utils';
 
-export { App, AppFake, AutoLinking, Browser, Cache, Events, Keyboard, NetworkCache, Storage, Service };
+export { App, AppFake, AutoLinking, Browser, BrowserFake, Cache, Events, Keyboard, NetworkCache, Storage, Service };
 
 const defaultServices = {
     $app: App,
