@@ -1,5 +1,6 @@
 *.tsbuildinfo
 *.tgz
+storybook.lock
 /dist
 /node_modules
 /packages/**/dist
