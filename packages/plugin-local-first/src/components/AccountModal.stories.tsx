@@ -121,6 +121,10 @@ export const WithCustomSyncWhileSyncing: Story = {
     args: { ...Syncing.args, customSyncs: 1, customSyncStatus: 'running' },
 };
 
+export const WithCustomSyncWhileRateLimited: Story = {
+    args: { ...SyncingWithRateLimit.args, customSyncs: 1, customSyncStatus: 'running' },
+};
+
 export const WithMultipleCustomSyncs: Story = {
     args: { customSyncs: 2, customSyncStatus: 'running' },
 };

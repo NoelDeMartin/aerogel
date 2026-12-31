@@ -9,7 +9,7 @@
         <span class="sr-only">
             {{
                 $td('ui.progress', '{progress}% complete', {
-                    progress: renderedProgress * 100,
+                    progress: Math.round(renderedProgress * 100),
                 })
             }}
         </span>

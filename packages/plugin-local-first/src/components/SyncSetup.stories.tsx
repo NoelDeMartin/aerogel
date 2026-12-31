@@ -115,6 +115,10 @@ export const Pausing: Story = {
     args: { ...ongoing, setupPaused: true, syncStatus: SyncStatuses.Syncing, setupStatus: SyncSetupStatuses.Syncing },
 };
 
+export const PausingWithRateLimit: Story = {
+    args: { ...SyncingWithRateLimit.args, setupPaused: true },
+};
+
 export const Paused: Story = {
     args: { ...ongoing, setupPaused: true, setupStatus: SyncSetupStatuses.Paused },
 };

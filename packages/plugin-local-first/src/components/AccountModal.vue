@@ -15,17 +15,13 @@
         </ProfileCard>
 
         <div class="px-2">
-            <div v-if="$localFirst.syncing" class="mt-4 flex items-center gap-2">
-                <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-green-500" />
-                <div class="flex w-full flex-col">
-                    <div class="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <Markdown lang-key="localFirst.info.syncing" lang-default="Synchronizing..." />
-                        <JobCount :job="$localFirst.syncJob" />
-                    </div>
-                    <ProgressBar v-if="$localFirst.syncJob" :job="$localFirst.syncJob" filled-class="bg-green-500" />
-                    <JobStalledNotice :job="$localFirst.syncJob" class="mt-2" />
-                </div>
-            </div>
+            <ProgressStatus
+                v-if="$localFirst.syncing"
+                class="mt-4"
+                color-class="text-green-500"
+                :job="$localFirst.syncJob"
+                :label="$td('localFirst.info.syncing', 'Synchronizing...')"
+            />
             <div v-else-if="$solid.loginOngoing" class="mt-4 flex items-center gap-2">
                 <IconRefresh class="mt-0.5 size-6 shrink-0 animate-spin self-start text-yellow-500" />
                 <Markdown lang-key="localFirst.info.reconnecting" lang-default="Reconnecting..." />
@@ -102,7 +98,16 @@
                     lang-default="You are disconnected from your Solid account, all the changes you make will remain in your device."
                 />
             </div>
-            <AccountModalCustomSync v-for="(status, index) of customSyncStatuses" :key="index" :status />
+            <ProgressStatus
+                v-for="({ label, details, progress, paused }, index) of customSyncStatuses"
+                :key="index"
+                class="mt-4"
+                color-class="text-green-500"
+                :label
+                :details
+                :progress
+                :paused
+            />
             <AdvancedOptions class="mt-2">
                 <ul class="flex flex-col gap-2">
                     <li>
@@ -152,7 +157,7 @@
             </AdvancedOptions>
         </div>
 
-        <div v-if="!$solid.loginOngoing" class="mt-4 flex flex-row-reverse flex-wrap justify-start gap-2">
+        <div v-if="!$solid.loginOngoing" class="mt-4 flex flex-row-reverse flex-wrap justify-start gap-2 max-sm:*:grow">
             <Button v-if="running || pausing" variant="secondary" :disabled="pausing" @click="pause()">
                 <template v-if="$solid.isLoggedIn()">
                     <IconPause class="size-5" />
@@ -215,12 +220,10 @@ import {
     Button,
     Checkbox,
     EditableContent,
-    JobCount,
-    JobStalledNotice,
     Link,
     Markdown,
     Modal,
-    ProgressBar,
+    ProgressStatus,
     SettingsModal,
     translate,
     translateWithDefault,
@@ -240,8 +243,6 @@ import IconLogout from '~icons/material-symbols/logout-rounded';
 import IconCheckmarkOutline from '~icons/zondicons/checkmark-outline';
 import IconCog from '~icons/zondicons/cog';
 import IconRefresh from '~icons/zondicons/refresh';
-
-import AccountModalCustomSync from './AccountModalCustomSync.vue';
 
 const { close } = useModal();
 const customSyncs = useCustomSyncs();

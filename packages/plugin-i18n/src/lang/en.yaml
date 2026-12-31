@@ -11,7 +11,8 @@ ui:
     processing: Processing...
     progress: '{progress}% complete'
     progressCount: '{completed} of {total}'
-    rateLimited: 'Too many requests, continuing in {seconds}s...'
+    rateLimited: 'Too many requests, waiting {seconds}s...'
+    rateLimitedShort: 'Too many requests ({seconds}s)'
     loadingInProgress: Loading in progress...
     select: Select an option
     selectEmpty: No options available

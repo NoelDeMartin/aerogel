@@ -5,13 +5,10 @@
         persistent
         title-hidden
     >
-        <div class="text-primary-text mt-8 flex items-center gap-2 font-medium" aria-hidden="true">
-            <IconLoading class="text-primary-600 size-5 animate-spin" />
-            <span>{{ message ?? $td('ui.processing', 'Processing...') }}</span>
-        </div>
-        <ProgressBar :job class="mt-2" />
-        <JobCount :job class="mt-2" />
-        <JobStalledNotice :job class="mt-1 text-center" />
+        <span class="text-primary-text font-medium" aria-hidden="true">
+            {{ message ?? $td('ui.processing', 'Processing...') }}
+        </span>
+        <ProgressStatus :job class="mt-4" />
         <Button
             v-if="job"
             variant="outline"
@@ -30,12 +27,9 @@ import type {
     JobProgressModalProps,
 } from '@aerogel/core/components/contracts/JobProgressModal';
 import Button from '@aerogel/core/components/ui/Button.vue';
-import JobCount from '@aerogel/core/components/ui/JobCount.vue';
-import JobStalledNotice from '@aerogel/core/components/ui/JobStalledNotice.vue';
 import Modal from '@aerogel/core/components/ui/Modal.vue';
-import ProgressBar from '@aerogel/core/components/ui/ProgressBar.vue';
+import ProgressStatus from '@aerogel/core/components/ui/ProgressStatus.vue';
 import { ref } from 'vue';
-import IconLoading from '~icons/mdi/loading';
 
 defineProps<JobProgressModalProps>();
 defineExpose<JobProgressModalExpose>();

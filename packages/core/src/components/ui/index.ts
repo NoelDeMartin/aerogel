@@ -23,14 +23,13 @@ export { default as ErrorReportModalButtons } from './ErrorReportModalButtons.vu
 export { default as ErrorReportModalTitle } from './ErrorReportModalTitle.vue';
 export { default as Form } from './Form.vue';
 export { default as Input } from './Input.vue';
-export { default as JobCount } from './JobCount.vue';
 export { default as JobProgressModal } from './JobProgressModal.vue';
-export { default as JobStalledNotice } from './JobStalledNotice.vue';
 export { default as Link } from './Link.vue';
 export { default as LoadingModal } from './LoadingModal.vue';
 export { default as Markdown } from './Markdown.vue';
 export { default as Modal } from './Modal.vue';
 export { default as ProgressBar } from './ProgressBar.vue';
+export { default as ProgressStatus } from './ProgressStatus.vue';
 export { default as PromptModal } from './PromptModal.vue';
 export { default as RangeSlider } from './RangeSlider.vue';
 export { default as Select } from './Select.vue';
