@@ -11,7 +11,10 @@ export default defineConfig({
     build: {
         sourcemap: true,
         lib: {
-            entry: { index: fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
+            entry: {
+                index: fileURLToPath(new URL('./src/index.ts', import.meta.url)),
+                vitest: fileURLToPath(new URL('./src/vitest.ts', import.meta.url)),
+            },
             formats: ['es'],
         },
         rollupOptions: {

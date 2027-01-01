@@ -4,11 +4,19 @@ import { setup as setupStorybook } from '@storybook/vue3-vite';
 import type { Decorator, Preview } from '@storybook/vue3-vite';
 import { InMemorySolidEngine, bootCoreModels, setRemoteEngine } from 'soukai-bis';
 
+import { resetStoryLoading, waitUntilStorySettled } from './lib';
+
 export * from './components';
 export * from './composables';
 export * from './lib';
 
 globalThis.__aerogelStorybook__ = true;
+
+const CONTENT_BEHIND_OPEN_OVERLAYS = '[data-aria-hidden="true"]';
+const A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS = {
+    'landmark-one-main': { enabled: false },
+    'page-has-heading-one': { enabled: false },
+};
 
 export const decorators: Decorator[] = [
     () => ({
@@ -39,10 +47,28 @@ export const initialGlobals: NonNullable<Preview['initialGlobals']> = {
     theme: 'light',
 };
 
-export const preview: Pick<Preview, 'decorators' | 'globalTypes' | 'initialGlobals'> = {
+export const parameters: NonNullable<Preview['parameters']> = {
+    a11y: {
+        test: 'error',
+        context: { exclude: [CONTENT_BEHIND_OPEN_OVERLAYS] },
+        options: {
+            rules: A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS,
+        },
+    },
+};
+
+export const preview: Pick<Preview, 'afterEach' | 'decorators' | 'globalTypes' | 'initialGlobals' | 'parameters'> = {
+    afterEach: async ({ parameters: { loading } }) => {
+        try {
+            await waitUntilStorySettled({ loading });
+        } finally {
+            resetStoryLoading();
+        }
+    },
     decorators,
     globalTypes,
     initialGlobals,
+    parameters,
 };
 
 export function setup(aerogelInstance: AerogelApp): void {

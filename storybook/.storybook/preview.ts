@@ -15,11 +15,6 @@ const primaryColors: Record<string, string> = {
     amber: 'oklch(66.6% 0.179 58.318)',
 };
 
-const A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS = {
-    'landmark-one-main': { enabled: false },
-    'page-has-heading-one': { enabled: false },
-};
-
 export default definePreview({
     ...preview,
     decorators: [
@@ -59,13 +54,5 @@ export default definePreview({
         primaryColor: 'default',
     },
     addons: [docs(), a11y()],
-    parameters: {
-        a11y: {
-            test: 'error',
-            options: {
-                rules: A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS,
-            },
-        },
-    },
     tags: ['autodocs'],
 });

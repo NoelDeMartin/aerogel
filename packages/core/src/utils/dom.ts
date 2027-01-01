@@ -1,3 +1,6 @@
+import { isInstanceOf } from '@noeldemartin/utils';
+import { nextTick } from 'vue';
+
 export async function copyToClipboard(text: string): Promise<boolean> {
     if (navigator.clipboard?.writeText) {
         try {
@@ -33,6 +36,22 @@ export function focusElement(element: HTMLElement, options?: FocusOptions): void
     }
 
     element.focus(options);
+}
+
+export function getFocusedTarget({ currentTarget }: Event): HTMLElement | null {
+    return isInstanceOf(currentTarget, HTMLElement) && document.activeElement === currentTarget ? currentTarget : null;
+}
+
+export async function restoreLostFocus(getElement: () => HTMLElement | null | undefined): Promise<void> {
+    await nextTick();
+
+    if (document.activeElement && document.activeElement !== document.body) {
+        return;
+    }
+
+    const element = getElement();
+
+    element && focusElement(element);
 }
 
 export function isHovered(...elements: Array<Element | null | undefined>): boolean {

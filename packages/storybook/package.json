@@ -20,6 +20,10 @@
             "types": "./dist/index.d.ts",
             "style": "./src/index.css",
             "default": "./dist/index.js"
+        },
+        "./vitest": {
+            "types": "./dist/vitest.d.ts",
+            "default": "./dist/vitest.js"
         }
     },
     "scripts": {
@@ -39,20 +43,37 @@
         "@noeldemartin/scripts": "catalog:",
         "@noeldemartin/solid-utils": "catalog:",
         "@noeldemartin/testing": "catalog:",
+        "@storybook/addon-vitest": "catalog:",
         "@storybook/vue3-vite": "catalog:",
         "@types/node": "catalog:",
+        "@vitest/browser-playwright": "catalog:",
         "publint": "catalog:",
         "soukai-bis": "catalog:",
         "vite": "catalog:",
-        "vite-plus": "catalog:"
+        "vite-plus": "catalog:",
+        "vitest": "catalog:"
     },
     "peerDependencies": {
         "@aerogel/core": "*",
         "@aerogel/plugin-solid": "*",
         "@aerogel/reactivity": "*",
         "@noeldemartin/solid-utils": "catalog:",
+        "@storybook/addon-vitest": "^10.0.0",
         "@storybook/vue3-vite": "^10.0.0",
+        "@vitest/browser-playwright": "*",
         "soukai-bis": "catalog:",
+        "vitest": "*",
         "vue": "catalog:"
+    },
+    "peerDependenciesMeta": {
+        "@storybook/addon-vitest": {
+            "optional": true
+        },
+        "@vitest/browser-playwright": {
+            "optional": true
+        },
+        "vitest": {
+            "optional": true
+        }
     }
 }

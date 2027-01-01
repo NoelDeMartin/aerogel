@@ -1,8 +1,7 @@
 import { URL, fileURLToPath } from 'node:url';
 
+import { storybookTests } from '@aerogel/storybook/vitest';
 import Aerogel from '@aerogel/vite';
-import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
-import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
@@ -25,24 +24,5 @@ export default defineConfig({
             '@aerogel/storybook': fileURLToPath(new URL('../packages/storybook/src/', import.meta.url)),
         },
     },
-    test: {
-        projects: ['light', 'dark'].map((theme) => ({
-            extends: true,
-            plugins: [
-                storybookTest({
-                    configDir: fileURLToPath(new URL('./.storybook', import.meta.url)),
-                    initialGlobals: { theme },
-                }),
-            ],
-            test: {
-                name: theme,
-                browser: {
-                    enabled: true,
-                    headless: true,
-                    provider: playwright(),
-                    instances: [{ browser: 'chromium' }],
-                },
-            },
-        })),
-    },
+    test: storybookTests(fileURLToPath(new URL('./.storybook', import.meta.url))),
 });
