@@ -1,3 +1,4 @@
+import { escapeRegexText } from '@noeldemartin/utils';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
@@ -6,6 +7,7 @@ export type InputOptions = {
 };
 
 export type PressOptions = {
+    exact?: boolean;
     within?: Locator;
     selector?: string;
     role?: Parameters<Locator['getByRole']>[0];
@@ -41,6 +43,8 @@ export function input(page: Page, label: string, options: InputOptions = {}): Lo
 }
 
 export async function press(page: Page, label: string, options: PressOptions = {}): Promise<void> {
+    const pattern = escapeRegexText(label).replace(/\s+/g, '\\s+');
+    const text = options.exact ? new RegExp(`^\\s*${pattern}\\s*$`) : label;
     const findTarget = (scope: Page | Locator) => {
         const locator = options.role
             ? scope.getByRole(options.role)
@@ -57,7 +61,7 @@ export async function press(page: Page, label: string, options: PressOptions = {
               );
 
         return locator
-            .filter({ hasText: label })
+            .filter({ hasText: text })
             .or(scope.locator(`[aria-label="${escapeCSSSelector(label)}"]`))
             .first();
     };
