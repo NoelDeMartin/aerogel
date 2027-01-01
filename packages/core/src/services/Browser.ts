@@ -1,7 +1,7 @@
 import Errors from '@aerogel/core/errors/Errors';
 import { facade } from '@noeldemartin/utils';
 
-import Service, { HOVER_MEDIA_QUERY } from './Browser.state';
+import Service, { HOVER_MEDIA_QUERY, REDUCED_MOTION_MEDIA_QUERY } from './Browser.state';
 
 function getBrowserName(): 'chrome' | 'edge' | 'other' {
     const userAgent = navigator.userAgent;
@@ -67,7 +67,10 @@ export class BrowserService extends Service {
     }
 
     protected override async boot(): Promise<void> {
-        this.watchHover();
+        this.watchMediaQuery(HOVER_MEDIA_QUERY, (supportsHover) => this.setState({ supportsHover }));
+        this.watchMediaQuery(REDUCED_MOTION_MEDIA_QUERY, (prefersReducedMotion) =>
+            this.setState({ prefersReducedMotion }),
+        );
         this.watchNetwork();
 
         await this.watchWakeLock();
@@ -77,13 +80,13 @@ export class BrowserService extends Service {
         return error instanceof DOMException && error.name === 'AbortError';
     }
 
-    private watchHover(): void {
+    private watchMediaQuery(query: string, onChange: (matches: boolean) => void): void {
         if (!globalThis.matchMedia) {
             return;
         }
 
-        const listener = () => this.setState({ supportsHover: media.matches });
-        const media = globalThis.matchMedia(HOVER_MEDIA_QUERY);
+        const media = globalThis.matchMedia(query);
+        const listener = () => onChange(media.matches);
 
         media.addEventListener('change', listener);
         this.onDestroy(() => media.removeEventListener('change', listener));

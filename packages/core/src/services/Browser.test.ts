@@ -2,13 +2,14 @@ import { PromisedValue } from '@noeldemartin/utils';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { BrowserService } from './Browser';
-import { HOVER_MEDIA_QUERY } from './Browser.state';
+import { HOVER_MEDIA_QUERY, REDUCED_MOTION_MEDIA_QUERY } from './Browser.state';
 import { destroyServices } from './registry';
 import { resetPiniaStore } from './store';
 
 describe('Browser', () => {
     let browser: BrowserService;
     let hoverMedia: EventTarget & { matches: boolean };
+    let reducedMotionMedia: EventTarget & { matches: boolean };
     let visibilityState: DocumentVisibilityState;
     let share: ReturnType<typeof vi.fn<(data: ShareData) => Promise<void>>>;
     let release: ReturnType<typeof vi.fn<() => Promise<void>>>;
@@ -16,12 +17,17 @@ describe('Browser', () => {
 
     beforeEach(async () => {
         hoverMedia = Object.assign(new EventTarget(), { matches: false });
+        reducedMotionMedia = Object.assign(new EventTarget(), { matches: false });
         visibilityState = 'visible';
         share = vi.fn(async () => {});
         release = vi.fn(async () => {});
         request = vi.fn(async () => ({ release }));
 
-        vi.stubGlobal('matchMedia', (query: string) => (query === HOVER_MEDIA_QUERY ? hoverMedia : null));
+        vi.stubGlobal(
+            'matchMedia',
+            (query: string) =>
+                ({ [HOVER_MEDIA_QUERY]: hoverMedia, [REDUCED_MOTION_MEDIA_QUERY]: reducedMotionMedia })[query],
+        );
         vi.stubGlobal('navigator', { userAgent: navigator.userAgent, onLine: true, share, wakeLock: { request } });
         vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibilityState);
 
@@ -42,6 +48,18 @@ describe('Browser', () => {
         expect(browser.supportsHover).toBe(true);
     });
 
+    it('updates reduced motion preference when the media query changes', () => {
+        // Arrange
+        expect(browser.prefersReducedMotion).toBe(false);
+
+        // Act
+        reducedMotionMedia.matches = true;
+        reducedMotionMedia.dispatchEvent(new Event('change'));
+
+        // Assert
+        expect(browser.prefersReducedMotion).toBe(true);
+    });
+
     it('starts online and follows offline and online events', () => {
         // Arrange
         expect(browser.online).toBe(true);
@@ -59,17 +77,20 @@ describe('Browser', () => {
         expect(browser.online).toBe(true);
     });
 
-    it('stops responding to hover and network events after teardown', async () => {
+    it('stops responding to media query and network events after teardown', async () => {
         // Arrange
         await destroyServices();
 
         // Act
         hoverMedia.matches = true;
         hoverMedia.dispatchEvent(new Event('change'));
+        reducedMotionMedia.matches = true;
+        reducedMotionMedia.dispatchEvent(new Event('change'));
         globalThis.dispatchEvent(new Event('offline'));
 
         // Assert
         expect(browser.supportsHover).toBe(false);
+        expect(browser.prefersReducedMotion).toBe(false);
         expect(browser.online).toBe(true);
     });
 
