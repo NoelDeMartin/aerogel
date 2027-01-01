@@ -28,8 +28,7 @@ import { isInstanceOf } from '@noeldemartin/utils';
 import { computed, h, mergeProps, useAttrs } from 'vue';
 import type { VNode } from 'vue';
 
-const LINK_CLASSES =
-    '[&_a]:text-links [&_a]:font-medium [&_a]:no-underline [&_a]:hover:underline [&_a]:focus-visible:underline';
+const LINK_CLASSES = '[&_a]:text-links [&_a]:font-normal [&_a]:underline';
 
 defineOptions({ inheritAttrs: false });
 
