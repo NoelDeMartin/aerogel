@@ -10,6 +10,7 @@
                 :key
                 :as="option.route || option.href ? HeadlessButton : undefined"
                 :class="option.class"
+                :disabled="option.disabled"
                 v-bind="
                     option.route || option.href
                         ? {

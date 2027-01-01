@@ -10,6 +10,7 @@ export type DropdownMenuOptionData = {
     routeParams?: object;
     routeQuery?: object;
     click?: () => unknown;
+    disabled?: boolean;
     class?: string;
 };
 
