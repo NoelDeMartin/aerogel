@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { getFocusedTarget, restoreLostFocus } from './dom';
 
@@ -36,6 +36,20 @@ describe('DOM focus', () => {
 
         // Assert
         expect(document.activeElement).toBe(heading);
+    });
+
+    it('restores lost focus without scrolling', async () => {
+        // Arrange
+        const focus = vi.spyOn(heading, 'focus');
+
+        button.focus();
+        button.remove();
+
+        // Act
+        await restoreLostFocus(() => heading, { preventScroll: true });
+
+        // Assert
+        expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
     });
 
     it('respects focus moved elsewhere', async () => {

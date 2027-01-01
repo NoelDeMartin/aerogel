@@ -42,7 +42,10 @@ export function getFocusedTarget({ currentTarget }: Event): HTMLElement | null {
     return isInstanceOf(currentTarget, HTMLElement) && document.activeElement === currentTarget ? currentTarget : null;
 }
 
-export async function restoreLostFocus(getElement: () => HTMLElement | null | undefined): Promise<void> {
+export async function restoreLostFocus(
+    getElement: () => HTMLElement | null | undefined,
+    options?: FocusOptions,
+): Promise<void> {
     await nextTick();
 
     if (document.activeElement && document.activeElement !== document.body) {
@@ -51,7 +54,7 @@ export async function restoreLostFocus(getElement: () => HTMLElement | null | un
 
     const element = getElement();
 
-    element && focusElement(element);
+    element && focusElement(element, options);
 }
 
 export function isHovered(...elements: Array<Element | null | undefined>): boolean {
