@@ -10,13 +10,14 @@ For the same reason, `playwright`, `storybook` and the playground's `tsconfig.no
 
 ## Building Vue packages
 
-`core` and the `plugin-*` packages are built with `vp build` (Vite library mode) instead of `vp pack`, because they need Vue SFC compilation and the Aerogel Vite plugin. As a consequence:
+`core`, `storybook` and the `plugin-*` packages are built with `vp build` (Vite library mode) instead of `vp pack`, because they need Vue SFC compilation and the Aerogel Vite plugin. As a consequence:
 
 - Their declarations come from `vite-plugin-dts` (see above), and `core` runs `scripts/fix-types.sh` after building.
+- Their `tsconfig.build.json` sets `noCheck`, because unlike `vp pack`, api-extractor type-checks by default (the whole package, once per entry point).
 - `vp build` doesn't run publint and attw like `vp pack` does, so they have a `verify` script for that.
 - Their plugins are wrapped in `lazyPlugins`, so that commands that only read the config (like `vp check`) don't instantiate them.
 
-The other packages (`cli`, `vite`, `playwright`, `reactivity` and `storybook`) use `vp pack`, and `create-aerogel` has nothing to build.
+The other packages (`cli`, `vite`, `playwright` and `reactivity`) use `vp pack`, and `create-aerogel` has nothing to build.
 
 ## Build order
 

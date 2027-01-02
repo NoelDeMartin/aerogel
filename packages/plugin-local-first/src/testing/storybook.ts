@@ -44,7 +44,7 @@ function createStoryCustomSync(args: CustomSyncsStoryArgs): CustomSync {
         resume: () => (status.value = 'running'),
         stop: () => (status.value = 'idle'),
         advancedOption: {
-            langKey: 'Synchronize recipes on startup',
+            langKey: 'recipes.syncOnStartup',
             enabled: ref(true),
         },
     };

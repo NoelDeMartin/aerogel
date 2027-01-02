@@ -10,6 +10,11 @@ import './assets/css/main.css';
 export default await bootstrap(
     { template: '<div />' },
     {
-        plugins: [i18n(), routing({ routes: [] }), solid(), localFirst()],
+        plugins: [
+            i18n(),
+            routing({ routes: [{ path: '/:path(.*)*', component: { template: '<div />' } }] }),
+            solid(),
+            localFirst(),
+        ],
     },
 );

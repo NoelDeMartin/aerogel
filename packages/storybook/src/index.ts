@@ -5,6 +5,7 @@ import type { Decorator, Preview } from '@storybook/vue3-vite';
 import { InMemorySolidEngine, bootCoreModels, setRemoteEngine } from 'soukai-bis';
 
 import { resetStoryLoading, waitUntilStorySettled } from './lib';
+import { assertStartupSucceeded } from './lib/startup';
 
 export * from './components';
 export * from './composables';
@@ -21,7 +22,8 @@ const A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS = {
 export const decorators: Decorator[] = [
     () => ({
         components: { AppLayout },
-        template: '<AppLayout footer-hidden><story/></AppLayout>',
+        template:
+            '<AppLayout footer-hidden><div data-story-content style="display: contents"><story/></div></AppLayout>',
     }),
     (story, { globals }) => {
         document.documentElement.classList.toggle('dark', globals.theme === 'dark');
@@ -82,5 +84,7 @@ export function setup(aerogelInstance: AerogelApp): void {
         await destroyServices();
         await bootstrapApplication(vueInstance, aerogelInstance.options);
         await Events.emit('application-mounted');
+
+        assertStartupSucceeded();
     });
 }

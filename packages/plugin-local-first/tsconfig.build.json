@@ -1,4 +1,7 @@
 {
     "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noCheck": true
+    },
     "exclude": ["src/**/*.test.ts", "src/**/*.stories.tsx"]
 }

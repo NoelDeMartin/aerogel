@@ -9,6 +9,7 @@ export default defineConfig({
         Aerogel({
             name: 'Aerogel Storybook',
             description: 'Aerogel Component Storybook',
+            generateIcons: false,
         }),
     ],
     resolve: {

@@ -66,36 +66,6 @@ jobs:
                       playground/src/types/models.d.ts
             - run: vp test --reporter verbose
 
-    e2e:
-        runs-on: ubuntu-latest
-        needs: build
-        strategy:
-            fail-fast: false
-            matrix:
-                browser: [chromium, firefox, webkit]
-        steps:
-            - uses: actions/checkout@v7
-            - uses: voidzero-dev/setup-vp@v1.21.1
-              with:
-                  node-version-file: '.node-version'
-                  cache: true
-            - uses: actions/cache/restore@v6
-              with:
-                  key: build-${{ github.sha }}
-                  path: |
-                      packages/*/dist/**
-                      playground/src/types/components.d.ts
-                      playground/src/types/models.d.ts
-            - run: vp exec playwright install --with-deps ${{ matrix.browser }}
-            - run: vp run e2e:test:${{ matrix.browser }}
-              working-directory: playground
-            - name: Upload Playwright report
-              uses: actions/upload-artifact@v7
-              if: ${{ failure() }}
-              with:
-                  name: playwright-report-${{ matrix.browser }}
-                  path: playground/playwright-report
-
     verify:
         runs-on: ubuntu-latest
         needs: build
@@ -166,13 +136,43 @@ jobs:
                       packages/*/dist/**
                       playground/src/types/components.d.ts
                       playground/src/types/models.d.ts
-            - run: vp exec playwright install --with-deps chromium
+            - run: vp exec playwright install --only-shell chromium
             - run: vp run storybook:test
+
+    e2e:
+        runs-on: ubuntu-latest
+        needs: build
+        strategy:
+            fail-fast: false
+            matrix:
+                browser: [chromium, firefox, webkit]
+        steps:
+            - uses: actions/checkout@v7
+            - uses: voidzero-dev/setup-vp@v1.21.1
+              with:
+                  node-version-file: '.node-version'
+                  cache: true
+            - uses: actions/cache/restore@v6
+              with:
+                  key: build-${{ github.sha }}
+                  path: |
+                      packages/*/dist/**
+                      playground/src/types/components.d.ts
+                      playground/src/types/models.d.ts
+            - run: vp exec playwright install --with-deps --only-shell ${{ matrix.browser }}
+            - run: vp run e2e:test:${{ matrix.browser }}
+              working-directory: playground
+            - name: Upload Playwright report
+              uses: actions/upload-artifact@v7
+              if: ${{ failure() }}
+              with:
+                  name: playwright-report-${{ matrix.browser }}
+                  path: playground/playwright-report
 
     publish:
         if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
-        needs: [check, tests, e2e, verify, docs, storybook, a11y]
+        needs: [check, tests, verify, docs, storybook, a11y, e2e]
         permissions:
             contents: read
             id-token: write
