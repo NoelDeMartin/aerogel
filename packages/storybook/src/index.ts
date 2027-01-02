@@ -1,8 +1,8 @@
-import { AppLayout, Events, bootstrapApplication, destroyServices, resetPiniaStore } from '@aerogel/core';
+import { AppLayout, Events, bootstrapApplication, destroyServices, modals, resetPiniaStore } from '@aerogel/core';
 import type { AerogelApp } from '@aerogel/core';
 import { setup as setupStorybook } from '@storybook/vue3-vite';
 import type { Decorator, Preview } from '@storybook/vue3-vite';
-import { InMemorySolidEngine, bootCoreModels, setRemoteEngine } from 'soukai-bis';
+import { InMemorySolidEngine, bootCoreModels, resetModelListeners, setRemoteEngine } from 'soukai-bis';
 
 import { resetStoryLoading, waitUntilStorySettled } from './lib';
 import { assertStartupSucceeded } from './lib/startup';
@@ -22,8 +22,10 @@ const A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS = {
 function setupApp(aerogelInstance: AerogelApp): void {
     setupStorybook(async (vueInstance) => {
         Events.reset();
+        modals.value.forEach((modal) => modal.remove());
 
         resetPiniaStore();
+        resetModelListeners();
         bootCoreModels({ reset: true });
         setRemoteEngine(new InMemorySolidEngine());
 

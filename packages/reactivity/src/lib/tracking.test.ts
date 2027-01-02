@@ -35,6 +35,23 @@ describe('Tracking helpers', () => {
         expect(getTrackedModels(User).map((user) => user.name)).toEqual(['Alice']);
     });
 
+    it('Stops updating previous models after resetting', async () => {
+        // Arrange
+        await User.create({ name: 'Alice', age: 23 });
+
+        const previous = getTrackedModelsData(User);
+
+        await loadTrackedModels(User);
+
+        // Act
+        resetReactiveState();
+
+        await User.create({ name: 'Bob', age: 30 });
+
+        // Assert
+        expect(previous.modelsArray.value.map((user) => user.name)).toEqual(['Alice']);
+    });
+
     it('Tracks models with a single depth', () => {
         // Arrange
         trackModels(User, { depth: 1 });

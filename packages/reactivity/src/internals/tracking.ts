@@ -70,6 +70,7 @@ type TrackedModelOptions = {
 };
 
 let trackedModels: Map<ModelConstructor, TrackedModelData> = new Map();
+let stopModelListeners: (() => void)[] = [];
 let stopListeningSync: (() => void) | null = null;
 let updatedDocumentsTimeout: ReturnType<typeof setTimeout> | null = null;
 let updatedDocumentsFlush: Promise<void> = Promise.resolve();
@@ -558,15 +559,17 @@ function initializedTrackedModelsData<T extends Model>(
     }
 
     trackedModels.set(modelClass, data);
-    modelClass.on('created', ({ model }) => {
-        onModelDocumentChanged(model);
-        replaceModel(model);
-    });
-    modelClass.on('deleted', ({ model }) => {
-        onModelDocumentChanged(model);
-        removeModel(model);
-    });
-    modelClass.on('updated', ({ model }) => onModelUpdated(model));
+    stopModelListeners.push(
+        modelClass.on('created', ({ model }) => {
+            onModelDocumentChanged(model);
+            replaceModel(model);
+        }),
+        modelClass.on('deleted', ({ model }) => {
+            onModelDocumentChanged(model);
+            removeModel(model);
+        }),
+        modelClass.on('updated', ({ model }) => onModelUpdated(model)),
+    );
     onTrackedModelsCleared(() => {
         urlsLoader.clear();
         setState({ status: 'pending', read: null });
@@ -617,6 +620,8 @@ export function resetTrackedModels(): void {
     syncBoot = null;
     clearsCount++;
 
+    stopModelListeners.forEach((stop) => stop());
+    stopModelListeners = [];
     stopListeningSync?.();
     stopListeningSync = null;
     clearPendingUpdatedDocuments();
