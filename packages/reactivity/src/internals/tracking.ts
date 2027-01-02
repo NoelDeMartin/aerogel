@@ -43,6 +43,7 @@ interface TrackedModelData<T extends Model = Model> {
     refreshInBackground(): Promise<void>;
     refreshRequested(options?: { reset?: boolean }): Promise<void>;
     refreshDocuments(documentUrls: string[]): Promise<void>;
+    clearIndex(): Promise<void>;
 }
 
 type TrackedModelState<T extends Model = Model> = { read: TrackedModelRead<T> | null } & (
@@ -124,6 +125,10 @@ function queueUpdatedDocument(url: string): void {
     updatedDocumentsTimeout ??= setTimeout(() => flushUpdatedDocuments(), config.syncRefreshInterval);
 }
 
+async function clearIndexes(): Promise<void> {
+    await Promise.all(Array.from(trackedModels.values(), (data) => data.clearIndex()));
+}
+
 async function refreshContainers(modelClass: ModelConstructor): Promise<void> {
     await trackedModels.get(modelClass)?.refreshRequested();
 }
@@ -136,7 +141,7 @@ export function listenSync(): void {
     stopListeningSync = Sync.listeners.add({
         onDocumentUpdated: (url) => queueUpdatedDocument(url),
         onDocumentDeleted: (url) => refreshUpdatedDocuments([url]),
-        onSyncCompleted: () => flushUpdatedDocuments(),
+        onSyncCompleted: () => flushUpdatedDocuments().then(() => clearIndexes()),
         onContainersUpdated: (modelClass) => refreshContainers(modelClass),
     });
 }
@@ -235,7 +240,8 @@ function initializedTrackedModelsData<T extends Model>(
 
             await Promise.all(refreshes);
         },
-        refreshDocuments: (documentUrls) => refreshDocuments(documentUrls),
+        refreshDocuments: (documentUrls) => documentsRefresher.refreshDocuments(documentUrls),
+        clearIndex: () => documentsRefresher.clearIndex(),
     };
     const urlsLoader = createUrlsLoader(modelClass, {
         failures,
@@ -246,7 +252,7 @@ function initializedTrackedModelsData<T extends Model>(
         getSyncBoot: () => syncBoot,
     });
 
-    const refreshDocuments = createDocumentsRefresher(modelClass, {
+    const documentsRefresher = createDocumentsRefresher(modelClass, {
         depth: data.depth,
         isActive: () => untrackedState.status === 'success' || untrackedState.read !== null,
         getModel: (url) => data.getModel(url),
@@ -616,6 +622,8 @@ export function notifyTrackedModelsCleared(): void {
 }
 
 export function resetTrackedModels(): void {
+    void clearIndexes();
+
     trackedModels = new Map();
     syncBoot = null;
     clearsCount++;

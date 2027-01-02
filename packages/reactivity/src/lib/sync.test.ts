@@ -1,6 +1,7 @@
 import { useModels } from '@aerogel/reactivity/composables/useModels';
 import { getTrackedUrls } from '@aerogel/reactivity/internals/locations';
 import { getTrackedModelsData } from '@aerogel/reactivity/internals/tracking';
+import UpdatedDocuments from '@aerogel/reactivity/internals/UpdatedDocuments';
 import { setReactivityConfig } from '@aerogel/reactivity/lib/config';
 import { clearTrackedModels, loadTrackedModels, trackModels } from '@aerogel/reactivity/lib/tracking';
 import { removeNameFromDocument, replaceDocument } from '@aerogel/reactivity/testing/documents';
@@ -15,9 +16,12 @@ import { bootTestingSync, connectTestingSync } from '@aerogel/reactivity/testing
 import { PromisedValue, after, invade, urlRoute } from '@noeldemartin/utils';
 import {
     ComputedAttributesCache,
+    HasManyRelation,
     Model,
+    SchemaHasRelationDefinition,
     Sync,
     bootModels,
+    defineSchema,
     requireEngine,
     resetModelListeners,
     stopTrackingLocalChanges,
@@ -25,6 +29,7 @@ import {
 import type { SyncSession } from 'soukai-bis';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { computed, ref, toRaw } from 'vue';
+import { z } from 'zod';
 
 describe('Sync', () => {
     it('Discovers models in synced containers', async () => {
@@ -561,6 +566,194 @@ describe('Sync', () => {
         expect(reloadEmmaRelation).not.toHaveBeenCalled();
     });
 
+    it('Lets other tasks run while refreshing many models', async () => {
+        // Arrange
+        vi.stubGlobal('scheduler', { yield: () => after({ ms: 0 }) });
+
+        const session = await connectTestingSync([{ model: Book, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(Book);
+
+        for (let index = 0; index < 10; index++) {
+            await new Book({ title: `Book ${index}` }).save({ containerUrl });
+        }
+
+        await loadTrackedModels(Book);
+
+        const refreshed = new Set<string>();
+        let refreshedBeforeTask: number | null = null;
+
+        for (const book of getTrackedModelsData(Book).modelsMap.values()) {
+            await book.loadRelation('chapters');
+
+            const relation = book.getRelation('chapters');
+            const getLoadedModels = relation.getLoadedModels.bind(relation);
+
+            vi.spyOn(relation, 'getLoadedModels').mockImplementation(() => {
+                if (refreshed.size === 0) {
+                    setTimeout(() => (refreshedBeforeTask = refreshed.size));
+                }
+
+                refreshed.add(book.url);
+                blockThread(5);
+
+                return getLoadedModels();
+            });
+        }
+
+        // Act
+        await syncDocuments(session, [`${Chapter.defaultContainerUrl}other`]);
+
+        // Assert
+        expect(refreshed.size).toBe(10);
+        expect(refreshedBeforeTask).toBeGreaterThan(0);
+        expect(refreshedBeforeTask).toBeLessThan(10);
+    });
+
+    it('Refreshes relations that changed between updates in the same sync', async () => {
+        // Arrange
+        class SyncedChapter extends Chapter {}
+
+        bootModels({ SyncedChapter });
+
+        const session = await connectTestingSync([{ model: Book, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(Book);
+        const dune = await new Book({ title: 'Dune' }).save({ containerUrl });
+        const emma = await new Book({ title: 'Emma' }).save({ containerUrl });
+
+        await loadTrackedModels(Book);
+
+        const getBook = (url: string | undefined) => getTrackedModelsData(Book).modelsMap.get(url as string);
+        const getChapters = (url: string | undefined) => getBook(url)?.chapters?.map(({ name }) => name);
+        const syncChapter = async (name: string, bookUrl: string | undefined) => {
+            const url = `${Chapter.defaultContainerUrl}${name.toLowerCase()}#it`;
+            const chapter = await SyncedChapter.create({ url, name, bookUrl });
+
+            await syncDocuments(session, [chapter.requireDocumentUrl()]);
+
+            return chapter;
+        };
+
+        await getBook(dune.url)?.loadRelation('chapters');
+
+        // Act & Assert - Initial update
+        const chapter = await syncChapter('Arrakis', dune.url);
+
+        expect(getChapters(dune.url)).toEqual(['Arrakis']);
+
+        // Act & Assert - Relation loaded while syncing
+        await getBook(emma.url)?.loadRelation('chapters');
+        await syncChapter('Highbury', emma.url);
+
+        expect(getChapters(emma.url)).toEqual(['Highbury']);
+
+        // Act & Assert - Model added while syncing
+        const ulysses = await new Book({ title: 'Ulysses' }).save({ containerUrl });
+
+        await getBook(ulysses.url)?.loadRelation('chapters');
+        await syncChapter('Telemachus', ulysses.url);
+
+        expect(getChapters(ulysses.url)).toEqual(['Telemachus']);
+
+        // Act & Assert - Related model moved while syncing
+        await chapter.update({ bookUrl: emma.url });
+        await syncDocuments(session, [chapter.requireDocumentUrl()]);
+
+        expect(getChapters(dune.url)).toEqual([]);
+        expect(getChapters(emma.url)?.sort()).toEqual(['Arrakis', 'Highbury']);
+    });
+
+    it('Does not check relations in other models from the same container', async () => {
+        // Arrange
+        const session = await connectTestingSync([{ model: Book, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(Book);
+        const dune = await new Book({ title: 'Dune' }).save({ containerUrl });
+        const emma = await new Book({ title: 'Emma' }).save({ containerUrl });
+
+        await loadTrackedModels(Book);
+        await getTrackedModelsData(Book).modelsMap.get(emma.requireUrl())?.loadRelation('chapters');
+
+        const affectRelation = vi.spyOn(UpdatedDocuments.prototype, 'affectRelation');
+
+        // Act
+        await syncDocuments(session, [dune.requireDocumentUrl()]);
+
+        // Assert
+        expect(affectRelation).not.toHaveBeenCalled();
+    });
+
+    it('Refreshes relations when other models cannot be indexed', async () => {
+        // Arrange
+        class SyncedChapter extends Chapter {}
+
+        bootModels({ SyncedChapter });
+
+        const reportError = vi.fn();
+        const error = new Error('Broken model');
+        const session = await connectTestingSync([{ model: Book, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(Book);
+
+        setReactivityConfig({ reportError });
+
+        await new Book({ title: 'Broken' }).save({ containerUrl });
+        await new Book({ title: 'Dune' }).save({ containerUrl });
+        await loadTrackedModels(Book);
+
+        const books = Array.from(getTrackedModelsData(Book).modelsMap.values());
+        const broken = books.find(({ title }) => title === 'Broken');
+        const dune = books.find(({ title }) => title === 'Dune');
+
+        await dune?.loadRelation('chapters');
+
+        vi.spyOn(toRaw(broken!), 'isRelationLoaded').mockImplementation(() => {
+            throw error;
+        });
+
+        const chapter = await SyncedChapter.create({
+            url: `${Chapter.defaultContainerUrl}arrakis#it`,
+            name: 'Arrakis',
+            bookUrl: dune?.url,
+        });
+
+        // Act
+        await syncDocuments(session, [chapter.requireDocumentUrl()]);
+
+        // Assert
+        expect(reportError).toHaveBeenCalledWith(error);
+        expect(dune?.chapters?.map(({ name }) => name)).toEqual(['Arrakis']);
+    });
+
+    it('Refreshes relations using numeric keys', async () => {
+        // Arrange
+        class AgeGroup extends defineSchema({
+            fields: { age: z.number() },
+            relations: {
+                users: new SchemaHasRelationDefinition('User', HasManyRelation, { foreignKey: 'age', localKey: 'age' }),
+            },
+        }) {}
+
+        class SyncedUser extends User {}
+
+        bootModels({ AgeGroup, SyncedUser });
+
+        const session = await connectTestingSync([{ model: AgeGroup, registration: true }]);
+        const containerUrl = session.requireRemoteContainerUrl(AgeGroup);
+        const { url } = await new AgeGroup({ age: 42 }).save({ containerUrl });
+
+        await loadTrackedModels(AgeGroup);
+
+        const ageGroup = getTrackedModelsData(AgeGroup).modelsMap.get(url as string);
+
+        await ageGroup?.loadRelation('users');
+
+        const user = await SyncedUser.create({ url: `${User.defaultContainerUrl}alice#it`, name: 'Alice', age: 42 });
+
+        // Act
+        await syncDocuments(session, [user.requireDocumentUrl()]);
+
+        // Assert
+        expect(ageGroup?.getRelation('users').getLoadedModels()).toHaveLength(1);
+    });
+
     it('Removes models when their updated documents are invalid', async () => {
         // Arrange
         const reportError = vi.fn();
@@ -874,6 +1067,12 @@ describe('Sync', () => {
                 .map((task) => task.name),
         ).toEqual(['Second']);
     });
+
+    function blockThread(ms: number): void {
+        const startedAt = performance.now();
+
+        while (performance.now() - startedAt < ms);
+    }
 
     function pauseNextRead(method: 'readDocument' | 'readDocuments') {
         const engine = requireEngine();

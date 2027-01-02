@@ -13,7 +13,9 @@ import {
     refreshContainerComputedAttributes,
     refreshLoadedRelations,
 } from '@aerogel/reactivity/internals/relations';
-import type { UpdatedRelationModelsCache } from '@aerogel/reactivity/internals/relations';
+import RelationsIndex from '@aerogel/reactivity/internals/RelationsIndex';
+import { yieldToBrowser } from '@aerogel/reactivity/internals/tasks';
+import UpdatedDocuments from '@aerogel/reactivity/internals/UpdatedDocuments';
 import { Semaphore, urlRoute } from '@noeldemartin/utils';
 import { InvalidationStrategies, isContainerClass, requireEngine } from 'soukai-bis';
 import type { Model, ModelConstructor, ModelWithUrl } from 'soukai-bis';
@@ -32,10 +34,18 @@ export interface DocumentsRefresherOptions<T extends Model> {
     watchCleared(): () => boolean;
 }
 
+export interface DocumentsRefresher {
+    refreshDocuments(documentUrls: string[]): Promise<void>;
+    clearIndex(): Promise<void>;
+}
+
 export function createDocumentsRefresher<T extends Model>(
     modelClass: ModelConstructor<T>,
     options: DocumentsRefresherOptions<T>,
-): (documentUrls: string[]) => Promise<void> {
+): DocumentsRefresher {
+    const index = new RelationsIndex<T>();
+    const untouchedModelsSemaphore = new Semaphore();
+
     async function refreshDocuments(documentUrls: string[]): Promise<void> {
         const isActive = options.isActive();
         const readerUrls = options.getReaderUrls();
@@ -67,7 +77,7 @@ export function createDocumentsRefresher<T extends Model>(
                   })
                 : new Set<string>();
 
-        await refreshUntouchedModels(documentUrls, replacedUrls);
+        await untouchedModelsSemaphore.run(() => refreshUntouchedModels(documentUrls, replacedUrls));
     }
 
     async function refreshModelsFromDocuments(
@@ -166,32 +176,34 @@ export function createDocumentsRefresher<T extends Model>(
             return;
         }
 
-        const documentUrlsSet = new Set(documentUrls);
-        const updatedRelationModels: UpdatedRelationModelsCache = new Map();
-        const semaphore = new Semaphore(RELATIONS_RESTORE_CONCURRENCY);
+        const updatedDocuments = new UpdatedDocuments(documentUrls);
 
-        await Promise.all(
-            models.map(async (model) => {
-                if (replacedUrls.has(model.url)) {
-                    return;
-                }
+        await index.update(models, { includeContainers: containerComputedAttributes.length > 0 });
 
-                if (relationNames.some((relationName) => model.isRelationLoaded(relationName))) {
-                    try {
-                        await semaphore.run(() =>
-                            refreshLoadedRelations(model, documentUrlsSet, updatedRelationModels),
-                        );
-                    } catch (error) {
-                        reportErrorInBackground(error);
-                    }
-                }
+        for (const model of await index.findAffectedModels(updatedDocuments)) {
+            if (replacedUrls.has(model.url)) {
+                continue;
+            }
 
-                if (containerComputedAttributes.length > 0) {
-                    refreshContainerComputedAttributes(model, containerComputedAttributes, documentUrls);
+            await yieldToBrowser();
+
+            if (relationNames.some((relationName) => model.isRelationLoaded(relationName))) {
+                try {
+                    await refreshLoadedRelations(model, updatedDocuments);
+                } catch (error) {
+                    reportErrorInBackground(error);
                 }
-            }),
-        );
+            }
+
+            if (containerComputedAttributes.length > 0) {
+                refreshContainerComputedAttributes(model, containerComputedAttributes, documentUrls);
+            }
+        }
     }
 
-    return refreshDocuments;
+    function clearIndex(): Promise<void> {
+        return untouchedModelsSemaphore.run(async () => index.clear());
+    }
+
+    return { refreshDocuments, clearIndex };
 }

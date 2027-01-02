@@ -9,7 +9,9 @@ const LOAD_CONCURRENCY = 20;
 let observers = new WeakMap<ModelConstructor, Map<string, RelationObserver>>();
 let stopListeners: (() => void)[] = [];
 
-function getInstantiableClasses(relatedClass: ModelConstructor, polymorphic?: boolean): ModelConstructor[] {
+export const relationsSemaphore = new Semaphore(LOAD_CONCURRENCY);
+
+export function getInstantiableClasses(relatedClass: ModelConstructor, polymorphic?: boolean): ModelConstructor[] {
     if (!polymorphic) {
         return [relatedClass];
     }
@@ -20,8 +22,6 @@ function getInstantiableClasses(relatedClass: ModelConstructor, polymorphic?: bo
 
     return [relatedClass, ...subclasses];
 }
-
-export const relationsSemaphore = new Semaphore(LOAD_CONCURRENCY);
 
 export function getRelationObserver(parentClass: ModelConstructor, name: string): RelationObserver {
     const classObservers = observers.get(parentClass) ?? new Map<string, RelationObserver>();
