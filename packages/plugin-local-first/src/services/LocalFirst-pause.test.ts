@@ -9,6 +9,7 @@ import Post from '@aerogel/plugin-local-first/testing/stubs/models/Post';
 import { Solid } from '@aerogel/plugin-solid';
 import { Sync, SyncStatuses } from 'soukai-bis';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { watch } from 'vue';
 
 describe('LocalFirst pause', () => {
     let localFirst: InvadedLocalFirst;
@@ -151,6 +152,128 @@ describe('LocalFirst pause', () => {
         expect(localFirst.dirty).toBe(true);
     });
 
+    it('settles after the running sync finishes when pausing', async () => {
+        // Arrange
+        const { started, finish } = fakeOngoingSync();
+
+        await connect(localFirst);
+
+        const syncing = localFirst.sync();
+
+        await started;
+
+        // Act - Request pause
+        const pausing = localFirst.pauseSync();
+
+        // Assert - Request pause
+        expect(localFirst.syncPaused).toBe(true);
+        expect(localFirst.syncing).toBe(true);
+
+        // Act - Finish running sync
+        finish();
+
+        await Promise.all([pausing, syncing]);
+
+        // Assert - Finish running sync
+        expect(localFirst.syncing).toBe(false);
+    });
+
+    it('is syncing from the moment it is resumed', async () => {
+        // Arrange
+        const { resolve: resolveProfile } = fakeProfileRefresh();
+        const onRun = vi.fn();
+
+        fakeSync({ onRun });
+
+        await connect(localFirst);
+        await localFirst.pauseSync();
+
+        const statuses: string[] = [];
+        const stopWatching = watch(
+            () => localFirst.status,
+            (status) => statuses.push(status),
+            { flush: 'sync' },
+        );
+
+        // Act - Resume
+        const syncing = localFirst.sync({ refreshUserProfile: true });
+
+        // Assert - Resume
+        expect(localFirst.syncPaused).toBe(false);
+        expect(localFirst.syncing).toBe(true);
+        expect(onRun).not.toHaveBeenCalled();
+
+        // Act - Update unrelated state and finish
+        await Sync.session!.refreshLocalChanges();
+        Sync.session!.setOnline(true);
+        resolveProfile();
+
+        await syncing;
+
+        stopWatching();
+
+        // Assert - Finish
+        expect(onRun).toHaveBeenCalledTimes(1);
+        expect(statuses).toEqual([SyncStatuses.Syncing, SyncStatuses.Online]);
+    });
+
+    it('pauses syncs while refreshing the user profile', async () => {
+        // Arrange
+        const { resolve: resolveProfile } = fakeProfileRefresh();
+        const onRun = vi.fn();
+
+        fakeSync({ onRun });
+
+        await connect(localFirst);
+
+        const syncing = localFirst.sync({ refreshUserProfile: true });
+
+        // Act - Pause
+        await localFirst.pauseSync();
+
+        // Assert - Pause
+        expect(localFirst.syncPaused).toBe(true);
+        expect(localFirst.status).toEqual(SyncStatuses.Online);
+
+        // Act - Finish refreshing profile
+        resolveProfile();
+
+        await syncing;
+
+        // Assert - Finish refreshing profile
+        expect(onRun).not.toHaveBeenCalled();
+        expect(localFirst.status).toEqual(SyncStatuses.Online);
+    });
+
+    it('stops syncing when disconnected while refreshing the user profile', async () => {
+        // Arrange
+        const { resolve: resolveProfile } = fakeProfileRefresh();
+        const onRun = vi.fn();
+
+        fakeSync({ onRun });
+
+        await connect(localFirst);
+
+        const syncing = localFirst.sync({ refreshUserProfile: true });
+
+        // Act - Disconnect
+        await localFirst.beforeLogout();
+
+        // Assert - Disconnect
+        expect(localFirst.status).toEqual(SyncStatuses.Disconnected);
+
+        // Act - Log in again and finish refreshing profile
+        await localFirst.login();
+
+        resolveProfile();
+
+        await syncing;
+
+        // Assert - Log in again and finish refreshing profile
+        expect(onRun).not.toHaveBeenCalled();
+        expect(localFirst.status).toEqual(SyncStatuses.Online);
+    });
+
     it('does not push local changes until resumed', async () => {
         // Arrange
         fakeSync();
@@ -230,6 +353,16 @@ describe('LocalFirst pause', () => {
     async function createPost(title: string): Promise<void> {
         await Post.create({ title });
         await Sync.session!.refreshLocalChanges();
+    }
+
+    function fakeProfileRefresh(): { resolve: () => void } {
+        let resolve!: () => void;
+
+        vi.spyOn(Solid.requireInstance(), 'refreshUserProfile').mockReturnValue(
+            new Promise<void>((resolvePromise) => (resolve = resolvePromise)),
+        );
+
+        return { resolve };
     }
 
     function fakeOngoingSync(error?: Error): { started: Promise<void>; finish: () => void } {

@@ -127,6 +127,7 @@ export class LocalFirstService extends Service {
     public maxExternalErrors?: number;
     public syncWorkerEnabled = true;
     private syncStartedAt: number | null = null;
+    private syncRequest: symbol | null = null;
     private pendingPause: PromisedValue<SyncJob | null> | null = null;
     private setupScreenLockAcquired = false;
 
@@ -158,13 +159,27 @@ export class LocalFirstService extends Service {
             return;
         }
 
+        const request = (this.syncRequest = Symbol('sync'));
+
         this.syncPaused = false;
+        this.updateStatus();
 
-        if (options.refreshUserProfile) {
-            await Solid.refreshUserProfile();
+        try {
+            if (options.refreshUserProfile) {
+                await Solid.refreshUserProfile();
+            }
+
+            if (this.syncRequest !== request) {
+                return;
+            }
+
+            await Sync.session?.synchronize();
+        } finally {
+            if (this.syncRequest === request) {
+                this.syncRequest = null;
+                this.updateStatus();
+            }
         }
-
-        await Sync.session?.synchronize();
 
         if (isTesting() && this.syncError) {
             throw this.syncError;
@@ -172,7 +187,9 @@ export class LocalFirstService extends Service {
     }
 
     public async pauseSync(): Promise<void> {
+        this.syncRequest = null;
         this.syncPaused = true;
+        this.updateStatus();
 
         let job = this.syncJob ?? (await this.waitForSyncJob());
 
@@ -227,7 +244,7 @@ export class LocalFirstService extends Service {
 
         watch(
             () => Solid.session?.user,
-            (user) => !user && Sync.session?.disconnect(),
+            (user) => !user && this.disconnect(),
             { flush: 'sync' },
         );
 
@@ -313,7 +330,7 @@ export class LocalFirstService extends Service {
     }
 
     protected async login(): Promise<void> {
-        await Sync.session?.disconnect();
+        await this.disconnect();
 
         this.syncPaused = false;
 
@@ -387,11 +404,19 @@ export class LocalFirstService extends Service {
     }
 
     protected async beforeLogout(): Promise<void> {
-        await Sync.session?.disconnect({ reset: true });
+        await this.disconnect({ reset: true });
     }
 
     protected logout(): void {
         this.setState(this.getInitialState());
+    }
+
+    private async disconnect(options: { reset?: boolean } = {}): Promise<void> {
+        this.syncRequest = null;
+
+        await Sync.session?.disconnect(options);
+
+        this.updateStatus();
     }
 
     private async onSyncUpdated(changes: Partial<SyncState>): Promise<void> {
@@ -417,8 +442,15 @@ export class LocalFirstService extends Service {
 
         this.setState(objectOnly(changes, ['failedDocuments', 'failedFiles']));
 
+        this.updateStatus();
+    }
+
+    private updateStatus(): void {
+        const syncing = this.syncRequest !== null || (this.syncStartedAt !== null && !this.syncPaused);
+
+        this.status = syncing ? SyncStatuses.Syncing : Sync.status;
+
         if (this.syncStartedAt === null) {
-            this.status = Sync.status;
             this.syncSetupStatus = Sync.setupStatus;
         }
     }
@@ -485,7 +517,7 @@ export class LocalFirstService extends Service {
         const wasSyncing = this.syncStartedAt !== null;
 
         this.syncStartedAt = Date.now();
-        this.status = SyncStatuses.Syncing;
+        this.updateStatus();
 
         if (this.setupOngoing) {
             this.syncSetupStatus = SyncSetupStatuses.Syncing;
@@ -518,8 +550,7 @@ export class LocalFirstService extends Service {
             const wasSyncing = this.syncStartedAt !== null;
 
             this.syncStartedAt = null;
-            this.status = Sync.status;
-            this.syncSetupStatus = Sync.setupStatus;
+            this.updateStatus();
 
             if (wasSyncing) {
                 Browser.releaseScreenLock();

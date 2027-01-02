@@ -228,13 +228,14 @@ import {
     translate,
     translateWithDefault,
     useEvent,
+    useLoading,
     useModal,
 } from '@aerogel/core';
 import { useCustomSyncs } from '@aerogel/plugin-local-first/composables/useCustomSyncs';
 import LocalFirst from '@aerogel/plugin-local-first/services/LocalFirst';
 import { ProfileCard, Solid, getAuthenticator } from '@aerogel/plugin-solid';
 import { arrayFilter } from '@noeldemartin/utils';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import IconPause from '~icons/ic/baseline-pause';
 import IconStop from '~icons/ic/baseline-stop';
 import IconCloudUpload from '~icons/ic/sharp-cloud-upload';
@@ -249,8 +250,9 @@ const customSyncs = useCustomSyncs();
 const customSyncStatuses = customSyncs.statuses;
 const customSyncOptions = arrayFilter(LocalFirst.customSyncs.map(({ advancedOption }) => advancedOption));
 const running = computed(() => LocalFirst.syncing || customSyncs.running.value);
-const pausing = ref(false);
-const reconnecting = ref(false);
+const { loading: pausingCustomSyncs, run: runPauseCustomSyncs } = useLoading({ min: 0 });
+const { loading: reconnecting, run: runReconnect } = useLoading({ min: 0 });
+const pausing = computed(() => pausingCustomSyncs.value || (LocalFirst.syncPaused && LocalFirst.syncing));
 const canResumeSync = computed(() => LocalFirst.syncPaused && Solid.isLoggedIn());
 const canSetup = computed(
     () => Solid.isLoggedIn() && !LocalFirst.ready && !canResumeSync.value && !running.value && !pausing.value,
@@ -345,22 +347,14 @@ const showSolidErrorDetails = computed(() => Boolean(Solid.error && typeof Solid
 const showErrorDetails = computed(() => error.value && typeof error.value !== 'string');
 
 async function pause() {
-    pausing.value = true;
-
-    try {
-        await Promise.all([Solid.isLoggedIn() ? customSyncs.pause() : customSyncs.stop(), LocalFirst.pauseSync()]);
-    } finally {
-        pausing.value = false;
-    }
+    await Promise.all([
+        runPauseCustomSyncs(Solid.isLoggedIn() ? customSyncs.pause : customSyncs.stop),
+        LocalFirst.pauseSync(),
+    ]);
 }
 
 async function reconnect() {
-    reconnecting.value = true;
-
-    await customSyncs.pause();
-
-    reconnecting.value = false;
-
+    await runReconnect(customSyncs.pause);
     await Solid.reconnect({ force: true });
 }
 
