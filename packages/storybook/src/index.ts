@@ -19,6 +19,22 @@ const A11Y_RULES_NOT_APPLICABLE_TO_COMPONENTS = {
     'page-has-heading-one': { enabled: false },
 };
 
+function setupApp(aerogelInstance: AerogelApp): void {
+    setupStorybook(async (vueInstance) => {
+        Events.reset();
+
+        resetPiniaStore();
+        bootCoreModels({ reset: true });
+        setRemoteEngine(new InMemorySolidEngine());
+
+        await destroyServices();
+        await bootstrapApplication(vueInstance, aerogelInstance.options);
+        await Events.emit('application-mounted');
+
+        assertStartupSucceeded();
+    });
+}
+
 export const decorators: Decorator[] = [
     () => ({
         components: { AppLayout },
@@ -73,18 +89,12 @@ export const preview: Pick<Preview, 'afterEach' | 'decorators' | 'globalTypes' |
     parameters,
 };
 
-export function setup(aerogelInstance: AerogelApp): void {
-    setupStorybook(async (vueInstance) => {
-        Events.reset();
+export function setup(app: AerogelApp): void;
+export function setup(loadApp: () => Promise<AerogelApp>): Promise<void>;
+export function setup(appOrLoader: AerogelApp | (() => Promise<AerogelApp>)): void | Promise<void> {
+    if (typeof appOrLoader === 'function') {
+        return appOrLoader().then(setupApp);
+    }
 
-        resetPiniaStore();
-        bootCoreModels({ reset: true });
-        setRemoteEngine(new InMemorySolidEngine());
-
-        await destroyServices();
-        await bootstrapApplication(vueInstance, aerogelInstance.options);
-        await Events.emit('application-mounted');
-
-        assertStartupSucceeded();
-    });
+    setupApp(appOrLoader);
 }
